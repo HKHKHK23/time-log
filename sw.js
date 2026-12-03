@@ -1,8 +1,12 @@
-/* offline shell: serve from cache first, refresh the cache in the background */
-var CACHE = 'tt-shell-v1';
+/* Offline shell. Each file is answered from the cache at once, and refreshed from the network in the
+   background, so a new version shows up the next time the app is opened. */
+var CACHE = 'tt-shell-v2';
 var FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
 self.addEventListener('install', function (e) {
-  e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES); }).then(function () { return self.skipWaiting(); }));
+  e.waitUntil(caches.open(CACHE).then(function (c) {
+    /* 'reload' skips the browser's own HTTP cache, which could hand back the previous version */
+    return c.addAll(FILES.map(function (f) { return new Request(f, {cache: 'reload'}); }));
+  }).then(function () { return self.skipWaiting(); }));
 });
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (keys) {
@@ -10,11 +14,18 @@ self.addEventListener('activate', function (e) {
   }).then(function () { return self.clients.claim(); }));
 });
 self.addEventListener('fetch', function (e) {
-  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== self.location.origin) return;
-  e.respondWith(caches.open(CACHE).then(function (c) {
-    return c.match(e.request, {ignoreSearch: true}).then(function (hit) {
-      var fresh = fetch(e.request).then(function (r) { if (r && r.ok) c.put(e.request, r.clone()); return r; }).catch(function () { return hit; });
-      return hit || fresh;
+  var url = new URL(e.request.url);
+  if (e.request.method !== 'GET' || url.origin !== self.location.origin) return;
+  var key = url.origin + url.pathname; /* one cache entry per file, whatever the query string */
+  var work = caches.open(CACHE).then(function (c) {
+    return c.match(key).then(function (hit) {
+      var fresh = fetch(key, {cache: 'no-cache'}).then(function (r) {
+        if (r && r.ok && !r.redirected) return c.put(key, r.clone()).then(function () { return r; });
+        return r;
+      }).catch(function () { return hit; });
+      return {hit: hit, fresh: fresh};
     });
-  }));
+  });
+  e.waitUntil(work.then(function (w) { return w.fresh; }));
+  e.respondWith(work.then(function (w) { return w.hit || w.fresh; }));
 });
