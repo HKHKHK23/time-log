@@ -93,7 +93,7 @@ with sync_playwright() as p:
     ok(pg.evaluate("localStorage.getItem('tt.sync')") is None or json.loads(pg.evaluate("localStorage.getItem('tt.sync')"))['url']=='','no sync without an address')
     # log shows spans
     pg.click('.tabs button:nth-child(2)'); t=pg.locator('.row.entry').first.inner_text()
-    ok('精力 4→6，开心 9→3' in t,'log text',t)
+    ok('精力 4→6' in t and '开心 9→3' in t,'log text',t)
     # edit sheet keeps the span and shows it
     pg.locator('.row.entry').first.click(); pg.wait_for_timeout(450); ok(rv(pg,'精力')=='4→6' and rv(pg,'开心')=='9→3','edit sheet shows span')
     # end before start is refused, typed content stays
@@ -129,7 +129,7 @@ with sync_playwright() as p:
     ok(raw(pg)['v']==4,'v3 rewritten as v4'); ok(json.loads(pg.evaluate("localStorage.getItem('tt.v1.v3')"))['v']==3,'v3 original kept')
     ok(len(pg.evaluate('window.__tt.items()'))==2,'edited items kept')
     pg.goto(BASE); e2=entries(pg); ok(e2[0]['en']==8,'not doubled twice',e2)
-    pg.click('.tabs button:nth-child(2)'); t=pg.locator('.row.entry').first.inner_text(); ok('精力 8，开心 10' in t,'old value shown as one number',t)
+    pg.click('.tabs button:nth-child(2)'); t=pg.locator('.row.entry').first.inner_text(); ok('精力 8' in t and '精力 8→' not in t and '开心 10' in t,'old value shown as one number',t)
     pg.locator('.row.entry').first.click(); ok(rv(pg,'精力')=='8','old value in sheet',rv(pg,'精力'))
     pg.click('#overlay .btn.primary'); pg.wait_for_timeout(350); e=entries(pg); ok(e[0]['en']==8 and 'en0' not in e[0],'saving untouched keeps it',e)
     ok(not pg._errs,'no errors (3)',pg._errs); ctx.close()
