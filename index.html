@@ -51,9 +51,11 @@ main.enter{animation:enter .24s var(--ease)}
 /* the timer */
 .hero{display:flex;flex-direction:column;padding-top:4px;position:relative;isolation:isolate}
 /* the running activity lends the top of the screen a trace of its colour */
-.hero::before{content:"";position:absolute;z-index:-1;inset:-80px -20px -36px;pointer-events:none;opacity:0;transition:opacity .5s ease;background:radial-gradient(130% 100% at 0% 0%,var(--c,transparent),transparent 72%)}
-@supports (background:color-mix(in srgb,red 10%,transparent)){.hero.live::before{opacity:1;background:radial-gradient(130% 100% at 0% 0%,color-mix(in srgb,var(--c) 20%,transparent),transparent 72%)}}
-.hero .date{font-size:13px;font-weight:500;color:var(--mute)}
+/* a soft wash of the running activity's colour sits behind the timer, below the date, so small text stays crisp */
+.hero::before{content:"";position:absolute;z-index:-1;left:-20px;right:-20px;top:34px;bottom:-40px;pointer-events:none;opacity:0;transition:opacity .5s ease;-webkit-mask-image:linear-gradient(transparent,#000 45%);mask-image:linear-gradient(transparent,#000 45%);background:radial-gradient(90% 70% at 18% 55%,var(--c,transparent),transparent 70%)}
+@supports (background:color-mix(in srgb,red 10%,transparent)){.hero.live::before{opacity:1;background:radial-gradient(90% 70% at 18% 55%,color-mix(in srgb,var(--c) 16%,transparent),transparent 70%)}}
+@media (prefers-color-scheme: dark){@supports (background:color-mix(in srgb,red 10%,transparent)){.hero.live::before{background:radial-gradient(90% 70% at 18% 55%,color-mix(in srgb,var(--c) 13%,transparent),transparent 70%)}}}
+.hero .date{font-size:15px;font-weight:600;letter-spacing:.01em;color:var(--ink);opacity:.62}
 .hero .name{font-size:28px;font-weight:700;letter-spacing:-.01em;display:flex;align-items:center;gap:10px;margin-top:10px;overflow-wrap:anywhere}
 .hero .name i{width:10px;height:10px;border-radius:50%;flex:none}
 .clock{font-size:clamp(58px,18.5vw,84px);font-weight:200;letter-spacing:-.035em;line-height:1.08;font-variant-numeric:tabular-nums;margin-left:-3px}
@@ -198,7 +200,7 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 <script>
 (function(){
 'use strict';
-var APP_VERSION='1.8 · 2026-12-04';
+var APP_VERSION='1.9 · 2026-12-04';
 var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=4;
 /* dark enough that white text on a filled tile stays readable */
 var COLORS=['#5856d6','#2f6fde','#197f8a','#1b8563','#2e8540','#a96b00','#c4560e','#cf3b30','#cc3f77','#9a49cc','#8b6b45','#6c6c70'];
@@ -219,7 +221,7 @@ var entries=[], dayU={}, savedSig={};
 var lastBackup=0, importData=null, askState=true;
 var lastRaw=null, saveFailed=false, loadErr=false, confirmSnap=-1;
 var view='now', lastView=null, dayKey=null, statMode='day', statKey=null, rangeA=null, rangeB=null, textMode=null;
-var editing=null, checkin=null, sheetShown=false, closing=false, exporting=null, confirmDel=false, exportText=null, shareText=null, toastTimer=null;
+var editing=null, checkin=null, sheetShown=false, closing=false, exporting=null, syncEdit=false, confirmDel=false, exportText=null, shareText=null, toastTimer=null;
 
 /* ---------- time helpers ---------- */
 var DAY_HOUR=5; /* a "day" runs 05:00 to the next 05:00, so a late night stays with the day it belongs to */
@@ -340,7 +342,7 @@ function syncFromStorage(){
   try{raw=localStorage.getItem(LS_KEY);}catch(err){return false;}
   if(raw===lastRaw)return false;
   if(raw==null){if(entries.length)writeLocal();return false;} /* storage emptied under an open page: put the records back */
-  resetState();loadLocal();editing=null;checkin=null;exporting=null;importData=null;confirmDel=false;
+  resetState();loadLocal();editing=null;checkin=null;exporting=null;syncEdit=false;importData=null;confirmDel=false;
   return true;
 }
 /* about once a day keep a copy of the records as they were when the page opened; the last two are kept */
@@ -361,7 +363,7 @@ function restoreSnap(i){
   if(confirmSnap!==i){confirmSnap=i;render();return;}
   confirmSnap=-1;snapshot(true);
   try{localStorage.setItem(LS_KEY,s.raw);}catch(err){toast('没能退回');return;}
-  resetState();loadLocal();render();toast('已退回');
+  resetState();loadLocal();markSync(allDays());render();toast('已退回');
 }
 function backupDue(now){
   if(!entries.length)return false;
@@ -370,20 +372,107 @@ function backupDue(now){
 }
 function persist(){
   sortEntries();
-  var g=group(entries),now=Date.now(),keys={};
+  var g=group(entries),now=Date.now(),keys={},changed=[];
   Object.keys(g).forEach(function(k){keys[k]=1;});Object.keys(savedSig).forEach(function(k){keys[k]=1;});
   Object.keys(keys).forEach(function(k){
     var arr=g[k]||[],sig=JSON.stringify(arr);
-    if(sig!==savedSig[k]){savedSig[k]=sig;dayU[k]=now;}
+    if(sig!==savedSig[k]){savedSig[k]=sig;dayU[k]=now;changed.push(k);}
   });
-  writeLocal();
+  writeLocal();markSync(changed);
 }
+
+/* ---------- sync ----------
+   Optional. With an address set, every day whose records change is sent there whole, a few days per request,
+   and the relay writes each stretch as one row of a Notion database (see sync/ in the repository).
+   Days wait in a queue kept in storage until the relay answers, so nothing is lost offline or when the
+   page is closed. Without an address the page makes no requests at all. */
+var SYNC_KEY='tt.sync', sync={url:'',pending:{},last:0,err:''}, syncing=false, syncTimer=null;
+function loadSync(){
+  try{var o=JSON.parse(localStorage.getItem(SYNC_KEY)||'{}');
+    sync.url=typeof o.url==='string'?o.url:'';sync.pending=o.pending&&typeof o.pending==='object'?o.pending:{};
+    sync.last=Number(o.last)||0;sync.err=typeof o.err==='string'?o.err:'';}catch(err){}
+}
+function saveSync(){try{localStorage.setItem(SYNC_KEY,JSON.stringify(sync));}catch(err){}}
+function allDays(){var k={};entries.forEach(function(e){k[dkey(e.s)]=1;});return Object.keys(k);}
+function markSync(keys){
+  loadSync();if(!sync.url||!keys.length)return;
+  var t=Date.now();keys.forEach(function(k){sync.pending[k]=t;});saveSync();scheduleSync(3000);
+}
+function scheduleSync(ms){
+  clearTimeout(syncTimer);
+  if(!sync.url||!Object.keys(sync.pending).length)return;
+  syncTimer=setTimeout(runSync,ms);
+}
+function isoOff(ms){var d=new Date(ms),o=-d.getTimezoneOffset(),sg=o<0?'-':'+';o=Math.abs(o);return ymd(d)+'T'+pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds())+sg+pad(Math.floor(o/60))+':'+pad(o%60);}
+function syncRow(e){
+  var it=itemOf(e.k),o={id:e.id,item:it.name,group:it.group,start:isoOff(e.s),end:e.e==null?null:isoOff(e.e),min:e.e==null?null:Math.round((e.e-e.s)/60000)};
+  if(e.n)o.note=e.n;
+  return copyMood(e,o);
+}
+function syncState(){
+  if(!sync.url)return '关闭';
+  if(sync.err&&Object.keys(sync.pending).length)return '没连上';
+  if(Object.keys(sync.pending).length)return '等待同步';
+  return sync.last?'已同步 '+hm(sync.last):'已开启';
+}
+function paintSync(){var n=document.getElementById('sync-state');if(n)n.textContent=syncState();}
+function runSync(){
+  clearTimeout(syncTimer);loadSync();
+  if(syncing||!sync.url)return;
+  if(navigator.onLine===false){sync.err='offline';saveSync();paintSync();return;}
+  var keys=Object.keys(sync.pending).sort().slice(0,4);if(!keys.length)return;
+  var g=group(entries),stamp={},days={},url=sync.url;
+  keys.forEach(function(k){stamp[k]=sync.pending[k];days[k]=(g[k]||[]).map(function(x){return syncRow(entryOf(x.id)||x);});});
+  syncing=true;
+  var opts={method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({v:1,days:days})};
+  if(document.hidden)opts.keepalive=true;
+  fetch(url,opts).then(function(r){return r.json();}).then(function(res){
+    if(!res||!res.ok)throw new Error(res&&res.error?res.error:'no answer');
+    loadSync();
+    if(sync.url===url)keys.forEach(function(k){if(sync.pending[k]===stamp[k])delete sync.pending[k];});
+    sync.last=Date.now();sync.err='';saveSync();syncing=false;paintSync();
+    scheduleSync(800);
+  }).catch(function(err){
+    loadSync();sync.err=String(err&&err.message||err).slice(0,160);saveSync();syncing=false;paintSync();
+    scheduleSync(60000);
+  });
+}
+function saveSyncUrl(){
+  var v=(document.getElementById('sync-url').value||'').trim();
+  if(v&&!/^https:\/\/\S+$/.test(v)){var n=document.getElementById('sync-err');if(n)n.textContent='地址要以 https:// 开头。';return;}
+  loadSync();
+  var was=sync.url;sync.url=v;sync.err='';
+  if(!v)sync.pending={};else if(v!==was){sync.pending={};var t=Date.now();allDays().forEach(function(k){sync.pending[k]=t;});}
+  saveSync();
+  closeSheet(function(){toast(v?'已开启同步':'已关闭同步');runSync();});
+}
+function syncSheet(){
+  var inp=el('input',{id:'sync-url',class:'inp',type:'url',value:sync.url,placeholder:'https://','aria-label':'同步地址',autocomplete:'off',autocapitalize:'off',spellcheck:'false'});
+  return el('div',{class:'sheet',id:'sync',role:'dialog','aria-modal':'true','aria-labelledby':'sheet-title'},
+    el('div',{class:'grab'}),
+    el('div',null,el('h3',{id:'sheet-title',text:'同步到 Notion'}),el('div',{class:'sub',text:syncState()+(sync.err&&sync.url?'：'+sync.err:'')})),
+    inp,
+    el('div',{class:'err',id:'sync-err',role:'alert'}),
+    el('div',{class:'actions'},
+      sync.url?el('button',{class:'btn',type:'button',text:'立即同步',onclick:function(){loadSync();var t=Date.now();allDays().forEach(function(k){sync.pending[k]=t;});saveSync();closeSheet(function(){runSync();});}}):null,
+      el('button',{class:'btn',type:'button',text:'取消',onclick:function(){closeSheet();}}),
+      el('button',{class:'btn primary grow',type:'button',text:'保存',onclick:saveSyncUrl})));
+}
+
 
 /* ---------- actions ---------- */
 /* after a stretch ends, offer to note energy and mood */
+/* a stretch starts where the one before it left off: the level at the end of the latest earlier stretch
+   that has one, if that stretch ended no more than 12 hours before this one began */
+function lastLevel(id,s,f){
+  var best=null;
+  entries.forEach(function(o){if(o.id===id||!o[f]||o.e==null||o.s>=s)return;if(!best||o.s>best.s)best=o;});
+  return best&&s-best.e<=12*36e5?best[f]:0;
+}
+function carried(id,s){var en=lastLevel(id,s,'en'),hp=lastLevel(id,s,'hp');return {en:en,en0:en,hp:hp,hp0:hp};}
 function askAbout(e){
   if(!askState||!e||e.e==null||e.en||e.hp)return;
-  checkin={id:e.id,en:0,en0:0,hp:0,hp0:0};
+  checkin=Object.assign({id:e.id},carried(e.id,e.s));
 }
 function startItem(id){
   var now=Date.now(),r=running();
@@ -454,11 +543,11 @@ function saveCheckin(){
   closeSheet(function(){if(any)toast('已记下');});
 }
 function openEdit(e){if(closing)return;editing={id:e.id,k:e.k,s:e.s,e:e.e,n:e.n||'',en:e.en||0,en0:e.en0||0,hp:e.hp||0,hp0:e.hp0||0,live:e.e==null};checkin=null;confirmDel=false;renderSheet();}
-function openNew(s,e){if(closing)return;var first=items.filter(function(x){return !x.hidden;})[0]||items[0];editing={id:null,k:first.id,s:s,e:e,n:'',en:0,en0:0,hp:0,hp0:0,live:false};checkin=null;confirmDel=false;renderSheet();}
+function openNew(s,e){if(closing)return;var first=items.filter(function(x){return !x.hidden;})[0]||items[0];editing=Object.assign({id:null,k:first.id,s:s,e:e,n:'',live:false},carried(null,s));checkin=null;confirmDel=false;renderSheet();}
 function saveItems(rows){
   var out=[];rows.forEach(function(r){var name=r.name.trim();if(!name)return;out.push({id:r.id||('i'+uid()),name:name.slice(0,30),group:(r.group.trim()||name).slice(0,12),color:r.color,hidden:!!r.hidden});});
   if(!out.length){toast('至少保留一个项目');return;}
-  items=out;itemsU=Date.now();writeLocal();render();toast('已保存');
+  items=out;itemsU=Date.now();writeLocal();markSync(allDays());render();toast('已保存');
 }
 
 /* ---------- export ---------- */
@@ -827,6 +916,7 @@ function viewSetup(){
   var bdays=lastBackup?Math.floor((Date.now()-lastBackup)/864e5):-1;
   var ex=el('div',{class:'group'},
     el('button',{class:'row',id:'backup',type:'button',onclick:doBackup},el('span',{class:'what',text:'备份'}),el('span',{class:'val',id:'last-backup',text:bdays<0?'从未':bdays===0?'今天':bdays+' 天前'}),el('span',{class:'go',text:'›'})),
+    el('button',{class:'row',id:'sync-row',type:'button',onclick:function(){if(closing)return;loadSync();syncEdit=true;renderSheet();}},el('span',{class:'what',text:'同步到 Notion'}),el('span',{class:'val',id:'sync-state',text:syncState()}),el('span',{class:'go',text:'›'})),
     el('div',{class:'row'},el('span',{class:'what',text:'已存记录'}),el('span',{class:'val',id:'stored',text:entries.length.toLocaleString('en-US')+' 段，'+(lastRaw&&lastRaw.length>=1e5?(lastRaw.length/1e6).toFixed(1)+' MB':Math.max(1,Math.round((lastRaw?lastRaw.length:0)/1000))+' KB')})));
   var pick=el('input',{id:'import-file',class:'hide',type:'file',accept:'application/json,.json','aria-label':'选择备份文件'});
   pick.addEventListener('change',function(){if(pick.files&&pick.files[0])readImport(pick.files[0]);});
@@ -855,8 +945,9 @@ function viewSetup(){
   out.push(el('div',{class:'note',id:'version',text:'版本 '+APP_VERSION+(homeScreen()?'':' · 浏览器'),style:'text-align:center'}));
   return out;
 }
-/* a ten-point track. Press where the stretch began and drag to where it ended: the span is the change,
-   upwards or downwards. A tap gives one level with no change. Either end can be dragged again.
+/* a ten-point track. The start is where the stretch began: carried over from the stretch before, or set by
+   the first press. Drag to where it ended: the span is the change, upwards or downwards; leaving it is no change.
+   A later press moves the end; the start marker can be dragged too.
    obj[key] is the end level, obj[key+'0'] the start level; 0 means not set, and tapping the number clears both */
 function rateRow(label,obj,key,color){
   var k0=key+'0',N=10,mode=null,i;
@@ -869,7 +960,7 @@ function rateRow(label,obj,key,color){
     var b=obj[key]||0,a=b?(obj[k0]||0):0,pa=pos(a||b||1),pb=pos(b||1);
     val.textContent='';
     if(!b)val.textContent='–';
-    else if(!a)val.textContent=String(b);
+    else if(!a||a===b)val.textContent=String(b);
     else{val.appendChild(document.createTextNode(String(a)));val.appendChild(el('u',{text:'→'}));val.appendChild(document.createTextNode(String(b)));}
     val.classList.toggle('on',!!b);
     track.setAttribute('aria-valuenow',String(b));
@@ -882,9 +973,9 @@ function rateRow(label,obj,key,color){
   track.addEventListener('pointerdown',function(ev){
     try{track.setPointerCapture(ev.pointerId);}catch(err){}
     var v=at(ev),b=obj[key]||0,a=obj[k0]||0;
-    if(a&&a!==b&&v===b)mode='b';
+    if(!b){mode='b';obj[k0]=v;obj[key]=v;}
     else if(a&&a!==b&&v===a)mode='a';
-    else{mode='b';obj[k0]=v;obj[key]=v;}
+    else{mode='b';obj[key]=v;}
     paint();ev.preventDefault();
   });
   track.addEventListener('pointermove',function(ev){
@@ -958,7 +1049,7 @@ function exportSheet(){
       el('button',{class:'btn grow',type:'button',text:'CSV 文件',onclick:function(){saveRange(r,now,'csv');closeSheet();}})));
 }
 function renderSheet(){
-  var o=document.getElementById('overlay'),card=editing?editSheet():checkin?checkinSheet():exporting?exportSheet():null;
+  var o=document.getElementById('overlay'),card=editing?editSheet():checkin?checkinSheet():exporting?exportSheet():syncEdit?syncSheet():null;
   if(!card){o.textContent='';sheetShown=false;return;}
   var sc=el('div',{class:'scrim'+(sheetShown?' still':''),onclick:function(ev){if(ev.target===sc)closeSheet();}},card);
   o.textContent='';o.appendChild(sc);sheetShown=true;
@@ -966,7 +1057,7 @@ function renderSheet(){
 function closeSheet(after){
   if(closing)return;
   var sc=document.querySelector('#overlay .scrim');
-  function done(){closing=false;editing=null;checkin=null;exporting=null;confirmDel=false;render();if(after)after();applyUpdate();}
+  function done(){closing=false;editing=null;checkin=null;exporting=null;syncEdit=false;confirmDel=false;render();if(after)after();applyUpdate();}
   if(!sc||reduced()){done();return;}
   closing=true;sc.classList.add('out');setTimeout(done,180);
 }
@@ -978,7 +1069,7 @@ function render(){
   nodes.forEach(function(n){m.appendChild(n);});
   m.appendChild(el('div',{class:'status',id:'status'}));
   renderStatus();renderTabs();
-  if(!sheetShown||(!editing&&!checkin&&!exporting))renderSheet();
+  if(!sheetShown||(!editing&&!checkin&&!exporting&&!syncEdit))renderSheet();
   m.scrollTop=changed?0:top;
   if(changed){m.classList.remove('enter');void m.offsetWidth;m.classList.add('enter');lastView=view;}
   var r=running();document.title=r?itemOf(r.k).name+' · 时间记录':'时间记录';
@@ -989,7 +1080,7 @@ function tick(){
   if(c)paintClock(c,r?now-r.s:idle?now-idle:0);
 }
 /* nothing is redrawn or reloaded under a sheet, the settings page, or a field that is being typed in or picked from */
-function quiet(){var f=document.activeElement;return !editing&&!checkin&&!exporting&&view!=='setup'&&!(f&&/^(INPUT|SELECT|TEXTAREA)$/.test(f.tagName));}
+function quiet(){var f=document.activeElement;return !editing&&!checkin&&!exporting&&!syncEdit&&view!=='setup'&&!(f&&/^(INPUT|SELECT|TEXTAREA)$/.test(f.tagName));}
 function homeScreen(){try{return navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;}catch(err){return false;}}
 /* a newer copy has been fetched: switch to it at a moment when nothing is being typed or edited */
 var updateReady=null;
@@ -1001,13 +1092,17 @@ function applyUpdate(){
 }
 
 loadLocal();
+loadSync();
 snapshot();
 render();
 setInterval(tick,1000);
 setInterval(function(){if(quiet())render();},60000);
 window.addEventListener('storage',function(ev){if((ev.key===LS_KEY||ev.key===null)&&syncFromStorage()){sheetShown=false;render();}});
+window.addEventListener('online',function(){scheduleSync(500);});
+scheduleSync(2000);
 document.addEventListener('visibilitychange',function(){
-  if(document.hidden)return;
+  if(document.hidden){loadSync();if(Object.keys(sync.pending).length)runSync();return;}
+  scheduleSync(1000);
   var changed=syncFromStorage();snapshot();
   if(changed){sheetShown=false;render();}else if(quiet())render();
   applyUpdate();
