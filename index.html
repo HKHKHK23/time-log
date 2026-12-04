@@ -62,10 +62,7 @@ main.enter{animation:enter .24s var(--ease)}
 .hero .since{font-size:15px;color:var(--mute)}
 .hero .since:empty{display:none}
 .hero .hint{font-size:14px;color:var(--warn);margin-top:8px}
-.pills{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
-.pill{background:var(--fill);border-radius:999px;padding:9px 17px;min-height:40px;font-size:15px;font-weight:600;transition:transform .14s var(--ease),opacity .14s}
-.pill.solid{background:var(--ink);color:var(--bg)}
-.pill:active,.tile:active,.btn:active,.round:active{transform:scale(.96);opacity:.82}
+.tile:active,.btn:active,.round:active{transform:scale(.96);opacity:.82}
 
 /* the day as one line: what is filled in and what is not */
 .ribbon{height:10px;border-radius:5px;background:var(--fill);position:relative;overflow:hidden}
@@ -201,7 +198,7 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 <script>
 (function(){
 'use strict';
-var APP_VERSION='1.7 · 2026-12-04';
+var APP_VERSION='1.8 · 2026-12-04';
 var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=4;
 /* dark enough that white text on a filled tile stays readable */
 var COLORS=['#5856d6','#2f6fde','#197f8a','#1b8563','#2e8540','#a96b00','#c4560e','#cf3b30','#cc3f77','#9a49cc','#8b6b45','#6c6c70'];
@@ -396,7 +393,6 @@ function startItem(id){
   persist();askAbout(r);render();
   var m=document.getElementById('main');if(m)m.scrollTop=0;
 }
-function stopNow(){var r=running();if(!r)return;r.e=Date.now();persist();askAbout(r);render();}
 function piece(o,s,e){var p={id:uid(),k:o.k,s:s,e:e};if(o.n)p.n=o.n;return copyMood(o,p);}
 function carve(s,e,exceptId,now){
   var out=[];
@@ -488,13 +484,12 @@ function saveFile(name,text,type){
   setTimeout(function(){URL.revokeObjectURL(url);},4000);
   return Promise.resolve(true);
 }
-function doExport(kind){
+function doBackup(){
   if(!entries.length){toast('还没有记录');return;}
-  var text=kind==='csv'?buildCsv():buildJson(),name='time-log-'+ymd(new Date())+'.'+kind;
-  saveFile(name,text,kind==='csv'?'text/csv':'application/json').then(function(done){
+  var text=buildJson(),name='time-log-'+ymd(new Date())+'.json';
+  saveFile(name,text,'application/json').then(function(done){
     if(!done){toast('已取消');return;}
-    if(kind==='json'){lastBackup=Date.now();writeLocal();}
-    render();toast('已导出 '+name);
+    lastBackup=Date.now();writeLocal();render();toast('已备份 '+name);
   }).catch(function(){exportText=text;render();toast('没能直接保存，内容显示在下方，可以复制');});
 }
 function readImport(file){
@@ -587,12 +582,11 @@ function viewNow(now){
   hero.appendChild(el('div',{class:'since',text:r?hm(r.s)+' 开始'+(r.n?'，'+r.n:''):idle?'上一段在 '+hm(idle)+' 结束':''}));
   if(r&&now-r.s>(r.k==='sleep'||/睡/.test(itemOf(r.k).name)?14:5)*36e5)
     hero.appendChild(el('div',{class:'hint',id:'long-hint',text:'已经连续 '+durText(now-r.s)}));
-  if(r)hero.appendChild(el('div',{class:'pills'},el('button',{class:'pill solid',type:'button',text:'结束',onclick:stopNow})));
   out.push(hero);
   out.push(ribbon(a,z,now));
   if(backupDue(now))out.push(el('section',{class:'group pad',id:'backup-due'},
     el('div',{text:lastBackup?'已经 '+Math.floor((now-lastBackup)/864e5)+' 天没有备份了':'用了一周多，还没有备份过'}),
-    el('button',{class:'btn primary',type:'button',text:'现在备份',onclick:function(){doExport('json');}})));
+    el('button',{class:'btn primary',type:'button',text:'现在备份',onclick:doBackup})));
   var groups=[],byG={};
   items.forEach(function(it){if(it.hidden)return;if(!byG[it.group]){byG[it.group]=[];groups.push(it.group);}byG[it.group].push(it);});
   function tile(it){
@@ -832,10 +826,8 @@ function viewSetup(){
   out.push(el('section',null,el('h2',{text:'每段结束时'}),el('div',{class:'group'},el('div',{class:'row'},el('span',{class:'what',text:'记精力和开心'}),sw))));
   var bdays=lastBackup?Math.floor((Date.now()-lastBackup)/864e5):-1;
   var ex=el('div',{class:'group'},
-    el('div',{class:'row'},el('span',{class:'what',text:'上次备份'}),el('span',{class:'val',id:'last-backup',text:bdays<0?'从未':bdays===0?'今天':bdays+' 天前'})),
-    el('div',{class:'row'},el('span',{class:'what',text:'已存记录'}),el('span',{class:'val',id:'stored',text:entries.length.toLocaleString('en-US')+' 段，'+(lastRaw&&lastRaw.length>=1e5?(lastRaw.length/1e6).toFixed(1)+' MB':Math.max(1,Math.round((lastRaw?lastRaw.length:0)/1000))+' KB')})),
-    el('button',{class:'row',type:'button',onclick:function(){doExport('csv');}},el('span',{class:'what',text:'导出 CSV'}),el('span',{class:'go',text:'›'})),
-    el('button',{class:'row',type:'button',onclick:function(){doExport('json');}},el('span',{class:'what',text:'导出 JSON'}),el('span',{class:'go',text:'›'})));
+    el('button',{class:'row',id:'backup',type:'button',onclick:doBackup},el('span',{class:'what',text:'备份'}),el('span',{class:'val',id:'last-backup',text:bdays<0?'从未':bdays===0?'今天':bdays+' 天前'}),el('span',{class:'go',text:'›'})),
+    el('div',{class:'row'},el('span',{class:'what',text:'已存记录'}),el('span',{class:'val',id:'stored',text:entries.length.toLocaleString('en-US')+' 段，'+(lastRaw&&lastRaw.length>=1e5?(lastRaw.length/1e6).toFixed(1)+' MB':Math.max(1,Math.round((lastRaw?lastRaw.length:0)/1000))+' KB')})));
   var pick=el('input',{id:'import-file',class:'hide',type:'file',accept:'application/json,.json','aria-label':'选择备份文件'});
   pick.addEventListener('change',function(){if(pick.files&&pick.files[0])readImport(pick.files[0]);});
   ex.appendChild(el('label',{class:'row',for:'import-file',style:'cursor:pointer'},el('span',{class:'what',text:'从备份恢复'}),el('span',{class:'go',text:'›'}),pick));
