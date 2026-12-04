@@ -4,34 +4,59 @@
 
 在线使用：https://hkhkhk23.github.io/time-log/
 
+<p>
+<img src="screenshot-timer.png" width="24%" alt="计时页">
+<img src="screenshot-checkin.png" width="24%" alt="一段结束时记精力和开心">
+<img src="screenshot-stats.png" width="24%" alt="统计页">
+<img src="screenshot-log.png" width="24%" alt="记录页">
+</p>
+
+截图里是演示数据。
+
+## 为什么做这个
+
+想知道一天的时间到底花在哪了，但不想注册账号，不想把记录交给别人的服务器，也不想每次记录都要填一堆东西。所以这个程序只保留最少的操作：点一下。
+
+几个取舍：
+
+- 只做记录和统计，不做提醒、打卡、排行榜。
+- 不联网也能用；不依赖任何账号或 AI 服务，它们都失效了程序也照常能用。
+- 想让 AI 分析时，由你自己把记录复制出去，程序不会自己发送任何东西。
+
 ## 功能
 
-- 点一下开始，点下一个自动切换。
-- 每段结束时用滑动条记精力和开心（1 到 5），可以加一句备注，都可以跳过。
-- 修改和补录；按日、周、月统计，按项目和大类汇总。
-- 项目和大类可以在「设置」里自己改。一天从 05:00 算到次日 05:00，熬夜算在前一天。
-- 一键把一段记录整理成文字，贴给任何 AI 分析；也可以导出 CSV 和 JSON，从 JSON 恢复。
-- 断网可用。有新版时打开一次就自动更新。浅色、深色跟随系统。
+- 计时：点项目开始，点下一个自动切换；顶部一条色带显示今天哪些时段记了、哪些没记。
+- 状态：每段结束时用滑动条记精力和开心（1 到 5），可以加一句备注，都可以跳过，也可以在设置里关掉。
+- 记录：按天查看，可以修改时间、补录漏掉的时段。
+- 统计：按日、周、月或全部，按项目和大类汇总，带精力和开心的平均值。
+- 项目：名称、颜色、大类都能在「设置」里改。一天从 05:00 算到次日 05:00，熬夜算在前一天。
+- 导出：一键把一段记录整理成文字；导出 CSV 和 JSON；从 JSON 恢复。
+- 其他：断网可用；有新版时打开一次自动更新；浅色、深色跟随系统。
+
+## 怎么用（iPhone）
+
+1. 用 Safari 打开 https://hkhkhk23.github.io/time-log/ 。
+2. 点分享按钮，选「添加到主屏幕」。
+3. 以后只从主屏幕图标打开。
+
+目前只在 iPhone 上实际用过，Android 没有测试。
 
 ## 数据存在哪
 
 - 记录只存在你自己这台设备的浏览器里，不上传到任何服务器。这个网站只提供程序本身。
 - 别人打开同一个网址，看到的是他自己的记录，看不到你的；你也看不到别人的。
-- 换手机或清除网站数据会丢记录。请定期在「设置」里导出备份（JSON），之后可以导回。
-
-## 怎么用（iPhone）
-
-1. 用 Safari 打开上面的网址。
-2. 点分享按钮，选「添加到主屏幕」。
-3. 以后只从主屏幕图标打开。主屏幕图标和浏览器标签页里的记录是分开存的。
-
-目前只在 iPhone 上实际用过，Android 没有测试。
+- 主屏幕图标和浏览器标签页里的记录是分开存的。
+- 换手机或清除网站数据会丢记录。请定期在「设置」里导出备份（JSON），换设备后在同一页导入。超过 7 天没备份，计时页会提醒。
 
 ## 把记录给 AI 看
 
-在「统计」里选好范围，点「复制这段记录」，粘贴到 ChatGPT、Claude 或别的 AI 的对话里。也可以在「设置」里导出 CSV，列为 date、start、end、minutes、item、group、energy、happy、note、running。
+在「统计」里选好范围，点「复制这段记录」，粘贴到 ChatGPT、Claude 或别的 AI 的对话里。文字里有每段的起止时间、项目、时长、精力、开心和备注。
+
+也可以在「设置」里导出 CSV，列为 date、start、end、minutes、item、group、energy、happy、note、running。
 
 ## 想要一份自己的
+
+直接用上面的网址就行，数据本来就不共享。想自己改代码或自己托管：
 
 1. 在 GitHub 上 Fork 这个仓库。
 2. 到你那份仓库的 Settings → Pages，Branch 选 main，保存。
@@ -47,15 +72,17 @@
 
 本地运行：在仓库目录执行 python -m http.server，然后打开 http://localhost:8000 。
 
+发现问题或有想法，可以在 Issues 里提。
+
 ## 许可
 
 MIT，见 LICENSE。可以自由使用、修改和再发布。
 
 ## English
 
-A personal time tracker that lives on your phone's home screen. Tap an activity to start; tapping the next one ends the previous one. When a stretch ends you can rate energy and mood on a slider and add a note. Day, week and month totals; export to CSV or JSON; copy a range as plain text for any AI assistant.
+A personal time tracker that lives on your phone's home screen. Tap an activity to start; tapping the next one ends the previous one. When a stretch ends you can rate energy and mood on a slider and add a note. Day, week and month totals; edit or backfill entries; export to CSV or JSON; copy a range as plain text for any AI assistant.
 
-All records stay in the browser storage of your own device and nothing is uploaded, so people who use the same URL never see each other's data. It works offline and updates itself the next time it is opened. Used on iPhone so far; Android is untested.
+All records stay in the browser storage of your own device and nothing is uploaded, so people who use the same URL never see each other's data. It works offline and updates itself the next time it is opened. Used on iPhone so far; Android is untested. The screenshots show demo data.
 
 To keep your own copy, fork this repository and enable GitHub Pages on the main branch. There is no build step: index.html is the whole app.
 
