@@ -93,12 +93,22 @@ button.row:active{background:var(--fill)}
 .row .bar{width:4px;align-self:stretch;border-radius:2px;flex:none}
 .row .what{flex:1;min-width:0;overflow-wrap:anywhere}
 .row .what small{display:block;font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+.row .what small.meta{display:flex;flex-wrap:wrap;column-gap:12px}
+.row .what small.meta span{white-space:nowrap}
 .row .len{font-size:15px;color:var(--mute);font-variant-numeric:tabular-nums;flex:none}
 .row.gap .what{color:var(--mute)}
 .row.gap .len{color:var(--ink);font-weight:600}
 .row .go{color:var(--mute);flex:none}
 .nav{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .nav strong{font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}
+/* the date itself opens the system date picker: an invisible date field lies over it */
+.when{position:relative;display:flex;align-items:center;min-height:38px;padding:0 10px;border-radius:10px;cursor:pointer}
+.when input{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;padding:0;margin:0;cursor:pointer;-webkit-appearance:none;appearance:none}
+.span2{display:flex;align-items:center;gap:8px;color:var(--mute)}
+.span2 input{flex:1;min-width:0;background:var(--fill);border:0;border-radius:10px;padding:8px 10px;min-height:40px;font-size:16px;color:var(--ink);text-align:center;-webkit-appearance:none;appearance:none}
+.span2 input::-webkit-date-and-time-value{text-align:center}
+.span2 input:focus-visible{outline:none;box-shadow:inset 0 0 0 1.5px var(--ink)}
+.size{font-size:13px;color:var(--mute);text-align:right;font-variant-numeric:tabular-nums;padding:0 4px}
 .round{width:38px;height:38px;border-radius:50%;background:var(--fill);font-size:20px;line-height:1;display:flex;align-items:center;justify-content:center;transition:transform .14s var(--ease),opacity .14s}
 .round:disabled{opacity:.3}
 .seg{display:flex;background:var(--fill);border-radius:10px;padding:2px}
@@ -108,7 +118,7 @@ button.row:active{background:var(--fill)}
 .stat{padding:12px 16px;display:flex;flex-direction:column;gap:8px;position:relative}
 .stat + .stat::before{content:"";position:absolute;top:0;left:16px;right:0;border-top:.5px solid var(--hair)}
 .stat .head{display:flex;justify-content:space-between;gap:8px}
-.stat .head span:last-child{color:var(--mute);font-size:15px;font-variant-numeric:tabular-nums}
+.stat .head span:last-child{color:var(--mute);font-size:15px;font-variant-numeric:tabular-nums;text-align:right}
 .track{height:6px;background:var(--fill);border-radius:3px;overflow:hidden;display:flex}
 .track i{display:block;height:100%}
 .dayrow{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;gap:10px;padding:10px 16px;font-size:13px;font-variant-numeric:tabular-nums;color:var(--mute)}
@@ -142,14 +152,21 @@ button.row:active{background:var(--fill)}
 .rate{display:flex;flex-direction:column;gap:2px}
 .rate .rh{display:flex;justify-content:space-between;align-items:baseline}
 .rate .rh span{font-size:15px;font-weight:600}
-.rate .rv{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums;min-width:44px;text-align:right;color:var(--mute);transition:color .15s}
+.rate .rv{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums;min-width:44px;text-align:right;white-space:nowrap;color:var(--mute);transition:color .15s}
 .rate .rv.on{color:var(--ink)}
+.rate .rv u{text-decoration:none;font-weight:400;color:var(--mute);margin:0 .3em}
+/* the span between where a stretch began and where it ended; it deepens towards the end */
 .sl{position:relative;height:44px;margin:0 14px;touch-action:none;cursor:pointer;border-radius:22px}
-.sl .rail{position:absolute;left:-14px;right:-14px;top:50%;height:8px;margin-top:-4px;border-radius:4px;background:var(--fill);overflow:hidden}
-.sl .rail i{display:block;height:100%;width:0;background:var(--c,var(--ink));border-radius:4px;transition:width .14s var(--ease)}
+.sl .rail{position:absolute;left:-14px;right:-14px;top:50%;height:8px;margin-top:-4px;border-radius:4px;background:var(--fill)}
+.sl .span{position:absolute;top:50%;left:0;width:0;height:8px;margin-top:-4px;border-radius:4px;background:var(--c,var(--ink));opacity:0;transition:left .14s var(--ease),width .14s var(--ease),opacity .15s}
+@supports (background:color-mix(in srgb,red 10%,transparent)){
+  .sl .span{background:linear-gradient(to right,color-mix(in srgb,var(--c,var(--ink)) 26%,transparent),var(--c,var(--ink)))}
+  .sl.down .span{background:linear-gradient(to left,color-mix(in srgb,var(--c,var(--ink)) 26%,transparent),var(--c,var(--ink)))}
+}
 .sl .dot{position:absolute;top:50%;width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;background:var(--mute);opacity:.45}
+.sl .from{position:absolute;top:50%;left:0;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;background:var(--surface);box-shadow:inset 0 0 0 3.5px var(--c,var(--ink));opacity:0;transition:left .14s var(--ease),opacity .15s}
 .sl b{position:absolute;top:50%;left:0;width:28px;height:28px;margin:-14px 0 0 -14px;border-radius:50%;background:var(--knob);box-shadow:0 1px 5px rgba(0,0,0,.3),0 0 0 .5px rgba(0,0,0,.1);opacity:0;transition:left .14s var(--ease),transform .14s var(--ease),opacity .15s}
-.sl.set b{opacity:1}
+.sl.set b,.sl.moved .span,.sl.moved .from{opacity:1}
 .sl:active b{transform:scale(1.14)}
 
 /* settings */
@@ -186,8 +203,8 @@ input[type="file"]{font-size:15px;max-width:100%}
 <script>
 (function(){
 'use strict';
-var APP_VERSION='1.5 · 2026-12-04';
-var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=3;
+var APP_VERSION='1.6 · 2026-12-04';
+var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=4;
 /* dark enough that white text on a filled tile stays readable */
 var COLORS=['#5856d6','#2f6fde','#197f8a','#1b8563','#2e8540','#a96b00','#c4560e','#cf3b30','#cc3f77','#9a49cc','#8b6b45','#6c6c70'];
 var DEFAULT_ITEMS=[
@@ -206,7 +223,7 @@ var items=DEFAULT_ITEMS.map(function(x){return Object.assign({},x);}), itemsU=0;
 var entries=[], dayU={}, savedSig={};
 var lastBackup=0, importData=null, askState=true;
 var lastRaw=null, saveFailed=false, loadErr=false, persisted=null, confirmSnap=-1;
-var view='now', lastView=null, dayKey=null, statMode='day', statKey=null;
+var view='now', lastView=null, dayKey=null, statMode='day', statKey=null, rangeA=null, rangeB=null, textMode=null;
 var editing=null, checkin=null, sheetShown=false, closing=false, confirmDel=false, exportText=null, shareText=null, toastTimer=null;
 
 /* ---------- time helpers ---------- */
@@ -250,16 +267,28 @@ function prevItem(r){
   return null;
 }
 function sortEntries(){entries.sort(function(a,b){return a.s-b.s;});}
-function score(v){v=Math.round(Number(v));return v>=1&&v<=5?v:0;}
-/* an entry: k item id, s start, e end (null while running), n note, en energy 1-5, hp happiness 1-5 */
-function plain(e){var o={id:e.id,k:e.k,s:e.s,e:e.e==null?null:e.e};if(e.n)o.n=e.n;if(e.en)o.en=e.en;if(e.hp)o.hp=e.hp;return o;}
+var MOOD=['en','hp'];
+function score(v){v=Math.round(Number(v));return v>=1&&v<=10?v:0;}
+/* energy and happiness travel together: the level when the stretch ended, and (optional) the level when it began */
+function copyMood(from,to){
+  MOOD.forEach(function(f){
+    var v=score(from[f]),v0=score(from[f+'0']);
+    if(v){to[f]=v;if(v0)to[f+'0']=v0;else delete to[f+'0'];}else{delete to[f];delete to[f+'0'];}
+  });
+  return to;
+}
+/* an entry: k item id, s start, e end (null while running), n note,
+   en energy at the end 1-10, en0 energy at the start, hp and hp0 the same for happiness */
+function plain(e){var o={id:e.id,k:e.k,s:e.s,e:e.e==null?null:e.e};if(e.n)o.n=e.n;return copyMood(e,o);}
 function group(list){var g={};list.forEach(function(e){var k=dkey(e.s);(g[k]=g[k]||[]).push(plain(e));});Object.keys(g).forEach(function(k){g[k].sort(function(a,b){return a.s-b.s;});});return g;}
-function cleanEntry(x){
+/* old: written before version 4, when there was one value per stretch on a scale of 1 to 5.
+   That value was noted when the stretch ended, so it becomes the end level, doubled onto the scale of 10. */
+function cleanEntry(x,old){
   if(!x||typeof x.id!=='string'||typeof x.k!=='string'||typeof x.s!=='number')return null;
   var o={id:x.id,k:x.k,s:x.s,e:(typeof x.e==='number')?x.e:null};
   if(typeof x.n==='string'&&x.n)o.n=x.n.slice(0,200);
-  if(score(x.en))o.en=score(x.en);
-  if(score(x.hp))o.hp=score(x.hp);
+  if(old)MOOD.forEach(function(f){var v=score(x[f]);if(v&&v<=5)o[f]=v*2;});
+  else copyMood(x,o);
   return o;
 }
 function cleanItems(arr){
@@ -280,14 +309,16 @@ function loadLocal(){
   try{
     var o=JSON.parse(raw),ver=Number(o.v)||1,u=Number(o.itemsU)||0;
     /* records from an older version whose built-in items were never edited move to the current built-in items */
-    var move=ver<DATA_V&&!u;
+    var move=ver<DATA_V&&!u,old=ver<4;
+    /* before records are rewritten in a newer format, keep them once as they were */
+    if(ver<DATA_V)try{if(localStorage.getItem(LS_KEY+'.v'+ver)==null)localStorage.setItem(LS_KEY+'.v'+ver,raw);}catch(e1){}
     var it=cleanItems(o.items);if(it&&!move){items=it;itemsU=u;}
     lastBackup=Number(o.lastBackup)||0;askState=o.ask!==false;
     var seen={};
     Object.keys(o.days||{}).forEach(function(k){
       var d=o.days[k];if(!d||!Array.isArray(d.e))return;
       dayU[k]=Number(d.u)||0;
-      d.e.forEach(function(x){var c=cleanEntry(x);if(!c||seen[c.id])return;if(move&&ver<2&&OLD_IDS[c.k])c.k=OLD_IDS[c.k];seen[c.id]=1;entries.push(c);});
+      d.e.forEach(function(x){var c=cleanEntry(x,old);if(!c||seen[c.id])return;if(move&&ver<2&&OLD_IDS[c.k])c.k=OLD_IDS[c.k];seen[c.id]=1;entries.push(c);});
     });
     fixRunning();
     var g=group(entries);Object.keys(g).forEach(function(k){savedSig[k]=JSON.stringify(g[k]);});
@@ -299,12 +330,22 @@ function loadLocal(){
   }
 }
 function writeLocal(){
+  var raw;
   try{
     var g=group(entries),days={};
     Object.keys(g).forEach(function(k){days[k]={e:g[k],u:dayU[k]||0};});
-    var raw=JSON.stringify({v:DATA_V,items:items,itemsU:itemsU,lastBackup:lastBackup,ask:askState,days:days});
-    localStorage.setItem(LS_KEY,raw);lastRaw=raw;saveFailed=false;
-  }catch(err){saveFailed=true;}
+    raw=JSON.stringify({v:DATA_V,items:items,itemsU:itemsU,lastBackup:lastBackup,ask:askState,days:days});
+  }catch(err){saveFailed=true;return;}
+  try{localStorage.setItem(LS_KEY,raw);}
+  catch(err){
+    /* out of room: the spare copies go first, the records themselves are what has to stay */
+    try{
+      localStorage.removeItem(SNAP_KEY);
+      for(var v=1;v<DATA_V;v++)localStorage.removeItem(LS_KEY+'.v'+v);
+      localStorage.setItem(LS_KEY,raw);
+    }catch(e2){saveFailed=true;return;}
+  }
+  lastRaw=raw;saveFailed=false;
 }
 /* another tab may have written since this page last looked */
 function syncFromStorage(){
@@ -325,7 +366,8 @@ function snapshot(force){
   if(a.length&&a[0].raw===lastRaw)return;
   if(!force&&a.length&&Date.now()-a[0].t<20*36e5)return;
   a.unshift({t:Date.now(),raw:lastRaw});
-  try{localStorage.setItem(SNAP_KEY,JSON.stringify(a.slice(0,2)));}catch(err){}
+  /* each copy is as large as the records; once they have grown, one copy is kept instead of two */
+  try{localStorage.setItem(SNAP_KEY,JSON.stringify(a.slice(0,lastRaw.length>5e5?1:2)));}catch(err){try{localStorage.removeItem(SNAP_KEY);}catch(e2){}}
 }
 function restoreSnap(i){
   var s=readSnaps()[i];if(!s)return;
@@ -354,7 +396,7 @@ function persist(){
 /* after a stretch ends, offer to note energy and mood */
 function askAbout(e){
   if(!askState||!e||e.e==null||e.en||e.hp)return;
-  checkin={id:e.id,en:0,hp:0};
+  checkin={id:e.id,en:0,en0:0,hp:0,hp0:0};
 }
 function startItem(id){
   var now=Date.now(),r=running();
@@ -365,7 +407,7 @@ function startItem(id){
   var m=document.getElementById('main');if(m)m.scrollTop=0;
 }
 function stopNow(){var r=running();if(!r)return;r.e=Date.now();persist();askAbout(r);render();}
-function piece(o,s,e){var p={id:uid(),k:o.k,s:s,e:e};if(o.n)p.n=o.n;if(o.en)p.en=o.en;if(o.hp)p.hp=o.hp;return p;}
+function piece(o,s,e){var p={id:uid(),k:o.k,s:s,e:e};if(o.n)p.n=o.n;return copyMood(o,p);}
 function carve(s,e,exceptId,now){
   var out=[];
   entries.forEach(function(o){
@@ -375,7 +417,7 @@ function carve(s,e,exceptId,now){
     if(o.s>=s&&oe<=e){if(o.e==null){o.s=e;out.push(o);}return;}
     if(o.s<s&&oe>e){
       if(o.e==null){out.push(piece(o,o.s,s));o.s=e;out.push(o);}
-      else{out.push(piece(o,e,o.e));o.e=s;out.push(o);}
+      else{out.push(piece(o,e,o.e));o.e=s;copyMood({},o);out.push(o);}
       return;
     }
     if(o.s<s){o.e=s;out.push(o);return;}
@@ -406,8 +448,7 @@ function saveEdit(){
   if(!target){target={id:id};entries.push(target);}
   target.k=k;target.s=s;target.e=e;
   if(n)target.n=n;else delete target.n;
-  if(f.en)target.en=f.en;else delete target.en;
-  if(f.hp)target.hp=f.hp;else delete target.hp;
+  copyMood(f,target);
   entries=entries.filter(function(o){return o.e==null||o.e>o.s;});
   persist();closeSheet(function(){toast('已保存');});
 }
@@ -419,15 +460,15 @@ function deleteEdit(btn){
 function saveCheckin(){
   var c=checkin,t=entryOf(c.id),box=document.getElementById('c-note'),n=box?box.value.trim().slice(0,200):'';
   if(t){
-    if(c.en)t.en=c.en;if(c.hp)t.hp=c.hp;
+    MOOD.forEach(function(f){if(c[f]){t[f]=c[f];if(c[f+'0'])t[f+'0']=c[f+'0'];else delete t[f+'0'];}});
     if(n)t.n=n;else delete t.n;
     persist();
   }
   var any=!!(t&&(c.en||c.hp||n));
   closeSheet(function(){if(any)toast('已记下');});
 }
-function openEdit(e){if(closing)return;editing={id:e.id,k:e.k,s:e.s,e:e.e,n:e.n||'',en:e.en||0,hp:e.hp||0,live:e.e==null};checkin=null;confirmDel=false;renderSheet();}
-function openNew(s,e){if(closing)return;var first=items.filter(function(x){return !x.hidden;})[0]||items[0];editing={id:null,k:first.id,s:s,e:e,n:'',en:0,hp:0,live:false};checkin=null;confirmDel=false;renderSheet();}
+function openEdit(e){if(closing)return;editing={id:e.id,k:e.k,s:e.s,e:e.e,n:e.n||'',en:e.en||0,en0:e.en0||0,hp:e.hp||0,hp0:e.hp0||0,live:e.e==null};checkin=null;confirmDel=false;renderSheet();}
+function openNew(s,e){if(closing)return;var first=items.filter(function(x){return !x.hidden;})[0]||items[0];editing={id:null,k:first.id,s:s,e:e,n:'',en:0,en0:0,hp:0,hp0:0,live:false};checkin=null;confirmDel=false;renderSheet();}
 function saveItems(rows){
   var out=[];rows.forEach(function(r){var name=r.name.trim();if(!name)return;out.push({id:r.id||('i'+uid()),name:name.slice(0,30),group:(r.group.trim()||name).slice(0,12),color:r.color,hidden:!!r.hidden});});
   if(!out.length){toast('至少保留一个项目');return;}
@@ -437,12 +478,13 @@ function saveItems(rows){
 /* ---------- export ---------- */
 function csvCell(v){v=String(v==null?'':v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}
 function isoLocal(ms){var d=new Date(ms);return ymd(d)+' '+pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds());}
-function buildCsv(){
-  var now=Date.now(),rows=[['date','start','end','minutes','item','group','energy','happy','note','running']];
-  entries.forEach(function(e){var it=itemOf(e.k),en=endOf(e,now);rows.push([dkey(e.s),isoLocal(e.s),isoLocal(en),Math.round((en-e.s)/60000),it.name,it.group,e.en||'',e.hp||'',e.n||'',e.e==null?'yes':'']);});
+function buildCsv(a,b){
+  var now=Date.now(),rows=[['date','start','end','minutes','item','group','energy_from','energy_to','energy_change','happy_from','happy_to','happy_change','note','running']];
+  function three(e,f){var b=e[f]||'',a=b&&e[f+'0']||'';return [a,b,a?b-a:''];}
+  entries.forEach(function(e){if(a!=null&&(e.s<a||e.s>=b))return;var it=itemOf(e.k),en=endOf(e,now);rows.push([dkey(e.s),isoLocal(e.s),isoLocal(en),Math.round((en-e.s)/60000),it.name,it.group].concat(three(e,'en'),three(e,'hp'),[e.n||'',e.e==null?'yes':'']));});
   return rows.map(function(r){return r.map(csvCell).join(',');}).join('\n')+'\n';
 }
-function buildJson(){return JSON.stringify({exportedAt:new Date().toISOString(),items:items,entries:entries.map(plain)},null,1);}
+function buildJson(){return JSON.stringify({v:DATA_V,exportedAt:new Date().toISOString(),items:items,entries:entries.map(plain)},null,1);}
 function saveFile(name,text,type){
   var blob=new Blob([text],{type:type});
   try{
@@ -469,7 +511,7 @@ function readImport(file){
   var fr=new FileReader();
   fr.onload=function(){
     try{
-      var o=JSON.parse(String(fr.result)),list=(o.entries||[]).map(cleanEntry).filter(Boolean),it=cleanItems(o.items);
+      var o=JSON.parse(String(fr.result)),old=!(Number(o.v)>=4),list=(o.entries||[]).map(function(x){return cleanEntry(x,old);}).filter(Boolean),it=cleanItems(o.items);
       if(!list.length&&!it){toast('这个文件里没有可用的记录');return;}
       importData={entries:list,items:it};render();
     }catch(err){toast('读不了这个文件，请选从这里导出的 JSON');}
@@ -589,17 +631,31 @@ function viewNow(now){
   });
   return out;
 }
-function dateNav(label,onPrev,onNext,canNext){
+function dateField(value,label,onPick){
+  var today=dkey(Date.now()),inp=el('input',{type:'date',value:value,max:today,'aria-label':label});
+  /* a cleared or half-typed date is put back as it was */
+  inp.addEventListener('change',function(){var v=inp.value;if(!/^\d{4}-\d\d-\d\d$/.test(v)){render();return;}onPick(v>today?today:v);});
+  return inp;
+}
+function dateNav(label,onPrev,onNext,canNext,value,onPick){
+  var mid=el('strong',{text:label});
+  if(onPick){
+    var inp=dateField(value,'选日期',onPick);
+    /* a phone opens its picker on the tap itself; with a mouse it has to be asked for */
+    if(!('ontouchstart' in window))inp.addEventListener('click',function(){try{inp.showPicker();}catch(err){}});
+    mid=el('label',{class:'when'},mid,inp);
+  }
   return el('div',{class:'nav'},
     el('button',{class:'round',type:'button','aria-label':'往前',text:'‹',onclick:onPrev}),
-    el('strong',{text:label}),
+    mid,
     el('button',{class:'round',type:'button','aria-label':'往后',text:'›',disabled:!canNext,onclick:onNext}));
 }
-function moodText(e){var t=[];if(e.en)t.push('精力 '+e.en);if(e.hp)t.push('开心 '+e.hp);return t.join('，');}
+function level(e,f){return e[f+'0']?e[f+'0']+'→'+e[f]:String(e[f]);}
+function moodText(e){var t=[];if(e.en)t.push('精力 '+level(e,'en'));if(e.hp)t.push('开心 '+level(e,'hp'));return t.join('，');}
 function viewLog(now){
   var out=[],today=dkey(now),a=dayStart(dayKey),z=dayEnd(dayKey),b=Math.min(z,now);
   out.push(el('h1',{text:'记录'}));
-  out.push(dateNav(dayLabel(dayKey)+(dayKey===today?'，今天':''),function(){dayKey=addDays(dayKey,-1);render();},function(){dayKey=addDays(dayKey,1);render();},dayKey<today));
+  out.push(dateNav(dayLabel(dayKey)+(dayKey===today?'，今天':''),function(){dayKey=addDays(dayKey,-1);render();},function(){dayKey=addDays(dayKey,1);render();},dayKey<today,dayKey,function(k){dayKey=k;render();}));
   out.push(ribbon(a,z,now));
   var list=el('div',{class:'group'}),cursor=a,day=entries.filter(function(e){return clip(e,a,z,now)>0;});
   function gapRow(s,e){
@@ -612,7 +668,7 @@ function viewLog(now){
     var s=Math.max(e.s,a),en=Math.min(endOf(e,now),z);
     gapRow(cursor,s);
     var it=itemOf(e.k),mood=moodText(e);
-    var what=el('span',{class:'what'},el('span',{text:it.name}),el('small',{text:hm(s)+'–'+(e.e==null?'现在':hm(en))+(mood?'　'+mood:'')}));
+    var what=el('span',{class:'what'},el('span',{text:it.name}),el('small',{class:'meta'},el('span',{text:hm(s)+'–'+(e.e==null?'现在':hm(en))}),mood?el('span',{text:mood}):null));
     if(e.n)what.appendChild(el('small',{text:e.n}));
     list.appendChild(el('button',{class:'row entry',type:'button',onclick:function(){openEdit(e);}},
       el('span',{class:'bar',style:'background:'+colorOf(e.k)}),what,
@@ -629,6 +685,10 @@ function statRange(now){
   if(statMode==='day'){a=dayStart(statKey);b=dayEnd(statKey);label=dayLabel(statKey);}
   else if(statMode==='week'){var w=weekStart(statKey);a=dayStart(w);b=dayStart(addDays(w,7));p=parts(w);var q=parts(addDays(w,6));label=p[1]+'/'+p[2]+'–'+q[1]+'/'+q[2];}
   else if(statMode==='month'){p=parts(statKey);a=new Date(p[0],p[1]-1,1,DAY_HOUR).getTime();b=new Date(p[0],p[1],1,DAY_HOUR).getTime();label=p[0]+' 年 '+p[1]+' 月';}
+  else if(statMode==='range'){
+    if(!rangeB)rangeB=dkey(now);if(!rangeA)rangeA=addDays(rangeB,-6);
+    a=dayStart(rangeA);b=dayEnd(rangeB);label=rangeA.replace(/-0?/g,'/')+'–'+rangeB.replace(/-0?/g,'/');
+  }
   else{a=entries.length?dayStart(dkey(entries[0].s)):dayStart(dkey(now));b=now;label='全部记录';}
   return {a:a,b:b,label:label};
 }
@@ -638,22 +698,60 @@ function shiftStat(dir){
   else if(statMode==='month'){var p=parts(statKey);statKey=ymd(new Date(p[0],p[1]-1+dir,1,12));}
   render();
 }
-function avgMood(a,b){
-  var se=0,ne=0,sh=0,nh=0;
-  entries.forEach(function(e){if(e.s<a||e.s>=b)return;if(e.en){se+=e.en;ne++;}if(e.hp){sh+=e.hp;nh++;}});
-  var t=[];if(ne)t.push('精力平均 '+(se/ne).toFixed(1));if(nh)t.push('开心平均 '+(sh/nh).toFixed(1));
-  return t.length?t.join('，')+'（'+Math.max(ne,nh)+' 段有记）':'';
+/* what each item did to energy and happiness: the average of end minus start over the stretches that have both */
+function effects(a,b){
+  var by={},list=[];
+  entries.forEach(function(e){
+    if(e.s<a||e.s>=b)return;
+    var o=by[e.k];
+    MOOD.forEach(function(f){
+      if(!e[f]||!e[f+'0'])return;
+      if(!o){o=by[e.k]={k:e.k,en:0,enN:0,hp:0,hpN:0};list.push(o);}
+      o[f]+=e[f]-e[f+'0'];o[f+'N']++;
+    });
+  });
+  return list;
 }
+function signed(x){var r=Math.round(x*10)/10;return (r>0?'+':r<0?'−':'')+Math.abs(r).toFixed(1);}
+function effectText(o){var t=[];if(o.enN)t.push('精力 '+signed(o.en/o.enN));if(o.hpN)t.push('开心 '+signed(o.hp/o.hpN));return t.join('　');}
 function fullName(it){return it.group===it.name?it.name:it.group+'/'+it.name;}
-/* the chosen range as plain text that any assistant can read when it is pasted into a chat */
-function buildText(r,now){
-  var b=Math.min(r.b,now),tot=totalsFor(r.a,r.b,now),lines=[],multi=dkey(r.a)!==dkey(Math.max(r.a,b-1)),sums={};
+/* the chosen range as plain text that any assistant can read when it is pasted into a chat.
+   brief: one line per day instead of one per stretch, so that months or years still fit in one message */
+function textHead(r,now,b){
+  var tot=totalsFor(r.a,r.b,now),lines=[],sums={};
   lines.push('时间记录，'+r.label+'。一天从 05:00 算到次日 05:00。');
   lines.push('已记录 '+durText(tot.sum)+'，未记录 '+durText(Math.max(0,b-r.a-tot.sum))+'。');
   Object.keys(tot.by).forEach(function(id){var k=fullName(itemOf(id));sums[k]=(sums[k]||0)+tot.by[id];});
   lines.push('各项合计（小时:分）：'+Object.keys(sums).sort(function(x,y){return sums[y]-sums[x];}).map(function(k){return k+' '+durShort(sums[k]);}).join('，')+'。');
-  var mood=avgMood(r.a,r.b);if(mood)lines.push(mood+'。');
-  lines.push('明细，每行依次是：'+(multi?'日期，':'')+'开始–结束，项目，时长，我自己填的精力和开心（1 到 5，没填就不写），备注。');
+  var fx=effects(r.a,r.b);
+  if(fx.length)lines.push('各项的平均变化（这一段结束时减开始时，精力和开心都是 1 到 10）：'+fx.map(function(o){return fullName(itemOf(o.k))+' '+effectText(o).replace('　','，')+'（'+Math.max(o.enN,o.hpN)+' 段）';}).join('；')+'。');
+  return lines;
+}
+function buildText(r,now,brief){
+  var b=Math.min(r.b,now),lines=textHead(r,now,b),multi=dkey(r.a)!==dkey(Math.max(r.a,b-1));
+  if(brief){
+    var days={},keys=[];
+    entries.forEach(function(e){
+      var s=Math.max(e.s,r.a),en=Math.min(endOf(e,now),b);if(en<=s)return;
+      for(var k=dkey(s),g=0;g<4000;k=addDays(k,1),g++){
+        var da=dayStart(k);if(da>=en)break;
+        var c=Math.min(en,dayEnd(k))-Math.max(s,da);if(c<=0)continue;
+        var d=days[k];if(!d){d=days[k]={by:{},sum:0,en:0,enN:0,hp:0,hpN:0};keys.push(k);}
+        var name=fullName(itemOf(e.k));d.by[name]=(d.by[name]||0)+c;d.sum+=c;
+      }
+      var own=days[dkey(e.s)];
+      if(own&&e.s>=r.a)MOOD.forEach(function(f){if(e[f]&&e[f+'0']){own[f]+=e[f]-e[f+'0'];own[f+'N']++;}});
+    });
+    lines.push('每天一行，依次是：日期，已记录的时长，各项时长（小时:分）；分号后面是这一天各段精力和开心的平均变化，没填就不写。');
+    keys.sort().forEach(function(k){
+      var d=days[k],p=parts(k),t=[p[0]+'/'+p[1]+'/'+p[2],durShort(d.sum)];
+      Object.keys(d.by).sort(function(x,y){return d.by[y]-d.by[x];}).forEach(function(n){t.push(n+' '+durShort(d.by[n]));});
+      var m=effectText(d).replace('　','，');
+      lines.push(t.join('，')+(m?'；'+m:''));
+    });
+    return lines.join('\n');
+  }
+  lines.push('明细，每行依次是：'+(multi?'日期，':'')+'开始–结束，项目，时长，我自己填的精力和开心，备注。精力和开心是 1 到 10；箭头前是这一段开始时，箭头后是结束时；只有一个数是只记了结束时；没填就不写。');
   entries.forEach(function(e){
     var s=Math.max(e.s,r.a),en=Math.min(endOf(e,now),b);if(en<=s)return;
     var p=parts(dkey(s)),t=[(multi?p[1]+'/'+p[2]+'，':'')+hm(s)+'–'+(e.e==null?'现在':hm(en)),fullName(itemOf(e.k)),durShort(en-s)],m=moodText(e);
@@ -662,24 +760,43 @@ function buildText(r,now){
   });
   return lines.join('\n');
 }
+function sizeText(n){return n<10000?n.toLocaleString('en-US')+' 字':(n/10000).toFixed(1)+' 万字';}
+/* a file for the chosen range: the same text, or the rows as CSV */
+function saveRange(r,now,kind,text){
+  var name='time-log-'+dkey(r.a)+'_'+dkey(Math.max(r.a,Math.min(r.b,now)-1))+'.'+kind;
+  if(kind==='csv')text=buildCsv(r.a,r.b);
+  saveFile(name,text,kind==='csv'?'text/csv':'text/plain').then(function(done){toast(done?'已导出 '+name:'已取消');})
+    .catch(function(){shareText=text;render();toast('没能直接保存，内容显示在下方，可以复制');});
+}
 function copyText(text){
   function shown(){shareText=text;render();toast('没能直接复制，文字显示在下方，长按全选后复制');}
   try{navigator.clipboard.writeText(text).then(function(){toast('已复制');},shown);}catch(err){shown();}
 }
 function viewStats(now){
   var out=[el('h1',{text:'统计'})],seg=el('div',{class:'seg',role:'group','aria-label':'统计范围'});
-  [['day','日'],['week','周'],['month','月'],['all','全部']].forEach(function(x){
-    seg.appendChild(el('button',{type:'button','aria-pressed':statMode===x[0]?'true':'false',text:x[1],onclick:function(){statMode=x[0];statKey=dkey(Date.now());render();}}));
+  [['day','日'],['week','周'],['month','月'],['range','自选'],['all','全部']].forEach(function(x){
+    seg.appendChild(el('button',{type:'button','aria-pressed':statMode===x[0]?'true':'false',text:x[1],onclick:function(){statMode=x[0];statKey=dkey(Date.now());shareText=null;render();}}));
   });
   out.push(seg);
   var r=statRange(now);
   if(statMode==='all')out.push(el('div',{class:'nav',style:'justify-content:center'},el('strong',{text:r.label})));
-  else out.push(dateNav(r.label,function(){shiftStat(-1);},function(){shiftStat(1);},r.b<=now));
+  else if(statMode==='range')out.push(el('div',{class:'span2',id:'range'},
+    dateField(rangeA,'从哪天',function(k){rangeA=k;if(rangeA>rangeB)rangeB=rangeA;shareText=null;render();}),
+    el('span',{text:'–'}),
+    dateField(rangeB,'到哪天',function(k){rangeB=k;if(rangeB<rangeA)rangeA=rangeB;shareText=null;render();})));
+  else out.push(dateNav(r.label,function(){shiftStat(-1);},function(){shiftStat(1);},r.b<=now,statKey,function(k){statKey=k;render();}));
   var tot=totalsFor(r.a,r.b,now),span=Math.max(0,Math.min(r.b,now)-r.a);
   out.push(coverLine(tot.sum,Math.max(0,span-tot.sum)));
   var ids=Object.keys(tot.by).sort(function(x,y){return tot.by[y]-tot.by[x];});
   if(!ids.length){out.push(el('div',{class:'note',text:'这个范围里还没有记录。'}));return out;}
-  var mood=avgMood(r.a,r.b);if(mood)out.push(el('div',{class:'note',id:'mood',text:mood}));
+  var fx=effects(r.a,r.b);
+  if(fx.length){
+    var fcard=el('div',{class:'group',id:'effects'});
+    fx.sort(function(x,y){return (tot.by[y.k]||0)-(tot.by[x.k]||0);}).forEach(function(o){
+      fcard.appendChild(el('div',{class:'stat'},el('div',{class:'head'},el('span',{text:itemOf(o.k).name}),el('span',{text:effectText(o)}))));
+    });
+    out.push(el('section',null,el('h2',{text:'精力和开心的变化'}),fcard));
+  }
   var card=el('div',{class:'group'}),max=tot.by[ids[0]];
   ids.forEach(function(id){
     var pct=tot.sum?Math.round(tot.by[id]/tot.sum*100):0;
@@ -696,7 +813,7 @@ function viewStats(now){
     });
     out.push(el('section',null,el('h2',{text:'按大类'}),gcard));
   }
-  if(statMode==='week'||statMode==='month'){
+  if(statMode==='week'||statMode==='month'||(statMode==='range'&&Math.min(r.b,now)-r.a<=40*864e5)){
     var dcard=el('div',{class:'group',style:'padding:6px 0'}),k=dkey(r.a),endK=dkey(Math.min(r.b,now)-1),guard=0;
     while(k<=endK&&guard++<40){
       var da=dayStart(k),dz=dayEnd(k),dt=totalsFor(da,dz,now),p=parts(k);
@@ -705,9 +822,19 @@ function viewStats(now){
     }
     out.push(el('section',null,el('h2',{text:'每天，整条是 24 小时'}),dcard));
   }
-  var acts=el('div',{class:'actions'},el('button',{class:'btn grow',type:'button',text:'复制这段记录',onclick:function(){copyText(buildText(r,now));}}));
-  if(navigator.share)acts.appendChild(el('button',{class:'btn',type:'button',text:'分享',onclick:function(){var t=buildText(r,now);try{navigator.share({text:t}).catch(function(){});}catch(err){copyText(t);}}}));
-  out.push(el('section',null,el('h2',{text:'给 AI 看'}),acts));
+  /* every stretch, or one line per day; long ranges start on the short form */
+  var count=0;entries.forEach(function(e){if(clip(e,r.a,r.b,now)>0)count++;});
+  var brief=textMode?textMode==='brief':count>300,text=buildText(r,now,brief);
+  var tseg=el('div',{class:'seg',role:'group','aria-label':'文字的详略'});
+  [['full','每一段'],['brief','每天一行']].forEach(function(x){
+    tseg.appendChild(el('button',{type:'button','aria-pressed':brief===(x[0]==='brief')?'true':'false',text:x[1],onclick:function(){textMode=x[0];shareText=null;render();}}));
+  });
+  var acts=el('div',{class:'actions'},el('button',{class:'btn grow',type:'button',text:'复制文字',onclick:function(){copyText(text);}}));
+  if(navigator.share)acts.appendChild(el('button',{class:'btn',type:'button',text:'分享',onclick:function(){try{navigator.share({text:text}).catch(function(){});}catch(err){copyText(text);}}}));
+  var files=el('div',{class:'actions'},
+    el('button',{class:'btn grow',type:'button',text:'文本文件',onclick:function(){saveRange(r,now,'txt',text);}}),
+    el('button',{class:'btn grow',type:'button',text:'CSV 文件',onclick:function(){saveRange(r,now,'csv');}}));
+  out.push(el('section',{id:'share',style:'display:flex;flex-direction:column;gap:10px'},el('h2',{text:'导出这一段',style:'margin-bottom:-4px'}),tseg,el('div',{class:'size',id:'text-size',text:count.toLocaleString('en-US')+' 段，'+sizeText(text.length)}),acts,files));
   if(shareText!=null){var box=el('textarea',{id:'share-text',readonly:true,'aria-label':'这段记录的文字'});box.value=shareText;out.push(box);}
   return out;
 }
@@ -736,6 +863,7 @@ function viewSetup(){
   var bdays=lastBackup?Math.floor((Date.now()-lastBackup)/864e5):-1;
   var ex=el('div',{class:'group'},
     el('div',{class:'row'},el('span',{class:'what',text:'上次备份'}),el('span',{class:'val',id:'last-backup',text:bdays<0?'从未':bdays===0?'今天':bdays+' 天前'})),
+    el('div',{class:'row'},el('span',{class:'what',text:'已存记录'}),el('span',{class:'val',id:'stored',text:entries.length.toLocaleString('en-US')+' 段，'+(lastRaw&&lastRaw.length>=1e5?(lastRaw.length/1e6).toFixed(1)+' MB':Math.max(1,Math.round((lastRaw?lastRaw.length:0)/1000))+' KB')})),
     el('div',{class:'row'},el('span',{class:'what',text:'运行方式'}),el('span',{class:'val',id:'run-mode',text:homeScreen()?'主屏幕':'浏览器'})),
     el('div',{class:'row'},el('span',{class:'what',text:'长期保存'}),el('span',{class:'val',id:'persist',text:persisted===true?'已开启':persisted===false?'未开启':'–'})),
     el('button',{class:'row',type:'button',onclick:function(){doExport('csv');}},el('span',{class:'what',text:'导出 CSV'}),el('span',{class:'go',text:'›'})),
@@ -768,27 +896,55 @@ function viewSetup(){
   out.push(el('div',{class:'note',id:'version',text:'版本 '+APP_VERSION,style:'text-align:center'}));
   return out;
 }
-/* a five-step slider: drag, tap or arrow keys. 0 means not set; tapping the number clears it */
+/* a ten-point track. Press where the stretch began and drag to where it ended: the span is the change,
+   upwards or downwards. A tap gives one level with no change. Either end can be dragged again.
+   obj[key] is the end level, obj[key+'0'] the start level; 0 means not set, and tapping the number clears both */
 function rateRow(label,obj,key,color){
-  var val=el('button',{class:'rv',type:'button','aria-label':'清除'+label}),fill=el('i'),knob=el('b');
-  var track=el('div',{class:'sl',role:'slider',tabindex:'0',style:color?'--c:'+color:'','aria-label':label,'aria-valuemin':'0','aria-valuemax':'5'},el('span',{class:'rail'},fill));
-  [0,25,50,75,100].forEach(function(p){track.appendChild(el('span',{class:'dot',style:'left:'+p+'%'}));});
-  track.appendChild(knob);
+  var k0=key+'0',N=10,mode=null,i;
+  var val=el('button',{class:'rv',type:'button','aria-label':'清除'+label}),span=el('span',{class:'span'}),from=el('span',{class:'from'}),knob=el('b');
+  var track=el('div',{class:'sl',role:'slider',tabindex:'0',style:color?'--c:'+color:'','aria-label':label,'aria-valuemin':'0','aria-valuemax':String(N)},el('span',{class:'rail'}),span);
+  for(i=0;i<N;i++)track.appendChild(el('span',{class:'dot',style:'left:'+(i/(N-1)*100).toFixed(3)+'%'}));
+  track.appendChild(from);track.appendChild(knob);
+  function pos(v){return (v-1)/(N-1)*100;}
   function paint(){
-    var v=obj[key]||0,p=v?(v-1)*25:0;
-    val.textContent=v?String(v):'–';val.classList.toggle('on',!!v);
-    track.setAttribute('aria-valuenow',String(v));track.classList.toggle('set',!!v);
-    fill.style.width=v?'calc('+p+'% + 14px - '+(p*0.28)+'px)':'0';knob.style.left=p+'%';
+    var b=obj[key]||0,a=b?(obj[k0]||0):0,pa=pos(a||b||1),pb=pos(b||1);
+    val.textContent='';
+    if(!b)val.textContent='–';
+    else if(!a)val.textContent=String(b);
+    else{val.appendChild(document.createTextNode(String(a)));val.appendChild(el('u',{text:'→'}));val.appendChild(document.createTextNode(String(b)));}
+    val.classList.toggle('on',!!b);
+    track.setAttribute('aria-valuenow',String(b));
+    if(b)track.setAttribute('aria-valuetext',a?a+' 到 '+b:String(b));else track.removeAttribute('aria-valuetext');
+    track.classList.toggle('set',!!b);track.classList.toggle('moved',!!a&&a!==b);track.classList.toggle('down',!!a&&b<a);
+    span.style.left=Math.min(pa,pb)+'%';span.style.width=Math.abs(pb-pa)+'%';
+    from.style.left=pa+'%';knob.style.left=pb+'%';
   }
-  function at(ev){var r=track.getBoundingClientRect();obj[key]=Math.round(Math.min(1,Math.max(0,(ev.clientX-r.left)/r.width))*4)+1;paint();}
-  track.addEventListener('pointerdown',function(ev){try{track.setPointerCapture(ev.pointerId);}catch(err){}at(ev);ev.preventDefault();});
-  track.addEventListener('pointermove',function(ev){if(ev.buttons||ev.pointerType==='touch'){try{if(!track.hasPointerCapture(ev.pointerId))return;}catch(err){}at(ev);}});
-  track.addEventListener('keydown',function(ev){
-    var v=obj[key]||0;
-    if(ev.key==='ArrowRight'||ev.key==='ArrowUp')v=Math.min(5,v+1);else if(ev.key==='ArrowLeft'||ev.key==='ArrowDown')v=Math.max(0,v-1);else return;
-    obj[key]=v;paint();ev.preventDefault();
+  function at(ev){var r=track.getBoundingClientRect();return Math.round(Math.min(1,Math.max(0,(ev.clientX-r.left)/r.width))*(N-1))+1;}
+  track.addEventListener('pointerdown',function(ev){
+    try{track.setPointerCapture(ev.pointerId);}catch(err){}
+    var v=at(ev),b=obj[key]||0,a=obj[k0]||0;
+    if(a&&a!==b&&v===b)mode='b';
+    else if(a&&a!==b&&v===a)mode='a';
+    else{mode='b';obj[k0]=v;obj[key]=v;}
+    paint();ev.preventDefault();
   });
-  val.addEventListener('click',function(){obj[key]=0;paint();});
+  track.addEventListener('pointermove',function(ev){
+    if(!mode||!(ev.buttons||ev.pointerType==='touch'))return;
+    try{if(!track.hasPointerCapture(ev.pointerId))return;}catch(err){}
+    obj[mode==='a'?k0:key]=at(ev);paint();
+  });
+  function lift(){mode=null;}
+  track.addEventListener('pointerup',lift);track.addEventListener('pointercancel',lift);
+  /* arrow keys move the end; with Shift they move the start */
+  track.addEventListener('keydown',function(ev){
+    var up=ev.key==='ArrowRight'||ev.key==='ArrowUp',dn=ev.key==='ArrowLeft'||ev.key==='ArrowDown',b=obj[key]||0;
+    if(!up&&!dn)return;
+    if(!b){if(up){obj[key]=1;obj[k0]=1;}}
+    else if(ev.shiftKey)obj[k0]=Math.min(N,Math.max(1,(obj[k0]||b)+(up?1:-1)));
+    else{b=Math.min(N,b+(up?1:-1));obj[key]=b;if(b<1)obj[k0]=0;}
+    paint();ev.preventDefault();
+  });
+  val.addEventListener('click',function(){obj[key]=0;obj[k0]=0;paint();});
   paint();
   return el('div',{class:'rate'},el('div',{class:'rh'},el('span',{text:label}),val),track);
 }
@@ -857,7 +1013,8 @@ function tick(){
   var now=Date.now(),r=running(),c=document.getElementById('clock'),idle=idleSince(now);
   if(c)paintClock(c,r?now-r.s:idle?now-idle:0);
 }
-function quiet(){return !editing&&!checkin&&view!=='setup';}
+/* nothing is redrawn or reloaded under a sheet, the settings page, or a field that is being typed in or picked from */
+function quiet(){var f=document.activeElement;return !editing&&!checkin&&view!=='setup'&&!(f&&/^(INPUT|SELECT|TEXTAREA)$/.test(f.tagName));}
 function homeScreen(){try{return navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;}catch(err){return false;}}
 /* a newer copy has been fetched: switch to it at a moment when nothing is being typed or edited */
 var updateReady=null;

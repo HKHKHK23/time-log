@@ -6,7 +6,7 @@
 
 <p>
 <img src="screenshot-timer.png" width="24%" alt="计时页">
-<img src="screenshot-checkin.png" width="24%" alt="一段结束时记精力和开心">
+<img src="screenshot-checkin.png" width="24%" alt="一段结束时记精力和开心的变化">
 <img src="screenshot-stats.png" width="24%" alt="统计页">
 <img src="screenshot-log.png" width="24%" alt="记录页">
 </p>
@@ -26,11 +26,11 @@
 ## 功能
 
 - 计时：点项目开始，点下一个自动切换；顶部一条色带显示今天哪些时段记了、哪些没记。
-- 状态：每段结束时用滑动条记精力和开心（1 到 5），可以加一句备注，都可以跳过，也可以在设置里关掉。
-- 记录：按天查看，可以修改时间、补录漏掉的时段。
-- 统计：按日、周、月或全部，按项目和大类汇总，带精力和开心的平均值。
+- 状态：每段结束时记这件事对精力和开心的影响。在 1 到 10 的滑动条上从开始时的水平拖到结束时的水平，比如精力 7→4、开心 6→8；只点一下表示没有变化。可以加一句备注，都可以跳过，也可以在设置里关掉。
+- 记录：按天查看，点日期可以直接跳到任意一天；可以修改时间、补录漏掉的时段。
+- 统计：按日、周、月、自选的时间段或全部，按项目和大类汇总；每个项目平均让精力和开心升了多少、降了多少。
 - 项目：名称、颜色、大类都能在「设置」里改。一天从 05:00 算到次日 05:00，熬夜算在前一天。
-- 导出：一键把一段记录整理成文字；导出 CSV 和 JSON；从 JSON 恢复。
+- 导出：把选定时间段的记录整理成文字，可以逐段，也可以每天一行（时间段很长时用），复制或存成文本、CSV 文件；全部记录导出 CSV 和 JSON；从 JSON 恢复。
 - 其他：断网可用；有新版时打开一次自动更新；浅色、深色跟随系统。
 
 ## 怎么用（iPhone）
@@ -46,13 +46,20 @@
 - 记录只存在你自己这台设备的浏览器里，不上传到任何服务器。这个网站只提供程序本身。
 - 别人打开同一个网址，看到的是他自己的记录，看不到你的；你也看不到别人的。
 - 主屏幕图标和浏览器标签页里的记录是分开存的。
+- 浏览器给每个网站的这类存储有上限（常见是几 MB）。按每天十几段算，够用几年；「设置」里能看到已经存了多少。
 - 换手机或清除网站数据会丢记录。请定期在「设置」里导出备份（JSON），换设备后在同一页导入。超过 7 天没备份，计时页会提醒。
 
 ## 把记录给 AI 看
 
-在「统计」里选好范围，点「复制这段记录」，粘贴到 ChatGPT、Claude 或别的 AI 的对话里。文字里有每段的起止时间、项目、时长、精力、开心和备注。
+在「统计」里选好范围（日、周、月、全部，或用「自选」定起止日期），到最下面的「导出这一段」：
 
-也可以在「设置」里导出 CSV，列为 date、start、end、minutes、item、group、energy、happy、note、running。
+- 「每一段」：每段的起止时间、项目、时长、精力和开心的变化、备注。
+- 「每天一行」：每天各项的时长和当天精力、开心的平均变化。范围里超过 300 段时默认用这个。
+- 下面一行显示这段文字有多少字。复制到剪贴板本身没有实际的长度限制，限制在接收的那一边：对话框能贴多少、AI 一次能读多少，各家不同。字数很多时，点「文本文件」或「CSV 文件」存成文件，再作为附件发给 AI。
+
+CSV 的列为 date、start、end、minutes、item、group、energy_from、energy_to、energy_change、happy_from、happy_to、happy_change、note、running。「设置」里导出的 CSV 是全部记录，列相同。
+
+1.5 及更早的版本每段只记一个 1 到 5 的数。升级后这些数乘以 2，当作结束时的水平保留，没有开始时的水平，也就不计入变化。
 
 ## 想要一份自己的
 
@@ -69,6 +76,7 @@
 - index.html：全部程序，一个文件，没有依赖，没有构建步骤。
 - sw.js：离线缓存和自动更新。
 - manifest.webmanifest 和两个图标：添加到主屏幕时用。
+- tests/check.py：发布前的自动检查，用法写在文件开头。
 
 本地运行：在仓库目录执行 python -m http.server，然后打开 http://localhost:8000 。
 
@@ -80,7 +88,7 @@ MIT，见 LICENSE。可以自由使用、修改和再发布。
 
 ## English
 
-A personal time tracker that lives on your phone's home screen. Tap an activity to start; tapping the next one ends the previous one. When a stretch ends you can rate energy and mood on a slider and add a note. Day, week and month totals; edit or backfill entries; export to CSV or JSON; copy a range as plain text for any AI assistant.
+A personal time tracker that lives on your phone's home screen. Tap an activity to start; tapping the next one ends the previous one. When a stretch ends you can record what it did to your energy and mood: on a 1–10 slider, drag from the level you started at to the level you ended at, and add a note. Totals by day, week, month or any date range, with the average change in energy and mood per activity; edit or backfill entries; export to CSV or JSON; copy any range as plain text, or save it as a file, for any AI assistant.
 
 All records stay in the browser storage of your own device and nothing is uploaded, so people who use the same URL never see each other's data. It works offline and updates itself the next time it is opened. Used on iPhone so far; Android is untested. The screenshots show demo data.
 
