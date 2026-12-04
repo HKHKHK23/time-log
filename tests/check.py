@@ -60,10 +60,10 @@ with sync_playwright() as p:
     # adjust either end
     drag(pg,'精力',6,8); ok(rv(pg,'精力')=='4→8','drag end handle',rv(pg,'精力'))
     drag(pg,'精力',4,2); ok(rv(pg,'精力')=='2→8','drag start handle',rv(pg,'精力'))
-    drag(pg,'精力',5,7); ok(rv(pg,'精力')=='5→7','new span elsewhere',rv(pg,'精力'))
+    drag(pg,'精力',5,7); ok(rv(pg,'精力')=='2→7','later press moves the end',rv(pg,'精力'))
     # tap = one level, no change
-    x,y=xy(pg,'精力',6); pg.mouse.click(x,y); ok(rv(pg,'精力')=='6→6','tap gives 6→6',rv(pg,'精力'))
-    ok('moved' not in slider(pg,'精力').get_attribute('class'),'tap has no span')
+    x,y=xy(pg,'精力',6); pg.mouse.click(x,y); ok(rv(pg,'精力')=='2→6','tap moves the end',rv(pg,'精力'))
+    drag(pg,'精力',6,2); ok(rv(pg,'精力')=='2' and 'moved' not in slider(pg,'精力').get_attribute('class'),'end back on the start: one number, no span',rv(pg,'精力'))
     # clear, keyboard
     pg.locator('#overlay .rate:has(.sl[aria-label="精力"]) .rv').click(); ok(rv(pg,'精力')=='–','number clears')
     slider(pg,'精力').focus()
@@ -80,8 +80,14 @@ with sync_playwright() as p:
     ok(raw(pg)['v']==4,'stored as v4')
     # the next item ends this one → check-in again, skip
     pg.wait_for_timeout(1100); tile(pg,'做饭吃饭'); ok(pg.locator('#checkin h3').inner_text()=='运动 结束了','checkin on the next switch')
+    pg.wait_for_timeout(450); ok(rv(pg,'精力')=='6' and rv(pg,'开心')=='3','levels carried over from the stretch before',[rv(pg,'精力'),rv(pg,'开心')])
+    drag(pg,'精力',6,8); ok(rv(pg,'精力')=='6→8','drag from the carried level',rv(pg,'精力'))
     pg.click('#checkin .btn:not(.primary)'); pg.wait_for_timeout(350)
     e=entries(pg); ok(len(e)==3 and e[2]['e'] is None and 'en' not in e[1] and 'hp' not in e[1],'skip stores nothing',e)
+    pg.wait_for_timeout(1100); tile(pg,'杂事'); pg.wait_for_timeout(450); ok(rv(pg,'精力')=='6' and rv(pg,'开心')=='3','skipped stretch: carry from the last stretch that has levels',[rv(pg,'精力'),rv(pg,'开心')])
+    pg.click('#checkin .btn.primary'); pg.wait_for_timeout(350)
+    e=entries(pg); ok(e[2].get('en0')==6 and e[2].get('en')==6 and e[2].get('hp0')==3 and e[2].get('hp')==3,'untouched carried levels save as no change',e[2])
+    ok(pg.evaluate("localStorage.getItem('tt.sync')") is None or json.loads(pg.evaluate("localStorage.getItem('tt.sync')"))['url']=='','no sync without an address')
     # log shows spans
     pg.click('.tabs button:nth-child(2)'); t=pg.locator('.row.entry').first.inner_text()
     ok('精力 4→6，开心 9→3' in t,'log text',t)
@@ -245,8 +251,34 @@ with sync_playwright() as p:
     openx(pg); pg.locator('#export .seg button',has_text='每一段').click(); pg.wait_for_timeout(80); pg.locator('#overlay .scrim').click(position={'x':5,'y':5}); pg.wait_for_timeout(300); pg.evaluate("navigator.clipboard.writeText=t=>{window.__copied=t;return Promise.resolve()}"); openx(pg); pg.locator('#export .btn',has_text='复制文字').click(); pg.wait_for_timeout(300); full=pg.evaluate('window.__copied')
     print('load %.2fs, all-range render %.2fs, stored chars %d, brief %d chars / %d lines, full %d chars / %d lines'%(load,allr,len(pg.evaluate("localStorage.getItem('tt.v1')")),len(brief),brief.count(chr(10))+1,len(full),full.count(chr(10))+1))
     pg.click('.tabs button:nth-child(2)'); pg.locator('.row.entry').first.click(); pg.wait_for_timeout(400); ok(overflow()==[0,0],'no overflow with sheet')
-    sb=pg.locator('#overlay .sheet').bounding_box(); ok(sb['width']<=320,'sheet fits'); slider(pg,'精力').scroll_into_view_if_needed(); drag(pg,'精力',1,10); ok(rv(pg,'精力')=='1→10','320 drag full width',rv(pg,'精力'))
+    sb=pg.locator('#overlay .sheet').bounding_box(); ok(sb['width']<=320,'sheet fits'); slider(pg,'精力').scroll_into_view_if_needed(); pg.locator('#overlay .rate:has(.sl[aria-label="精力"]) .rv').click(); drag(pg,'精力',1,10); ok(rv(pg,'精力')=='1→10','320 drag full width',rv(pg,'精力'))
     ok(not errs,'no errors (9)',errs); ctx.close()
+    # ---------- 10 sync: queue, send whole days, clear on success, keep on failure ----------
+    ctx,pg=fresh(br); pg.clock.install(time=(base+13000000)/1000); seed(pg,v4)
+    sent=[]; mode={'ok':True}
+    def relay(route):
+        sent.append(json.loads(route.request.post_data))
+        if mode['ok']: route.fulfill(status=200,content_type='application/json',headers={'Access-Control-Allow-Origin':'*'},body=json.dumps({'ok':True}))
+        else: route.fulfill(status=200,content_type='application/json',headers={'Access-Control-Allow-Origin':'*'},body=json.dumps({'ok':False,'error':'no notion token'}))
+    pg.route('https://relay.test/**',relay)
+    pg.wait_for_timeout(2500); ok(len(sent)==0,'nothing sent without an address')
+    pg.click('.tabs button:nth-child(4)'); ok(pg.locator('#sync-state').inner_text()=='关闭','sync off by default')
+    pg.click('#sync-row'); pg.wait_for_timeout(450); pg.fill('#sync-url','http://x'); pg.click('#sync .btn.primary'); ok('https' in pg.locator('#sync-err').inner_text(),'non-https refused')
+    pg.fill('#sync-url','https://relay.test/exec?k=abc'); pg.click('#sync .btn.primary'); pg.wait_for_timeout(1500)
+    ok(len(sent)==1 and list(sent[0]['days'].keys())==['2026-12-04'] and len(sent[0]['days']['2026-12-04'])==4,'whole day sent once',sent)
+    r0=sent[0]['days']['2026-12-04'][0] if sent else {}
+    ok(r0.get('item')=='专业课' and r0.get('group')=='学习' and r0.get('en0')==7 and r0.get('en')==4 and r0.get('min')==90 and r0.get('start','').endswith('+00:00') and r0.get('note')=='含,逗号','row content',r0)
+    ok(pg.locator('#sync-state').inner_text().startswith('已同步'),'state after success',pg.locator('#sync-state').inner_text())
+    ok(json.loads(pg.evaluate("localStorage.getItem('tt.sync')"))['pending']=={},'queue empty after success')
+    mode['ok']=False; pg.click('.tabs button:nth-child(1)'); tile(pg,'娱乐'); pg.wait_for_timeout(3600)
+    ok(len(sent)==2 and len(sent[1]['days']['2026-12-04'])==5,'a change sends the day again',len(sent))
+    st=json.loads(pg.evaluate("localStorage.getItem('tt.sync')")); ok('2026-12-04' in st['pending'] and st['err']=='no notion token','failure keeps the day queued',st)
+    pg.click('.tabs button:nth-child(4)'); ok(pg.locator('#sync-state').inner_text()=='没连上','state after failure')
+    mode['ok']=True; pg.click('#sync-row'); pg.wait_for_timeout(450); pg.locator('#sync .btn',has_text='立即同步').click(); pg.wait_for_timeout(1500)
+    ok(len(sent)==3 and json.loads(pg.evaluate("localStorage.getItem('tt.sync')"))['pending']=={},'retry clears the queue',len(sent))
+    pg.click('#sync-row'); pg.wait_for_timeout(450); pg.fill('#sync-url',''); pg.click('#sync .btn.primary'); pg.wait_for_timeout(600)
+    ok(pg.locator('#sync-state').inner_text()=='关闭','turned off'); pg.click('.tabs button:nth-child(1)'); tile(pg,'杂事'); pg.wait_for_timeout(3600); ok(len(sent)==3,'nothing sent once off')
+    ok(not pg._errs,'no errors (10)',pg._errs); ctx.close()
     br.close()
 print('passed',passed,'failed',len(fails)); [print(' -',f) for f in fails]
 sys.exit(1 if fails else 0)
