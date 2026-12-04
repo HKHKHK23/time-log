@@ -49,11 +49,15 @@ main.enter{animation:enter .24s var(--ease)}
 .tabs button[aria-current="page"]{color:var(--ink)}
 
 /* the timer */
-.hero{display:flex;flex-direction:column;padding-top:4px}
+.hero{display:flex;flex-direction:column;padding-top:4px;position:relative;isolation:isolate}
+/* the running activity lends the top of the screen a trace of its colour */
+.hero::before{content:"";position:absolute;z-index:-1;inset:-80px -20px -36px;pointer-events:none;opacity:0;transition:opacity .5s ease;background:radial-gradient(130% 100% at 0% 0%,var(--c,transparent),transparent 72%)}
+@supports (background:color-mix(in srgb,red 10%,transparent)){.hero.live::before{opacity:1;background:radial-gradient(130% 100% at 0% 0%,color-mix(in srgb,var(--c) 20%,transparent),transparent 72%)}}
 .hero .date{font-size:13px;font-weight:500;color:var(--mute)}
 .hero .name{font-size:28px;font-weight:700;letter-spacing:-.01em;display:flex;align-items:center;gap:10px;margin-top:10px;overflow-wrap:anywhere}
 .hero .name i{width:10px;height:10px;border-radius:50%;flex:none}
 .clock{font-size:clamp(58px,18.5vw,84px);font-weight:200;letter-spacing:-.035em;line-height:1.08;font-variant-numeric:tabular-nums;margin-left:-3px}
+.clock .sec{color:var(--mute);opacity:.75}
 .hero.idle .name,.hero.idle .clock{color:var(--mute)}
 .hero .since{font-size:15px;color:var(--mute)}
 .hero .since:empty{display:none}
@@ -64,7 +68,7 @@ main.enter{animation:enter .24s var(--ease)}
 .pill:active,.tile:active,.btn:active,.round:active{transform:scale(.96);opacity:.82}
 
 /* the day as one line: what is filled in and what is not */
-.ribbon{height:8px;border-radius:4px;background:var(--fill);position:relative;overflow:hidden}
+.ribbon{height:10px;border-radius:5px;background:var(--fill);position:relative;overflow:hidden}
 .ribbon i{position:absolute;top:0;bottom:0;min-width:2px}
 .cover{display:flex;justify-content:space-between;gap:12px;font-size:13px;color:var(--mute);margin-top:9px;font-variant-numeric:tabular-nums}
 .cover b{color:var(--ink);font-weight:600}
@@ -72,11 +76,11 @@ main.enter{animation:enter .24s var(--ease)}
 h1{font-size:32px;font-weight:700;letter-spacing:-.02em;padding-top:2px}
 h2{font-size:13px;font-weight:600;color:var(--mute);margin:0 0 6px 4px}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.tile{background:var(--surface);border-radius:18px;padding:12px 14px 10px;min-height:66px;display:flex;flex-direction:column;justify-content:space-between;gap:8px;transition:transform .14s var(--ease),background-color .22s,color .22s}
-.tile .top{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:600;min-width:0}
+.tile{background:var(--surface);border-radius:16px;padding:10px 14px;min-height:56px;display:flex;align-items:center;justify-content:space-between;gap:8px;transition:transform .14s var(--ease),background-color .22s,color .22s}
+.tile .top{display:flex;align-items:center;gap:9px;font-size:16px;font-weight:600;min-width:0}
 .tile .top i{width:9px;height:9px;border-radius:50%;flex:none;background:var(--c);transition:background-color .22s}
 .tile .top span{overflow-wrap:anywhere}
-.tile small{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums;transition:color .22s}
+.tile small{flex:none;font-size:14px;color:var(--mute);font-variant-numeric:tabular-nums;transition:color .22s}
 .tile.on{background:var(--c);color:#fff}
 .tile.on .top i{background:#fff}
 .tile.on small{color:rgba(255,255,255,.82)}
@@ -122,7 +126,7 @@ button.row:active{background:var(--fill)}
 .pad{padding:14px 16px;display:flex;flex-direction:column;gap:10px}
 
 /* sheets */
-.scrim{position:fixed;inset:0;z-index:5;background:rgba(0,0,0,.38);display:flex;align-items:flex-end;justify-content:center;animation:fade .22s ease}
+.scrim{position:fixed;inset:0;z-index:5;background:rgba(0,0,0,.3);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);display:flex;align-items:flex-end;justify-content:center;animation:fade .22s ease}
 .sheet{width:100%;max-width:520px;max-height:94%;overflow-y:auto;background:var(--surface);border-radius:24px 24px 0 0;padding:10px 20px calc(env(safe-area-inset-bottom) + 20px);display:flex;flex-direction:column;gap:14px;animation:rise .34s var(--ease)}
 .scrim.still,.scrim.still .sheet{animation:none}
 .scrim.out{animation:fade .18s ease reverse forwards}
@@ -142,7 +146,7 @@ button.row:active{background:var(--fill)}
 .rate .rv.on{color:var(--ink)}
 .sl{position:relative;height:44px;margin:0 14px;touch-action:none;cursor:pointer;border-radius:22px}
 .sl .rail{position:absolute;left:-14px;right:-14px;top:50%;height:8px;margin-top:-4px;border-radius:4px;background:var(--fill);overflow:hidden}
-.sl .rail i{display:block;height:100%;width:0;background:var(--ink);border-radius:4px;transition:width .14s var(--ease)}
+.sl .rail i{display:block;height:100%;width:0;background:var(--c,var(--ink));border-radius:4px;transition:width .14s var(--ease)}
 .sl .dot{position:absolute;top:50%;width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;background:var(--mute);opacity:.45}
 .sl b{position:absolute;top:50%;left:0;width:28px;height:28px;margin:-14px 0 0 -14px;border-radius:50%;background:var(--knob);box-shadow:0 1px 5px rgba(0,0,0,.3),0 0 0 .5px rgba(0,0,0,.1);opacity:0;transition:left .14s var(--ease),transform .14s var(--ease),opacity .15s}
 .sl.set b{opacity:1}
@@ -182,7 +186,7 @@ input[type="file"]{font-size:15px;max-width:100%}
 <script>
 (function(){
 'use strict';
-var APP_VERSION='1.4 · 2026-12-04';
+var APP_VERSION='1.5 · 2026-12-04';
 var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=3;
 /* dark enough that white text on a filled tile stays readable */
 var COLORS=['#5856d6','#2f6fde','#197f8a','#1b8563','#2e8540','#a96b00','#c4560e','#cf3b30','#cc3f77','#9a49cc','#8b6b45','#6c6c70'];
@@ -218,6 +222,7 @@ function hm(ms){var d=new Date(ms);return pad(d.getHours())+':'+pad(d.getMinutes
 function durText(ms){var m=Math.max(0,Math.round(ms/60000)),h=Math.floor(m/60);return h?h+' 小时 '+(m%60)+' 分':m+' 分';}
 function durShort(ms){var m=Math.max(0,Math.round(ms/60000));return Math.floor(m/60)+':'+pad(m%60);}
 function clockText(ms){var s=Math.max(0,Math.floor(ms/1000));return Math.floor(s/3600)+':'+pad(Math.floor(s%3600/60))+':'+pad(s%60);}
+function paintClock(c,ms){var t=clockText(ms),i=t.lastIndexOf(':');c.textContent='';c.appendChild(el('span',{text:t.slice(0,i)}));c.appendChild(el('span',{class:'sec',text:t.slice(i)}));}
 function toInput(ms){var d=new Date(ms);return ymd(d)+'T'+pad(d.getHours())+':'+pad(d.getMinutes());}
 function fromInput(v){if(!v)return NaN;return new Date(v).getTime();}
 function weekStart(key){var p=parts(key),d=new Date(p[0],p[1]-1,p[2]);var w=(d.getDay()+6)%7;return addDays(key,-w);}
@@ -426,7 +431,7 @@ function openNew(s,e){if(closing)return;var first=items.filter(function(x){retur
 function saveItems(rows){
   var out=[];rows.forEach(function(r){var name=r.name.trim();if(!name)return;out.push({id:r.id||('i'+uid()),name:name.slice(0,30),group:(r.group.trim()||name).slice(0,12),color:r.color,hidden:!!r.hidden});});
   if(!out.length){toast('至少保留一个项目');return;}
-  items=out;itemsU=Date.now();writeLocal();render();toast('项目已保存');
+  items=out;itemsU=Date.now();writeLocal();render();toast('已保存');
 }
 
 /* ---------- export ---------- */
@@ -543,10 +548,10 @@ function coverLine(sum,un){
 function viewNow(now){
   var r=running(),today=dkey(now),a=dayStart(today),z=dayEnd(today),tot=totalsFor(a,z,now),out=[];
   var idle=idleSince(now),back=prevItem(r);
-  var hero=el('section',{class:'hero'+(r?'':' idle')});
+  var hero=el('section',{class:'hero'+(r?' live':' idle'),style:r?'--c:'+colorOf(r.k):''});
   hero.appendChild(el('div',{class:'date',text:dayLabel(today)}));
   hero.appendChild(el('div',{class:'name'},r?el('i',{style:'background:'+colorOf(r.k)}):null,r?itemOf(r.k).name:'没有在记录'));
-  hero.appendChild(el('div',{class:'clock',id:'clock',text:clockText(r?now-r.s:idle?now-idle:0)}));
+  var clock=el('div',{class:'clock',id:'clock'});paintClock(clock,r?now-r.s:idle?now-idle:0);hero.appendChild(clock);
   hero.appendChild(el('div',{class:'since',text:r?hm(r.s)+' 开始'+(r.n?'，'+r.n:''):idle?'上一段在 '+hm(idle)+' 结束':''}));
   if(r&&now-r.s>(r.k==='sleep'||/睡/.test(itemOf(r.k).name)?14:5)*36e5)
     hero.appendChild(el('div',{class:'hint',id:'long-hint',text:'已经连续 '+durText(now-r.s)}));
@@ -559,8 +564,6 @@ function viewNow(now){
   if(pills.childNodes.length)hero.appendChild(pills);
   out.push(hero);
   out.push(el('section',null,ribbon(a,z,now),coverLine(tot.sum,Math.max(0,now-a-tot.sum))));
-  /* navigator.standalone exists only on iOS: false means a Safari tab, whose storage is separate from the home screen copy */
-  if(navigator.standalone===false)out.push(el('div',{class:'note',id:'ios-tab',text:'请添加到主屏幕后使用'}));
   if(backupDue(now))out.push(el('section',{class:'group pad',id:'backup-due'},
     el('div',{text:lastBackup?'已经 '+Math.floor((now-lastBackup)/864e5)+' 天没有备份了':'用了一周多，还没有备份过'}),
     el('button',{class:'btn primary',type:'button',text:'现在备份',onclick:function(){doExport('json');}})));
@@ -570,7 +573,7 @@ function viewNow(now){
     var on=r&&r.k===it.id;
     return el('button',{class:'tile'+(on?' on':''),type:'button',style:'--c:'+COLORS[it.color%COLORS.length],'aria-pressed':on?'true':'false',onclick:function(){startItem(it.id);}},
       el('span',{class:'top'},el('i'),el('span',{text:it.name})),
-      el('small',{text:durShort(tot.by[it.id]||0)}));
+      el('small',{text:tot.by[it.id]>=60000?durShort(tot.by[it.id]):''}));
   }
   /* a category that holds one item of the same name gets no heading; neighbours like that share one grid */
   var loose=null;
@@ -661,7 +664,7 @@ function buildText(r,now){
 }
 function copyText(text){
   function shown(){shareText=text;render();toast('没能直接复制，文字显示在下方，长按全选后复制');}
-  try{navigator.clipboard.writeText(text).then(function(){toast('已复制，到 AI 的对话里粘贴');},shown);}catch(err){shown();}
+  try{navigator.clipboard.writeText(text).then(function(){toast('已复制');},shown);}catch(err){shown();}
 }
 function viewStats(now){
   var out=[el('h1',{text:'统计'})],seg=el('div',{class:'seg',role:'group','aria-label':'统计范围'});
@@ -733,6 +736,7 @@ function viewSetup(){
   var bdays=lastBackup?Math.floor((Date.now()-lastBackup)/864e5):-1;
   var ex=el('div',{class:'group'},
     el('div',{class:'row'},el('span',{class:'what',text:'上次备份'}),el('span',{class:'val',id:'last-backup',text:bdays<0?'从未':bdays===0?'今天':bdays+' 天前'})),
+    el('div',{class:'row'},el('span',{class:'what',text:'运行方式'}),el('span',{class:'val',id:'run-mode',text:homeScreen()?'主屏幕':'浏览器'})),
     el('div',{class:'row'},el('span',{class:'what',text:'长期保存'}),el('span',{class:'val',id:'persist',text:persisted===true?'已开启':persisted===false?'未开启':'–'})),
     el('button',{class:'row',type:'button',onclick:function(){doExport('csv');}},el('span',{class:'what',text:'导出 CSV'}),el('span',{class:'go',text:'›'})),
     el('button',{class:'row',type:'button',onclick:function(){doExport('json');}},el('span',{class:'what',text:'导出 JSON'}),el('span',{class:'go',text:'›'})));
@@ -765,9 +769,9 @@ function viewSetup(){
   return out;
 }
 /* a five-step slider: drag, tap or arrow keys. 0 means not set; tapping the number clears it */
-function rateRow(label,obj,key){
+function rateRow(label,obj,key,color){
   var val=el('button',{class:'rv',type:'button','aria-label':'清除'+label}),fill=el('i'),knob=el('b');
-  var track=el('div',{class:'sl',role:'slider',tabindex:'0','aria-label':label,'aria-valuemin':'0','aria-valuemax':'5'},el('span',{class:'rail'},fill));
+  var track=el('div',{class:'sl',role:'slider',tabindex:'0',style:color?'--c:'+color:'','aria-label':label,'aria-valuemin':'0','aria-valuemax':'5'},el('span',{class:'rail'},fill));
   [0,25,50,75,100].forEach(function(p){track.appendChild(el('span',{class:'dot',style:'left:'+p+'%'}));});
   track.appendChild(knob);
   function paint(){
@@ -803,7 +807,7 @@ function editSheet(){
     el('label',{class:'field',for:'f-start'},'开始',st),
     el('label',{class:'field',for:'f-end'},'结束',en),
     el('label',{class:'check',for:'f-live'},live,'还在进行，不填结束时间'),
-    rateRow('精力',f,'en'),rateRow('开心',f,'hp'),
+    rateRow('精力',f,'en',colorOf(f.k)),rateRow('开心',f,'hp',colorOf(f.k)),
     el('label',{class:'field',for:'f-note'},'备注',el('input',{id:'f-note',type:'text',value:f.n||'',maxlength:'200',placeholder:'可不填'})),
     el('div',{class:'err',id:'f-err',role:'alert'}),
     el('div',{class:'actions'},del,
@@ -816,7 +820,7 @@ function checkinSheet(){
   return el('div',{class:'sheet',id:'checkin',role:'dialog','aria-modal':'true','aria-labelledby':'sheet-title'},
     el('div',{class:'grab'}),
     el('div',null,el('h3',{id:'sheet-title',text:itemOf(e.k).name+' 结束了'}),el('div',{class:'sub',text:hm(e.s)+'–'+hm(e.e)+'，'+durText(e.e-e.s)})),
-    rateRow('精力',c,'en'),rateRow('开心',c,'hp'),
+    rateRow('精力',c,'en',colorOf(e.k)),rateRow('开心',c,'hp',colorOf(e.k)),
     el('input',{id:'c-note',class:'inp',type:'text',value:e.n||'',maxlength:'200',placeholder:'备注','aria-label':'备注'}),
     el('div',{class:'actions'},
       el('button',{class:'btn',type:'button',text:'跳过',onclick:function(){closeSheet();}}),
@@ -831,7 +835,7 @@ function renderSheet(){
 function closeSheet(after){
   if(closing)return;
   var sc=document.querySelector('#overlay .scrim');
-  function done(){closing=false;editing=null;checkin=null;confirmDel=false;render();if(after)after();}
+  function done(){closing=false;editing=null;checkin=null;confirmDel=false;render();if(after)after();applyUpdate();}
   if(!sc||reduced()){done();return;}
   closing=true;sc.classList.add('out');setTimeout(done,180);
 }
@@ -847,12 +851,22 @@ function render(){
   m.scrollTop=changed?0:top;
   if(changed){m.classList.remove('enter');void m.offsetWidth;m.classList.add('enter');lastView=view;}
   var r=running();document.title=r?itemOf(r.k).name+' · 时间记录':'时间记录';
+  applyUpdate();
 }
 function tick(){
   var now=Date.now(),r=running(),c=document.getElementById('clock'),idle=idleSince(now);
-  if(c)c.textContent=clockText(r?now-r.s:idle?now-idle:0);
+  if(c)paintClock(c,r?now-r.s:idle?now-idle:0);
 }
 function quiet(){return !editing&&!checkin&&view!=='setup';}
+function homeScreen(){try{return navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;}catch(err){return false;}}
+/* a newer copy has been fetched: switch to it at a moment when nothing is being typed or edited */
+var updateReady=null;
+function seenUpdate(id){try{return sessionStorage.getItem('tt.seen')===String(id);}catch(err){return false;}}
+function applyUpdate(){
+  if(!updateReady||closing||!quiet())return;
+  try{var t=+sessionStorage.getItem('tt.reload')||0;if(Date.now()-t<8000)return;sessionStorage.setItem('tt.reload',String(Date.now()));sessionStorage.setItem('tt.seen',String(updateReady));}catch(err){}
+  updateReady=null;location.reload();
+}
 
 loadLocal();
 snapshot();
@@ -864,8 +878,12 @@ document.addEventListener('visibilitychange',function(){
   if(document.hidden)return;
   var changed=syncFromStorage();snapshot();
   if(changed){sheetShown=false;render();}else if(quiet())render();
+  applyUpdate();
 });
-if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js');}catch(err){}}
+if('serviceWorker' in navigator){try{
+  navigator.serviceWorker.addEventListener('message',function(ev){var d=ev.data;if(d&&d.type==='tt-updated'&&d.id&&!seenUpdate(d.id)){updateReady=d.id;applyUpdate();}});
+  navigator.serviceWorker.register('sw.js');
+}catch(err){}}
 if(navigator.storage&&navigator.storage.persist){try{navigator.storage.persist().then(function(ok){persisted=!!ok;},function(){});}catch(err){}}
 if(/[?&]tt_test=1/.test(location.search))window.__tt={entries:function(){return entries.map(plain);},items:function(){return items;},dkey:dkey,dayStart:dayStart,dayEnd:dayEnd,addDays:addDays};
 })();

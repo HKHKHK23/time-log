@@ -1,7 +1,20 @@
-/* Offline shell. Each file is answered from the cache at once, and refreshed from the network in the
-   background, so a new version shows up the next time the app is opened. */
-var CACHE = 'tt-shell-v2';
+/* Offline shell. Each file is answered from the cache at once and refreshed from the network in the
+   background. When the page itself has changed, open windows are told, and they reload at a quiet moment. */
+var CACHE = 'tt-shell-v3';
 var FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
+function tell(id) {
+  return self.clients.matchAll({type: 'window', includeUncontrolled: true}).then(function (list) {
+    list.forEach(function (c) { c.postMessage({type: 'tt-updated', id: id}); });
+  });
+}
+function later(ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); }
+/* The window that asked for the page may not exist yet when the answer is known, so it is told more
+   than once. The id lets a page ignore news it has already acted on. */
+function announce() {
+  var id = Date.now();
+  return tell(id).then(function () { return later(900); }).then(function () { return tell(id); })
+    .then(function () { return later(2200); }).then(function () { return tell(id); });
+}
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) {
     /* 'reload' skips the browser's own HTTP cache, which could hand back the previous version */
@@ -10,18 +23,39 @@ self.addEventListener('install', function (e) {
 });
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (keys) {
-    return Promise.all(keys.filter(function (k) { return k !== CACHE; }).map(function (k) { return caches.delete(k); }));
-  }).then(function () { return self.clients.claim(); }));
+    var old = keys.filter(function (k) { return k !== CACHE; });
+    return Promise.all(old.map(function (k) { return caches.delete(k); })).then(function () {
+      return self.clients.claim();
+    }).then(function () {
+      if (!old.length) return;
+      /* windows opened under the previous worker are showing the previous page: move them over now.
+         Pages before 1.5 do not listen for the message, so they are navigated instead. */
+      return self.clients.matchAll({type: 'window'}).then(function (list) {
+        /* not waited for: the navigation is answered by this worker, which must finish activating first */
+        list.forEach(function (c) {
+          try { c.navigate(c.url).catch(function () {}); } catch (err) {}
+        });
+      });
+    });
+  }));
 });
 self.addEventListener('fetch', function (e) {
   var url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== self.location.origin) return;
   var key = url.origin + url.pathname; /* one cache entry per file, whatever the query string */
+  var page = /\/$|\/index\.html$/.test(url.pathname);
   var work = caches.open(CACHE).then(function (c) {
     return c.match(key).then(function (hit) {
+      var before = hit && page ? hit.clone() : null;
       var fresh = fetch(key, {cache: 'no-cache'}).then(function (r) {
-        if (r && r.ok && !r.redirected) return c.put(key, r.clone()).then(function () { return r; });
-        return r;
+        if (!(r && r.ok && !r.redirected)) return r;
+        var after = before ? r.clone() : null;
+        return c.put(key, r.clone()).then(function () {
+          if (!before) return;
+          return Promise.all([before.text(), after.text()]).then(function (t) {
+            if (t[0] !== t[1]) return announce();
+          }).catch(function () {});
+        }).then(function () { return r; });
       }).catch(function () { return hit; });
       return {hit: hit, fresh: fresh};
     });
