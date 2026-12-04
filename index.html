@@ -173,7 +173,7 @@ input[type="file"]{font-size:15px;max-width:100%}
 <script>
 (function(){
 'use strict';
-var APP_VERSION='1.2 · 2026-12-03';
+var APP_VERSION='1.3 · 2026-12-04';
 var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=3;
 /* dark enough that white text on a filled tile stays readable */
 var COLORS=['#5856d6','#2f6fde','#197f8a','#1b8563','#2e8540','#a96b00','#c4560e','#cf3b30','#cc3f77','#9a49cc','#8b6b45','#6c6c70'];
@@ -194,7 +194,7 @@ var entries=[], dayU={}, savedSig={};
 var lastBackup=0, importData=null, askState=true;
 var lastRaw=null, saveFailed=false, loadErr=false, persisted=null, confirmSnap=-1;
 var view='now', lastView=null, dayKey=null, statMode='day', statKey=null;
-var editing=null, checkin=null, sheetShown=false, closing=false, confirmDel=false, exportText=null, toastTimer=null;
+var editing=null, checkin=null, sheetShown=false, closing=false, confirmDel=false, exportText=null, shareText=null, toastTimer=null;
 
 /* ---------- time helpers ---------- */
 var DAY_HOUR=5; /* a "day" runs 05:00 to the next 05:00, so a late night stays with the day it belongs to */
@@ -517,7 +517,7 @@ function totalsFor(a,b,now){
 function renderTabs(){
   var t=document.getElementById('tabs');t.textContent='';
   [['now','计时'],['log','记录'],['stats','统计'],['setup','设置']].forEach(function(x){
-    t.appendChild(el('button',{type:'button','aria-current':view===x[0]?'page':null,onclick:function(){if(view===x[0])return;view=x[0];exportText=null;confirmSnap=-1;render();}},icon(ICONS[x[0]]),el('span',{text:x[1]})));
+    t.appendChild(el('button',{type:'button','aria-current':view===x[0]?'page':null,onclick:function(){if(view===x[0])return;view=x[0];exportText=null;shareText=null;confirmSnap=-1;render();}},icon(ICONS[x[0]]),el('span',{text:x[1]})));
   });
 }
 /* the day from 05:00 to 05:00 as one line, each stretch in its item's colour */
@@ -637,6 +637,28 @@ function avgMood(a,b){
   var t=[];if(ne)t.push('精力平均 '+(se/ne).toFixed(1));if(nh)t.push('开心平均 '+(sh/nh).toFixed(1));
   return t.length?t.join('，')+'（'+Math.max(ne,nh)+' 段有记）':'';
 }
+function fullName(it){return it.group===it.name?it.name:it.group+'/'+it.name;}
+/* the chosen range as plain text that any assistant can read when it is pasted into a chat */
+function buildText(r,now){
+  var b=Math.min(r.b,now),tot=totalsFor(r.a,r.b,now),lines=[],multi=dkey(r.a)!==dkey(Math.max(r.a,b-1)),sums={};
+  lines.push('时间记录，'+r.label+'。一天从 05:00 算到次日 05:00。');
+  lines.push('已记录 '+durText(tot.sum)+'，未记录 '+durText(Math.max(0,b-r.a-tot.sum))+'。');
+  Object.keys(tot.by).forEach(function(id){var k=fullName(itemOf(id));sums[k]=(sums[k]||0)+tot.by[id];});
+  lines.push('各项合计（小时:分）：'+Object.keys(sums).sort(function(x,y){return sums[y]-sums[x];}).map(function(k){return k+' '+durShort(sums[k]);}).join('，')+'。');
+  var mood=avgMood(r.a,r.b);if(mood)lines.push(mood+'。');
+  lines.push('明细，每行依次是：'+(multi?'日期，':'')+'开始–结束，项目，时长，我自己填的精力和开心（1 到 5，没填就不写），备注。');
+  entries.forEach(function(e){
+    var s=Math.max(e.s,r.a),en=Math.min(endOf(e,now),b);if(en<=s)return;
+    var p=parts(dkey(s)),t=[(multi?p[1]+'/'+p[2]+'，':'')+hm(s)+'–'+(e.e==null?'现在':hm(en)),fullName(itemOf(e.k)),durShort(en-s)],m=moodText(e);
+    if(m)t.push(m);if(e.n)t.push('备注：'+e.n);
+    lines.push(t.join('，'));
+  });
+  return lines.join('\n');
+}
+function copyText(text){
+  function shown(){shareText=text;render();toast('没能直接复制，文字显示在下方，长按全选后复制');}
+  try{navigator.clipboard.writeText(text).then(function(){toast('已复制，到 AI 的对话里粘贴');},shown);}catch(err){shown();}
+}
 function viewStats(now){
   var out=[el('h1',{text:'统计'})],seg=el('div',{class:'seg',role:'group','aria-label':'统计范围'});
   [['day','日'],['week','周'],['month','月'],['all','全部']].forEach(function(x){
@@ -676,6 +698,11 @@ function viewStats(now){
     }
     out.push(el('section',null,el('h2',{text:'每天，整条是 24 小时'}),dcard));
   }
+  var acts=el('div',{class:'actions'},el('button',{class:'btn grow',type:'button',text:'复制这段记录',onclick:function(){copyText(buildText(r,now));}}));
+  if(navigator.share)acts.appendChild(el('button',{class:'btn',type:'button',text:'分享',onclick:function(){var t=buildText(r,now);try{navigator.share({text:t}).catch(function(){});}catch(err){copyText(t);}}}));
+  out.push(el('section',null,el('h2',{text:'给 AI 看'}),acts));
+  out.push(el('div',{class:'note',text:'把上面选的这段时间整理成一段文字：时段、项目、精力、开心和备注。粘贴或分享给 ChatGPT、Claude 或别的 AI 都能读。'}));
+  if(shareText!=null){var box=el('textarea',{id:'share-text',readonly:true,'aria-label':'这段记录的文字'});box.value=shareText;out.push(box);}
   return out;
 }
 function viewSetup(){
