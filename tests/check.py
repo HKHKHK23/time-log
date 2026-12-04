@@ -41,9 +41,9 @@ with sync_playwright() as p:
     br=p.chromium.launch()
     # ---------- 1 fresh: start, switch, check-in with a dragged span ----------
     ctx,pg=fresh(br); pg.goto(BASE)
-    ok(pg.locator('.hero .name').inner_text()=='没有在记录' and pg.locator('.pills').count()==0,'fresh idle')
+    ok(pg.locator('.hero .name').inner_text()=='没有在记录' and pg.locator('.hero button').count()==0,'fresh idle')
     tile(pg,'专业课'); ok(pg.locator('#overlay .sheet').count()==0,'no sheet on first start')
-    ok(pg.locator('.pills button').count()==1 and pg.locator('.pill.solid').inner_text()=='结束' and pg.locator('.cover').count()==0,'timer page: only the stop button')
+    ok(pg.locator('.hero button').count()==0 and pg.locator('.cover').count()==0 and pg.locator('main button:not(.tile)').count()==0,'timer page: nothing to press but the items')
     pg.click('.tabs button:nth-child(2)'); pg.locator('.row.entry').first.click(); pg.wait_for_timeout(450)
     ok(pg.locator('#f-end').count()==0 and pg.locator('#overlay .sl').count()==0 and pg.locator('#f-start').count()==1,'running stretch: start only')
     pg.fill('#f-note','先记一笔'); pg.click('#overlay .btn.primary'); pg.wait_for_timeout(350)
@@ -78,10 +78,10 @@ with sync_playwright() as p:
     ok(pg.input_value('#c-note')=='先记一笔','note carried into check-in'); pg.fill('#c-note','第 7 讲'); pg.click('#checkin .btn.primary'); pg.wait_for_timeout(350)
     e=entries(pg); ok(len(e)==2 and e[0].get('en0')==4 and e[0].get('en')==6 and e[0].get('hp0')==9 and e[0].get('hp')==3 and e[0].get('n')=='第 7 讲','saved span',e)
     ok(raw(pg)['v']==4,'stored as v4')
-    # stop → check-in again, skip
-    pg.wait_for_timeout(1100); pg.click('.pill.solid'); ok(pg.locator('#checkin h3').inner_text()=='运动 结束了','checkin on stop')
+    # the next item ends this one → check-in again, skip
+    pg.wait_for_timeout(1100); tile(pg,'做饭吃饭'); ok(pg.locator('#checkin h3').inner_text()=='运动 结束了','checkin on the next switch')
     pg.click('#checkin .btn:not(.primary)'); pg.wait_for_timeout(350)
-    e=entries(pg); ok('en' not in e[1] and 'hp' not in e[1],'skip stores nothing')
+    e=entries(pg); ok(len(e)==3 and e[2]['e'] is None and 'en' not in e[1] and 'hp' not in e[1],'skip stores nothing',e)
     # log shows spans
     pg.click('.tabs button:nth-child(2)'); t=pg.locator('.row.entry').first.inner_text()
     ok('精力 4→6，开心 9→3' in t,'log text',t)
@@ -142,12 +142,15 @@ with sync_playwright() as p:
     ctx,pg=fresh(br,accept_downloads=True); seed(pg,v4)
     pg.click('.tabs button:nth-child(4)'); ok('4 段' in pg.locator('#stored').inner_text(),'stored row',pg.locator('#stored').inner_text())
     ok(pg.locator('#run-mode').count()==0 and '浏览器' in pg.locator('#version').inner_text() and pg.locator('label.row',has_text='从备份恢复').count()==1,'settings rows')
-    with pg.expect_download() as d: pg.locator('button.row',has_text='导出 CSV').click()
+    ok(pg.locator('main .row',has_text='CSV').count()==0 and pg.locator('#backup').count()==1,'settings: backup and restore only')
+    pg.click('.tabs button:nth-child(3)'); pg.locator('.seg button',has_text='全部').first.click(); openx(pg)
+    with pg.expect_download() as d: pg.locator('#export .btn',has_text='CSV 文件').click()
+    pg.wait_for_timeout(300); pg.click('.tabs button:nth-child(4)')
     csv=open(d.value.path(),encoding='utf-8').read().splitlines()
     ok(csv[0]=='date,start,end,minutes,item,group,energy_from,energy_to,energy_change,happy_from,happy_to,happy_change,note,running','csv header',csv[0])
     ok(csv[1].endswith('专业课,学习,7,4,-3,5,6,1,"含,逗号",') and csv[4].endswith('做饭吃饭,做饭吃饭,,6,,,,,,'),'csv rows',csv[1:])
-    with pg.expect_download() as d: pg.locator('button.row',has_text='导出 JSON').click()
-    jpath=os.path.join(TMP,'backup.json'); d.value.save_as(jpath); j=json.load(open(jpath,encoding='utf-8')); ok(j['v']==4 and j['entries'][0]['en0']==7,'json export v4')
+    with pg.expect_download() as d: pg.click('#backup')
+    jpath=os.path.join(TMP,'backup.json'); d.value.save_as(jpath); j=json.load(open(jpath,encoding='utf-8')); ok(j['v']==4 and j['entries'][0]['en0']==7,'json export v4'); pg.wait_for_timeout(200); ok(pg.locator('#last-backup').inner_text()=='今天','backup row shows when')
     ctx.close()
     ctx,pg=fresh(br); pg.goto(BASE); pg.click('.tabs button:nth-child(4)'); pg.set_input_files('#import-file',jpath); pg.locator('.btn.primary',has_text='合并导入').click()
     e=entries(pg); ok(len(e)==4 and e[0]['en0']==7 and e[0]['en']==4 and e[3]['en']==6,'v4 import not rescaled',e)
@@ -208,7 +211,7 @@ with sync_playwright() as p:
     tile(pg,'专业课'); pg.wait_for_timeout(100)
     ok(pg.evaluate("localStorage.getItem('tt.v1.snap')") is None and pg.evaluate("localStorage.getItem('tt.v1.v3')") is None and len(raw(pg)['days'])>=1 and pg.locator('#status').inner_text()=='','frees spare copies and saves',pg.locator('#status').inner_text())
     ok(any(x['e'] is None for x in sum([d['e'] for d in raw(pg)['days'].values()],[])),'running entry stored after retry')
-    pg.evaluate("()=>{Storage.prototype.setItem=function(){throw new Error('quota')}}"); pg.click('.pill.solid'); pg.wait_for_timeout(100)
+    pg.evaluate("()=>{Storage.prototype.setItem=function(){throw new Error('quota')}}"); tile(pg,'自定'); pg.wait_for_timeout(100)
     ok('没存上' in pg.locator('#status').inner_text(),'warns when it truly cannot save'); ctx.close()
 
     # ---------- 8 two tabs ----------
