@@ -147,8 +147,6 @@ button.row:active{background:var(--fill)}
 .field{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:500;color:var(--mute)}
 .field input,.field select,.inp{background:var(--fill);border:0;border-radius:12px;padding:11px 14px;min-height:46px;font-size:17px;font-weight:400;color:var(--ink);width:100%;min-width:0}
 .field input:focus-visible,.field select:focus-visible,.inp:focus-visible{outline:none;box-shadow:inset 0 0 0 1.5px var(--ink)}
-.check{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--mute)}
-.check input{width:20px;height:20px;accent-color:var(--ink)}
 .rate{display:flex;flex-direction:column;gap:2px}
 .rate .rh{display:flex;justify-content:space-between;align-items:baseline}
 .rate .rh span{font-size:15px;font-weight:600}
@@ -182,7 +180,7 @@ button.row:active{background:var(--fill)}
 .switch[aria-checked="true"]{background:#2e8540}
 .switch[aria-checked="true"]::after{transform:translateX(20px)}
 textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(--fill);color:var(--ink);font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;padding:10px}
-input[type="file"]{font-size:15px;max-width:100%}
+.hide{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 84px);z-index:9;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:14px;font-weight:500;max-width:88%;animation:fade .18s ease}
 .status{font-size:12px;color:var(--mute);text-align:center;padding:0 8px}
@@ -203,7 +201,7 @@ input[type="file"]{font-size:15px;max-width:100%}
 <script>
 (function(){
 'use strict';
-var APP_VERSION='1.6 · 2026-12-04';
+var APP_VERSION='1.7 · 2026-12-04';
 var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=4;
 /* dark enough that white text on a filled tile stays readable */
 var COLORS=['#5856d6','#2f6fde','#197f8a','#1b8563','#2e8540','#a96b00','#c4560e','#cf3b30','#cc3f77','#9a49cc','#8b6b45','#6c6c70'];
@@ -222,9 +220,9 @@ var OLD_IDS={ai:'misc',other:'misc',rest:'fun',drift:'fun'}; /* built-in items o
 var items=DEFAULT_ITEMS.map(function(x){return Object.assign({},x);}), itemsU=0;
 var entries=[], dayU={}, savedSig={};
 var lastBackup=0, importData=null, askState=true;
-var lastRaw=null, saveFailed=false, loadErr=false, persisted=null, confirmSnap=-1;
+var lastRaw=null, saveFailed=false, loadErr=false, confirmSnap=-1;
 var view='now', lastView=null, dayKey=null, statMode='day', statKey=null, rangeA=null, rangeB=null, textMode=null;
-var editing=null, checkin=null, sheetShown=false, closing=false, confirmDel=false, exportText=null, shareText=null, toastTimer=null;
+var editing=null, checkin=null, sheetShown=false, closing=false, exporting=null, confirmDel=false, exportText=null, shareText=null, toastTimer=null;
 
 /* ---------- time helpers ---------- */
 var DAY_HOUR=5; /* a "day" runs 05:00 to the next 05:00, so a late night stays with the day it belongs to */
@@ -257,14 +255,6 @@ function idleSince(now){
   if(running()||!entries.length)return null;
   var last=0;entries.forEach(function(e){if(e.e!=null&&e.e>last)last=e.e;});
   return last&&now-last<864e5?last:null;
-}
-function prevItem(r){
-  var list=entries.slice().sort(function(a,b){return b.s-a.s;});
-  for(var i=0;i<list.length;i++){
-    var e=list[i];if(r&&(e.id===r.id||e.k===r.k))continue;
-    for(var j=0;j<items.length;j++)if(items[j].id===e.k&&!items[j].hidden)return e.k;
-  }
-  return null;
 }
 function sortEntries(){entries.sort(function(a,b){return a.s-b.s;});}
 var MOOD=['en','hp'];
@@ -353,7 +343,7 @@ function syncFromStorage(){
   try{raw=localStorage.getItem(LS_KEY);}catch(err){return false;}
   if(raw===lastRaw)return false;
   if(raw==null){if(entries.length)writeLocal();return false;} /* storage emptied under an open page: put the records back */
-  resetState();loadLocal();editing=null;checkin=null;importData=null;confirmDel=false;
+  resetState();loadLocal();editing=null;checkin=null;exporting=null;importData=null;confirmDel=false;
   return true;
 }
 /* about once a day keep a copy of the records as they were when the page opened; the last two are kept */
@@ -430,7 +420,7 @@ function saveEdit(){
   var now=Date.now(),f=editing;
   var k=document.getElementById('f-item').value;
   var s=fromInput(document.getElementById('f-start').value);
-  var live=!!document.getElementById('f-live').checked;
+  var live=!!f.live;
   var e=live?null:fromInput(document.getElementById('f-end').value);
   var n=document.getElementById('f-note').value.trim().slice(0,200);
   if(isNaN(s))return fail('请填写开始时间。');
@@ -589,7 +579,7 @@ function coverLine(sum,un){
 }
 function viewNow(now){
   var r=running(),today=dkey(now),a=dayStart(today),z=dayEnd(today),tot=totalsFor(a,z,now),out=[];
-  var idle=idleSince(now),back=prevItem(r);
+  var idle=idleSince(now);
   var hero=el('section',{class:'hero'+(r?' live':' idle'),style:r?'--c:'+colorOf(r.k):''});
   hero.appendChild(el('div',{class:'date',text:dayLabel(today)}));
   hero.appendChild(el('div',{class:'name'},r?el('i',{style:'background:'+colorOf(r.k)}):null,r?itemOf(r.k).name:'没有在记录'));
@@ -597,15 +587,9 @@ function viewNow(now){
   hero.appendChild(el('div',{class:'since',text:r?hm(r.s)+' 开始'+(r.n?'，'+r.n:''):idle?'上一段在 '+hm(idle)+' 结束':''}));
   if(r&&now-r.s>(r.k==='sleep'||/睡/.test(itemOf(r.k).name)?14:5)*36e5)
     hero.appendChild(el('div',{class:'hint',id:'long-hint',text:'已经连续 '+durText(now-r.s)}));
-  var pills=el('div',{class:'pills'});
-  if(r){
-    pills.appendChild(el('button',{class:'pill solid',type:'button',text:'结束',onclick:stopNow}));
-    pills.appendChild(el('button',{class:'pill',type:'button',text:'改时间',onclick:function(){openEdit(r);}}));
-  }
-  if(back)pills.appendChild(el('button',{class:'pill',type:'button',text:'回到「'+itemOf(back).name+'」',onclick:function(){startItem(back);}}));
-  if(pills.childNodes.length)hero.appendChild(pills);
+  if(r)hero.appendChild(el('div',{class:'pills'},el('button',{class:'pill solid',type:'button',text:'结束',onclick:stopNow})));
   out.push(hero);
-  out.push(el('section',null,ribbon(a,z,now),coverLine(tot.sum,Math.max(0,now-a-tot.sum))));
+  out.push(ribbon(a,z,now));
   if(backupDue(now))out.push(el('section',{class:'group pad',id:'backup-due'},
     el('div',{text:lastBackup?'已经 '+Math.floor((now-lastBackup)/864e5)+' 天没有备份了':'用了一周多，还没有备份过'}),
     el('button',{class:'btn primary',type:'button',text:'现在备份',onclick:function(){doExport('json');}})));
@@ -656,7 +640,6 @@ function viewLog(now){
   var out=[],today=dkey(now),a=dayStart(dayKey),z=dayEnd(dayKey),b=Math.min(z,now);
   out.push(el('h1',{text:'记录'}));
   out.push(dateNav(dayLabel(dayKey)+(dayKey===today?'，今天':''),function(){dayKey=addDays(dayKey,-1);render();},function(){dayKey=addDays(dayKey,1);render();},dayKey<today,dayKey,function(k){dayKey=k;render();}));
-  out.push(ribbon(a,z,now));
   var list=el('div',{class:'group'}),cursor=a,day=entries.filter(function(e){return clip(e,a,z,now)>0;});
   function gapRow(s,e){
     if(e-s<60000)return;
@@ -677,7 +660,6 @@ function viewLog(now){
   });
   if(b>cursor)gapRow(cursor,b);
   if(list.childNodes.length)out.push(list);else out.push(el('div',{class:'note',text:'这一天还没有到。'}));
-  out.push(el('button',{class:'btn block',type:'button',text:'补录一段',onclick:function(){var e=Math.min(now,z),s=Math.max(a,e-36e5);openNew(s,e);}}));
   return out;
 }
 function statRange(now){
@@ -822,19 +804,7 @@ function viewStats(now){
     }
     out.push(el('section',null,el('h2',{text:'每天，整条是 24 小时'}),dcard));
   }
-  /* every stretch, or one line per day; long ranges start on the short form */
-  var count=0;entries.forEach(function(e){if(clip(e,r.a,r.b,now)>0)count++;});
-  var brief=textMode?textMode==='brief':count>300,text=buildText(r,now,brief);
-  var tseg=el('div',{class:'seg',role:'group','aria-label':'文字的详略'});
-  [['full','每一段'],['brief','每天一行']].forEach(function(x){
-    tseg.appendChild(el('button',{type:'button','aria-pressed':brief===(x[0]==='brief')?'true':'false',text:x[1],onclick:function(){textMode=x[0];shareText=null;render();}}));
-  });
-  var acts=el('div',{class:'actions'},el('button',{class:'btn grow',type:'button',text:'复制文字',onclick:function(){copyText(text);}}));
-  if(navigator.share)acts.appendChild(el('button',{class:'btn',type:'button',text:'分享',onclick:function(){try{navigator.share({text:text}).catch(function(){});}catch(err){copyText(text);}}}));
-  var files=el('div',{class:'actions'},
-    el('button',{class:'btn grow',type:'button',text:'文本文件',onclick:function(){saveRange(r,now,'txt',text);}}),
-    el('button',{class:'btn grow',type:'button',text:'CSV 文件',onclick:function(){saveRange(r,now,'csv');}}));
-  out.push(el('section',{id:'share',style:'display:flex;flex-direction:column;gap:10px'},el('h2',{text:'导出这一段',style:'margin-bottom:-4px'}),tseg,el('div',{class:'size',id:'text-size',text:count.toLocaleString('en-US')+' 段，'+sizeText(text.length)}),acts,files));
+  out.push(el('button',{class:'btn block',id:'export-open',type:'button',text:'导出',onclick:function(){if(closing)return;shareText=null;exporting={mode:statMode,key:statKey};renderSheet();}}));
   if(shareText!=null){var box=el('textarea',{id:'share-text',readonly:true,'aria-label':'这段记录的文字'});box.value=shareText;out.push(box);}
   return out;
 }
@@ -864,11 +834,15 @@ function viewSetup(){
   var ex=el('div',{class:'group'},
     el('div',{class:'row'},el('span',{class:'what',text:'上次备份'}),el('span',{class:'val',id:'last-backup',text:bdays<0?'从未':bdays===0?'今天':bdays+' 天前'})),
     el('div',{class:'row'},el('span',{class:'what',text:'已存记录'}),el('span',{class:'val',id:'stored',text:entries.length.toLocaleString('en-US')+' 段，'+(lastRaw&&lastRaw.length>=1e5?(lastRaw.length/1e6).toFixed(1)+' MB':Math.max(1,Math.round((lastRaw?lastRaw.length:0)/1000))+' KB')})),
-    el('div',{class:'row'},el('span',{class:'what',text:'运行方式'}),el('span',{class:'val',id:'run-mode',text:homeScreen()?'主屏幕':'浏览器'})),
-    el('div',{class:'row'},el('span',{class:'what',text:'长期保存'}),el('span',{class:'val',id:'persist',text:persisted===true?'已开启':persisted===false?'未开启':'–'})),
     el('button',{class:'row',type:'button',onclick:function(){doExport('csv');}},el('span',{class:'what',text:'导出 CSV'}),el('span',{class:'go',text:'›'})),
     el('button',{class:'row',type:'button',onclick:function(){doExport('json');}},el('span',{class:'what',text:'导出 JSON'}),el('span',{class:'go',text:'›'})));
+  var pick=el('input',{id:'import-file',class:'hide',type:'file',accept:'application/json,.json','aria-label':'选择备份文件'});
+  pick.addEventListener('change',function(){if(pick.files&&pick.files[0])readImport(pick.files[0]);});
+  ex.appendChild(el('label',{class:'row',for:'import-file',style:'cursor:pointer'},el('span',{class:'what',text:'从备份恢复'}),el('span',{class:'go',text:'›'}),pick));
   out.push(el('section',null,el('h2',{text:'数据'}),ex));
+  if(importData)out.push(el('div',{class:'actions',id:'import-confirm'},
+    el('button',{class:'btn',type:'button',text:'取消',onclick:function(){importData=null;render();}}),
+    el('button',{class:'btn primary grow',type:'button',text:'合并导入 '+importData.entries.length+' 条',onclick:applyImport})));
   if(exportText!=null){
     var ta=el('textarea',{id:'export-text',readonly:true,'aria-label':'导出内容'});ta.value=exportText;
     out.push(ta);
@@ -876,13 +850,6 @@ function viewSetup(){
       try{navigator.clipboard.writeText(exportText).then(function(){toast('已复制');},function(){ta.select();toast('请长按文本手动复制');});}catch(err){ta.select();toast('请长按文本手动复制');}
     }}));
   }
-  var pick=el('input',{id:'import-file',type:'file',accept:'application/json,.json','aria-label':'选择备份文件'});
-  pick.addEventListener('change',function(){if(pick.files&&pick.files[0])readImport(pick.files[0]);});
-  var im=el('div',{class:'group pad'},el('label',{class:'field',for:'import-file'},'备份文件（JSON）',pick));
-  if(importData)im.appendChild(el('div',{class:'actions'},
-    el('button',{class:'btn',type:'button',text:'取消',onclick:function(){importData=null;render();}}),
-    el('button',{class:'btn primary grow',type:'button',text:'合并导入 '+importData.entries.length+' 条',onclick:applyImport})));
-  out.push(el('section',null,el('h2',{text:'从备份恢复'}),im));
   var snaps=readSnaps();
   if(snaps.length){
     var sc=el('div',{class:'group'});
@@ -893,7 +860,7 @@ function viewSetup(){
     });
     out.push(el('section',null,el('h2',{text:'自动快照'}),sc));
   }
-  out.push(el('div',{class:'note',id:'version',text:'版本 '+APP_VERSION,style:'text-align:center'}));
+  out.push(el('div',{class:'note',id:'version',text:'版本 '+APP_VERSION+(homeScreen()?'':' · 浏览器'),style:'text-align:center'}));
   return out;
 }
 /* a ten-point track. Press where the stretch began and drag to where it ended: the span is the change,
@@ -952,18 +919,15 @@ function editSheet(){
   var f=editing,sel=el('select',{id:'f-item'});
   items.forEach(function(it){if(it.hidden&&it.id!==f.k)return;var op=el('option',{value:it.id,text:it.group===it.name?it.name:it.group+' / '+it.name});if(it.id===f.k)op.selected=true;sel.appendChild(op);});
   var st=el('input',{id:'f-start',type:'datetime-local',value:toInput(f.s)});
-  var en=el('input',{id:'f-end',type:'datetime-local',value:f.e!=null?toInput(f.e):toInput(Date.now()),disabled:f.live});
-  var live=el('input',{id:'f-live',type:'checkbox',checked:f.live});
-  live.addEventListener('change',function(){en.disabled=live.checked;});
+  var en=f.live?null:el('input',{id:'f-end',type:'datetime-local',value:f.e!=null?toInput(f.e):toInput(Date.now())});
   var del=f.id?el('button',{class:'btn danger',type:'button',text:'删除',onclick:function(){deleteEdit(del);}}):null;
   return el('div',{class:'sheet',role:'dialog','aria-modal':'true','aria-labelledby':'sheet-title'},
     el('div',{class:'grab'}),
     el('h3',{id:'sheet-title',text:f.id?'修改这一段':'补录一段'}),
     el('label',{class:'field',for:'f-item'},'项目',sel),
     el('label',{class:'field',for:'f-start'},'开始',st),
-    el('label',{class:'field',for:'f-end'},'结束',en),
-    el('label',{class:'check',for:'f-live'},live,'还在进行，不填结束时间'),
-    rateRow('精力',f,'en',colorOf(f.k)),rateRow('开心',f,'hp',colorOf(f.k)),
+    en?el('label',{class:'field',for:'f-end'},'结束',en):null,
+    f.live?null:rateRow('精力',f,'en',colorOf(f.k)),f.live?null:rateRow('开心',f,'hp',colorOf(f.k)),
     el('label',{class:'field',for:'f-note'},'备注',el('input',{id:'f-note',type:'text',value:f.n||'',maxlength:'200',placeholder:'可不填'})),
     el('div',{class:'err',id:'f-err',role:'alert'}),
     el('div',{class:'actions'},del,
@@ -982,8 +946,27 @@ function checkinSheet(){
       el('button',{class:'btn',type:'button',text:'跳过',onclick:function(){closeSheet();}}),
       el('button',{class:'btn primary grow',type:'button',text:'记下',onclick:saveCheckin})));
 }
+/* the range shown on the statistics page, as text or as a file. Every stretch, or one line per day; long ranges start on the short form */
+function exportSheet(){
+  var now=Date.now(),r=statRange(now),count=0;
+  entries.forEach(function(e){if(clip(e,r.a,r.b,now)>0)count++;});
+  var brief=textMode?textMode==='brief':count>300,text=buildText(r,now,brief);
+  var tseg=el('div',{class:'seg',role:'group','aria-label':'文字的详略'});
+  [['full','每一段'],['brief','每天一行']].forEach(function(x){
+    tseg.appendChild(el('button',{type:'button','aria-pressed':brief===(x[0]==='brief')?'true':'false',text:x[1],onclick:function(){textMode=x[0];renderSheet();}}));
+  });
+  return el('div',{class:'sheet',id:'export',role:'dialog','aria-modal':'true','aria-labelledby':'sheet-title'},
+    el('div',{class:'grab'}),
+    el('div',null,el('h3',{id:'sheet-title',text:'导出'}),el('div',{class:'sub',text:r.label})),
+    tseg,
+    el('div',{class:'size',id:'text-size',text:count.toLocaleString('en-US')+' 段，'+sizeText(text.length)}),
+    el('button',{class:'btn primary block',type:'button',text:'复制文字',onclick:function(){copyText(text);closeSheet();}}),
+    el('div',{class:'actions'},
+      el('button',{class:'btn grow',type:'button',text:'文本文件',onclick:function(){saveRange(r,now,'txt',text);closeSheet();}}),
+      el('button',{class:'btn grow',type:'button',text:'CSV 文件',onclick:function(){saveRange(r,now,'csv');closeSheet();}})));
+}
 function renderSheet(){
-  var o=document.getElementById('overlay'),card=editing?editSheet():checkin?checkinSheet():null;
+  var o=document.getElementById('overlay'),card=editing?editSheet():checkin?checkinSheet():exporting?exportSheet():null;
   if(!card){o.textContent='';sheetShown=false;return;}
   var sc=el('div',{class:'scrim'+(sheetShown?' still':''),onclick:function(ev){if(ev.target===sc)closeSheet();}},card);
   o.textContent='';o.appendChild(sc);sheetShown=true;
@@ -991,7 +974,7 @@ function renderSheet(){
 function closeSheet(after){
   if(closing)return;
   var sc=document.querySelector('#overlay .scrim');
-  function done(){closing=false;editing=null;checkin=null;confirmDel=false;render();if(after)after();applyUpdate();}
+  function done(){closing=false;editing=null;checkin=null;exporting=null;confirmDel=false;render();if(after)after();applyUpdate();}
   if(!sc||reduced()){done();return;}
   closing=true;sc.classList.add('out');setTimeout(done,180);
 }
@@ -1003,7 +986,7 @@ function render(){
   nodes.forEach(function(n){m.appendChild(n);});
   m.appendChild(el('div',{class:'status',id:'status'}));
   renderStatus();renderTabs();
-  if(!sheetShown||(!editing&&!checkin))renderSheet();
+  if(!sheetShown||(!editing&&!checkin&&!exporting))renderSheet();
   m.scrollTop=changed?0:top;
   if(changed){m.classList.remove('enter');void m.offsetWidth;m.classList.add('enter');lastView=view;}
   var r=running();document.title=r?itemOf(r.k).name+' · 时间记录':'时间记录';
@@ -1014,7 +997,7 @@ function tick(){
   if(c)paintClock(c,r?now-r.s:idle?now-idle:0);
 }
 /* nothing is redrawn or reloaded under a sheet, the settings page, or a field that is being typed in or picked from */
-function quiet(){var f=document.activeElement;return !editing&&!checkin&&view!=='setup'&&!(f&&/^(INPUT|SELECT|TEXTAREA)$/.test(f.tagName));}
+function quiet(){var f=document.activeElement;return !editing&&!checkin&&!exporting&&view!=='setup'&&!(f&&/^(INPUT|SELECT|TEXTAREA)$/.test(f.tagName));}
 function homeScreen(){try{return navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;}catch(err){return false;}}
 /* a newer copy has been fetched: switch to it at a moment when nothing is being typed or edited */
 var updateReady=null;
@@ -1041,7 +1024,7 @@ if('serviceWorker' in navigator){try{
   navigator.serviceWorker.addEventListener('message',function(ev){var d=ev.data;if(d&&d.type==='tt-updated'&&d.id&&!seenUpdate(d.id)){updateReady=d.id;applyUpdate();}});
   navigator.serviceWorker.register('sw.js');
 }catch(err){}}
-if(navigator.storage&&navigator.storage.persist){try{navigator.storage.persist().then(function(ok){persisted=!!ok;},function(){});}catch(err){}}
+if(navigator.storage&&navigator.storage.persist){try{navigator.storage.persist().then(function(){},function(){});}catch(err){}}
 if(/[?&]tt_test=1/.test(location.search))window.__tt={entries:function(){return entries.map(plain);},items:function(){return items;},dkey:dkey,dayStart:dayStart,dayEnd:dayEnd,addDays:addDays};
 })();
 </script>
