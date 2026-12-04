@@ -200,7 +200,7 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 <script>
 (function(){
 'use strict';
-var APP_VERSION='1.9 · 2026-12-04';
+var APP_VERSION='1.10 · 2026-12-04';
 var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=4;
 /* dark enough that white text on a filled tile stays readable */
 var COLORS=['#5856d6','#2f6fde','#197f8a','#1b8563','#2e8540','#a96b00','#c4560e','#cf3b30','#cc3f77','#9a49cc','#8b6b45','#6c6c70'];
@@ -947,7 +947,7 @@ function viewSetup(){
 }
 /* a ten-point track. The start is where the stretch began: carried over from the stretch before, or set by
    the first press. Drag to where it ended: the span is the change, upwards or downwards; leaving it is no change.
-   A later press moves the end; the start marker can be dragged too.
+   Both ends stay free: either handle can be dragged, and a drag from anywhere else draws a new span.
    obj[key] is the end level, obj[key+'0'] the start level; 0 means not set, and tapping the number clears both */
 function rateRow(label,obj,key,color){
   var k0=key+'0',N=10,mode=null,i;
@@ -970,21 +970,31 @@ function rateRow(label,obj,key,color){
     from.style.left=pa+'%';knob.style.left=pb+'%';
   }
   function at(ev){var r=track.getBoundingClientRect();return Math.round(Math.min(1,Math.max(0,(ev.clientX-r.left)/r.width))*(N-1))+1;}
+  function near(ev,v){var r=track.getBoundingClientRect();return Math.abs(ev.clientX-r.left-r.width*(v-1)/(N-1))<=22;}
+  /* press on the end knob: move the end. Press on the start marker: move the start.
+     Press anywhere else and drag: a new span from there. Press anywhere else and let go: the end moves there. */
+  var downV=0;
   track.addEventListener('pointerdown',function(ev){
     try{track.setPointerCapture(ev.pointerId);}catch(err){}
     var v=at(ev),b=obj[key]||0,a=obj[k0]||0;
-    if(!b){mode='b';obj[k0]=v;obj[key]=v;}
-    else if(a&&a!==b&&v===a)mode='a';
-    else{mode='b';obj[key]=v;}
+    downV=v;
+    if(!b){mode='new';obj[k0]=v;obj[key]=v;}
+    else if(near(ev,b))mode='b';
+    else if(a&&near(ev,a))mode='a';
+    else mode='pending';
     paint();ev.preventDefault();
   });
   track.addEventListener('pointermove',function(ev){
     if(!mode||!(ev.buttons||ev.pointerType==='touch'))return;
     try{if(!track.hasPointerCapture(ev.pointerId))return;}catch(err){}
-    obj[mode==='a'?k0:key]=at(ev);paint();
+    var v=at(ev);
+    if(mode==='pending'){if(v===downV)return;mode='new';}
+    if(mode==='new'){obj[k0]=downV;obj[key]=v;}
+    else obj[mode==='a'?k0:key]=v;
+    paint();
   });
-  function lift(){mode=null;}
-  track.addEventListener('pointerup',lift);track.addEventListener('pointercancel',lift);
+  function lift(){if(mode==='pending'){obj[key]=downV;paint();}mode=null;}
+  track.addEventListener('pointerup',lift);track.addEventListener('pointercancel',function(){mode=null;});
   /* arrow keys move the end; with Shift they move the start */
   track.addEventListener('keydown',function(ev){
     var up=ev.key==='ArrowRight'||ev.key==='ArrowUp',dn=ev.key==='ArrowLeft'||ev.key==='ArrowDown',b=obj[key]||0;
