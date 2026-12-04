@@ -167,12 +167,40 @@ button.row:active{background:var(--fill)}
 .grab{width:36px;height:5px;border-radius:3px;background:var(--fill);margin:0 auto 2px;flex:none;position:relative}
 /* the top of a sheet can be pulled down to close it */
 .grab::before{content:"";position:absolute;left:-60px;right:-60px;top:-14px;bottom:-14px}
-.grab,.sheet h3,.sheet .sub{touch-action:none}
-.sheet h3{font-size:22px;font-weight:700;letter-spacing:-.01em}
-.sheet .sub{font-size:15px;color:var(--mute);font-variant-numeric:tabular-nums;margin-top:2px}
-.field{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:500;color:var(--mute)}
-.field input,.field select,.inp{background:var(--fill);border:0;border-radius:12px;padding:11px 14px;min-height:46px;font-size:17px;font-weight:400;color:var(--ink);width:100%;min-width:0}
-.field input:focus-visible,.field select:focus-visible,.inp:focus-visible{outline:none;box-shadow:inset 0 0 0 1.5px var(--ink)}
+.grab,.stt{touch-action:none}
+.sheet h3{font-size:17px;font-weight:600;letter-spacing:-.005em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sheet .sub{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums;margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* sheet header: cancel on the left, title in the middle, the action on the right, as in Apple's own sheets */
+.shead{display:flex;flex-direction:column;gap:4px;margin:0 -6px 2px;-webkit-user-select:none;user-select:none}
+.sbar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;min-height:44px}
+.sbar>:first-child{justify-self:start}
+.sbar>:last-child{justify-self:end}
+.stt{text-align:center;min-width:0;max-width:56vw;touch-action:none}
+.btn.tb{min-height:36px;padding:7px 15px;border-radius:999px;font-size:16px;font-weight:500;white-space:nowrap}
+.btn.tb.primary{font-weight:600}
+/* grouped rows inside a sheet: label on the left, value on the right */
+.form{border-radius:14px;background:var(--fill);overflow:hidden;flex:none}
+.frow{display:flex;align-items:center;gap:12px;min-height:50px;padding:0 16px;font-size:17px;color:var(--ink);position:relative}
+.frow + .frow::before,.form .act + .act::before{content:"";position:absolute;top:0;left:16px;right:0;border-top:.5px solid var(--hair)}
+.frow>span{flex:none}
+.frow input,.frow select{flex:1;min-width:0;height:50px;background:none;border:0;border-radius:0;padding:0;font:inherit;color:var(--mute);text-align:right;-webkit-appearance:none;appearance:none}
+.frow select{text-align-last:right;cursor:pointer}
+.frow input::-webkit-date-and-time-value{text-align:right}
+.frow input::-webkit-calendar-picker-indicator{opacity:.5}
+.frow input[list]::-webkit-calendar-picker-indicator{display:none}
+.frow input.left{text-align:left;color:var(--ink)}
+.frow input::placeholder{color:var(--mute);opacity:.7}
+.frow input:focus,.frow select:focus{outline:none;color:var(--ink)}
+.frow:focus-within{background:var(--fill)}
+.frow .go{color:var(--mute);opacity:.6;font-size:20px;line-height:1;margin-left:-4px}
+.frow .switch{margin-left:auto}
+.cap{font-size:13px;color:var(--mute);padding:0 16px;margin-bottom:-6px}
+.btn.del{width:100%;background:var(--fill);font-weight:500;flex:none}
+.btn.act{width:100%;display:flex;align-items:center;justify-content:space-between;background:none;border-radius:0;min-height:50px;padding:0 16px;font-weight:400;text-align:left;position:relative}
+.btn.act:active{background:var(--fill);transform:none}
+.btn.act .go{color:var(--mute);opacity:.6}
+.inp{background:var(--fill);border:0;border-radius:12px;padding:11px 14px;min-height:46px;font-size:17px;font-weight:400;color:var(--ink);width:100%;min-width:0}
+.inp:focus-visible{outline:none;box-shadow:inset 0 0 0 1.5px var(--ink)}
 .rate{display:flex;flex-direction:column;gap:2px}
 .rate .rh{display:flex;justify-content:space-between;align-items:baseline}
 .rate .rh span{font-size:15px;font-weight:600}
@@ -235,7 +263,7 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 <script>
 (function(){
 'use strict';
-var APP_VERSION='1.12 · 2026-12-04';
+var APP_VERSION='1.13 · 2026-12-04';
 var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=4;
 /* dark enough that white text on a filled tile stays readable */
 var COLORS=['#5856d6','#2f6fde','#197f8a','#1b8563','#2e8540','#a96b00','#c4560e','#cf3b30','#cc3f77','#9a49cc','#8b6b45','#6c6c70'];
@@ -481,17 +509,22 @@ function saveSyncUrl(){
   saveSync();
   closeSheet(function(){toast(v?'已开启同步':'已关闭同步');runSync();});
 }
+function shead(title,sub,left,right){
+  return el('div',{class:'shead'},el('div',{class:'grab'}),
+    el('div',{class:'sbar'},left||el('span'),
+      el('div',{class:'stt'},el('h3',{id:'sheet-title',text:title}),sub?el('div',{class:'sub',text:sub}):null),
+      right||el('span')));
+}
+function tbBack(text){return el('button',{class:'btn tb',type:'button',text:text||'取消',onclick:function(){closeSheet();}});}
+function tbGo(text,fn){return el('button',{class:'btn tb primary',type:'button',text:text,onclick:fn});}
+function frow(label,ctl,id,extra){return el('label',{class:'frow',for:id},el('span',{text:label}),ctl,extra||null);}
 function syncSheet(){
-  var inp=el('input',{id:'sync-url',class:'inp',type:'url',value:sync.url,placeholder:'https://','aria-label':'同步地址',autocomplete:'off',autocapitalize:'off',spellcheck:'false'});
+  var inp=el('input',{id:'sync-url',class:'left',type:'url',value:sync.url,placeholder:'粘贴同步地址','aria-label':'同步地址',autocomplete:'off',autocapitalize:'off',spellcheck:'false'});
   return el('div',{class:'sheet',id:'sync',role:'dialog','aria-modal':'true','aria-labelledby':'sheet-title'},
-    el('div',{class:'grab'}),
-    el('div',null,el('h3',{id:'sheet-title',text:'同步到 Notion'}),el('div',{class:'sub',text:syncState()+(sync.err&&sync.url?'：'+sync.err:'')})),
-    inp,
+    shead('同步到 Notion',syncState()+(sync.err&&sync.url?'：'+sync.err:''),tbBack(),tbGo('保存',saveSyncUrl)),
+    el('div',{class:'form'},el('div',{class:'frow'},inp)),
     el('div',{class:'err',id:'sync-err',role:'alert'}),
-    el('div',{class:'actions'},
-      sync.url?el('button',{class:'btn',type:'button',text:'立即同步',onclick:function(){loadSync();var t=Date.now();allDays().forEach(function(k){sync.pending[k]=t;});saveSync();closeSheet(function(){runSync();});}}):null,
-      el('button',{class:'btn',type:'button',text:'取消',onclick:function(){closeSheet();}}),
-      el('button',{class:'btn primary grow',type:'button',text:'保存',onclick:saveSyncUrl})));
+    sync.url?el('div',{class:'form'},el('button',{class:'btn act',type:'button',onclick:function(){loadSync();var t=Date.now();allDays().forEach(function(k){sync.pending[k]=t;});saveSync();closeSheet(function(){runSync();});}},el('span',{text:'立即同步'}),el('span',{class:'go',text:'›'}))):null);
 }
 
 
@@ -563,7 +596,7 @@ function saveEdit(){
   persist();closeSheet(function(){toast('已保存');});
 }
 function deleteEdit(btn){
-  if(!confirmDel){confirmDel=true;btn.textContent='再点一次确认删除';return;}
+  if(!confirmDel){confirmDel=true;btn.textContent='再点一次，确认删除';return;}
   var id=editing.id;entries=entries.filter(function(o){return o.id!==id;});
   persist();closeSheet(function(){toast('已删除');});
 }
@@ -605,8 +638,8 @@ function deleteItem(){
 function itemSheet(){
   var f=itemEdit,groups=[];
   live().forEach(function(x){if(groups.indexOf(x.group)<0)groups.push(x.group);});
-  var name=el('input',{id:'item-name',class:'inp',type:'text',value:f.name,placeholder:'名字',maxlength:'30',autocomplete:'off'});
-  var grp=el('input',{id:'item-group',class:'inp',type:'text',value:f.group,placeholder:'大类，不填就和名字一样',maxlength:'12',list:'item-groups',autocomplete:'off'});
+  var name=el('input',{id:'item-name',type:'text',value:f.name,placeholder:'必填',maxlength:'30',autocomplete:'off'});
+  var grp=el('input',{id:'item-group',type:'text',value:f.group,placeholder:'同名字',maxlength:'12',list:'item-groups',autocomplete:'off'});
   name.addEventListener('input',function(){f.name=name.value;});grp.addEventListener('input',function(){f.group=grp.value;});
   var dl=el('datalist',{id:'item-groups'});groups.forEach(function(g){dl.appendChild(el('option',{value:g}));});
   var sw=el('div',{class:'swatches',role:'radiogroup','aria-label':'颜色'});
@@ -615,20 +648,15 @@ function itemSheet(){
   });
   var show=el('button',{class:'switch',id:'item-show',type:'button',role:'switch','aria-checked':f.hidden?'false':'true','aria-label':'在计时页显示',onclick:function(){f.hidden=!f.hidden;show.setAttribute('aria-checked',f.hidden?'false':'true');}});
   return el('div',{class:'sheet',id:'item',role:'dialog','aria-modal':'true','aria-labelledby':'sheet-title'},
-    el('div',{class:'grab'}),
-    el('h3',{id:'sheet-title',text:f.id?'项目':'新项目'}),
-    el('label',{class:'field',for:'item-name'},'名字',name),
-    el('label',{class:'field',for:'item-group'},'大类',grp),dl,
-    el('div',{class:'field'},'颜色',sw),
-    el('div',{class:'group'},el('div',{class:'row'},el('span',{class:'what',text:'在计时页显示'}),show)),
+    shead(f.id?'项目':'新项目',null,tbBack(),tbGo(f.id?'保存':'添加',saveItem)),
+    el('div',{class:'form'},frow('名字',name,'item-name'),frow('大类',grp,'item-group'),
+      el('div',{class:'frow'},el('span',{text:'在计时页显示'}),show)),dl,
+    el('div',{class:'cap',text:'颜色'}),sw,
     el('div',{class:'err',id:'item-err',role:'alert'}),
-    el('div',{class:'actions'},
-      f.id?el('button',{class:'btn danger',id:'item-del',type:'button',text:f.confirm?(used(f.id)?'确认删除（已有记录保留）':'确认删除'):'删除',onclick:deleteItem}):null,
-      el('button',{class:'btn',type:'button',text:'取消',onclick:function(){closeSheet();}}),
-      el('button',{class:'btn primary grow',type:'button',text:'保存',onclick:saveItem})));
+    f.id?el('button',{class:'btn danger del',id:'item-del',type:'button',text:f.confirm?(used(f.id)?'确认删除（已有记录保留）':'确认删除'):'删除项目',onclick:deleteItem}):null);
 }
 function snapSheet(){
-  var list=el('div',{class:'group'});
+  var list=el('div',{class:'form'});
   readSnaps().forEach(function(s,i){
     var d=new Date(s.t);
     list.appendChild(el('button',{class:'row',type:'button',style:confirmSnap===i?'color:var(--warn)':null,onclick:function(){restoreSnap(i);}},
@@ -636,10 +664,8 @@ function snapSheet(){
       el('span',{class:'go',text:'›'})));
   });
   return el('div',{class:'sheet',id:'snaps',role:'dialog','aria-modal':'true','aria-labelledby':'sheet-title'},
-    el('div',{class:'grab'}),
-    el('div',null,el('h3',{id:'sheet-title',text:'退回到自动快照'}),el('div',{class:'sub',text:'现在的记录会先另存一份'})),
-    list,
-    el('button',{class:'btn block',type:'button',text:'取消',onclick:function(){closeSheet();}}));
+    shead('自动快照','退回时，现在的记录会先另存一份',tbBack()),
+    list);
 }
 
 /* ---------- export ---------- */
@@ -829,8 +855,8 @@ function viewLog(now){
   day.forEach(function(e){
     var s=Math.max(e.s,a),en=Math.min(endOf(e,now),z);
     gapRow(cursor,s);
-    var it=itemOf(e.k),mood=moodText(e);
-    var what=el('span',{class:'what'},el('span',{text:it.name}),el('small',{class:'meta'},el('span',{text:hm(s)+'–'+(e.e==null?'现在':hm(en))}),mood?el('span',{text:mood}):null));
+    var it=itemOf(e.k);
+    var what=el('span',{class:'what'},el('span',{text:it.name}),el('small',{class:'meta'},el('span',{text:hm(s)+'–'+(e.e==null?'现在':hm(en))}),e.en?el('span',{text:'精力 '+level(e,'en')}):null,e.hp?el('span',{text:'开心 '+level(e,'hp')}):null));
     if(e.n)what.appendChild(el('small',{text:e.n}));
     list.appendChild(el('button',{class:'row entry',type:'button',onclick:function(){openEdit(e);}},
       el('span',{class:'bar',style:'background:'+colorOf(e.k)}),what,
@@ -874,7 +900,7 @@ function effects(a,b){
   return list;
 }
 function signed(x){var r=Math.round(x*10)/10;return (r>0?'+':r<0?'−':'')+Math.abs(r).toFixed(1);}
-function effectText(o){var t=[];if(o.enN)t.push('精力 '+signed(o.en/o.enN));if(o.hpN)t.push('开心 '+signed(o.hp/o.hpN));return t.join('　');}
+function effectText(o){var t=[];if(o.enN)t.push('精力 '+signed(o.en/o.enN));if(o.hpN)t.push('开心 '+signed(o.hp/o.hpN));return t.join('，');}
 function fullName(it){return it.group===it.name?it.name:it.group+'/'+it.name;}
 /* the chosen range as plain text that any assistant can read when it is pasted into a chat.
    brief: one line per day instead of one per stretch, so that months or years still fit in one message */
@@ -1149,31 +1175,22 @@ function editSheet(){
   items.forEach(function(it){if((it.hidden||it.gone)&&it.id!==f.k)return;var op=el('option',{value:it.id,text:it.group===it.name?it.name:it.group+' / '+it.name});if(it.id===f.k)op.selected=true;sel.appendChild(op);});
   var st=el('input',{id:'f-start',type:'datetime-local',value:toInput(f.s)});
   var en=f.live?null:el('input',{id:'f-end',type:'datetime-local',value:f.e!=null?toInput(f.e):toInput(Date.now())});
-  var del=f.id?el('button',{class:'btn danger',type:'button',text:'删除',onclick:function(){deleteEdit(del);}}):null;
+  var del=f.id?el('button',{class:'btn danger del',type:'button',text:'删除这一段',onclick:function(){deleteEdit(del);}}):null;
   return el('div',{class:'sheet',role:'dialog','aria-modal':'true','aria-labelledby':'sheet-title'},
-    el('div',{class:'grab'}),
-    el('h3',{id:'sheet-title',text:f.id?'修改这一段':'补录一段'}),
-    el('label',{class:'field',for:'f-item'},'项目',sel),
-    el('label',{class:'field',for:'f-start'},'开始',st),
-    en?el('label',{class:'field',for:'f-end'},'结束',en):null,
+    shead(f.id?'修改这一段':'补录一段',null,tbBack(),tbGo(f.id?'保存':'添加',saveEdit)),
+    el('div',{class:'form'},frow('项目',sel,'f-item'),frow('开始',st,'f-start'),en?frow('结束',en,'f-end'):null),
     f.live?null:rateRow('精力',f,'en',colorOf(f.k)),f.live?null:rateRow('开心',f,'hp',colorOf(f.k)),
-    el('label',{class:'field',for:'f-note'},'备注',el('input',{id:'f-note',type:'text',value:f.n||'',maxlength:'200',placeholder:'可不填'})),
+    el('div',{class:'form'},el('div',{class:'frow'},el('input',{id:'f-note',class:'left',type:'text',value:f.n||'',maxlength:'200',placeholder:'备注','aria-label':'备注'}))),
     el('div',{class:'err',id:'f-err',role:'alert'}),
-    el('div',{class:'actions'},del,
-      el('button',{class:'btn',type:'button',text:'取消',onclick:function(){closeSheet();}}),
-      el('button',{class:'btn primary grow',type:'button',text:'保存',onclick:saveEdit})));
+    del);
 }
 function checkinSheet(){
   var c=checkin,e=entryOf(c.id);
   if(!e||e.e==null){checkin=null;return null;}
   return el('div',{class:'sheet',id:'checkin',role:'dialog','aria-modal':'true','aria-labelledby':'sheet-title'},
-    el('div',{class:'grab'}),
-    el('div',null,el('h3',{id:'sheet-title',text:itemOf(e.k).name+' 结束了'}),el('div',{class:'sub',text:hm(e.s)+'–'+hm(e.e)+'，'+durText(e.e-e.s)})),
+    shead(itemOf(e.k).name+' 结束了',hm(e.s)+'–'+hm(e.e)+'，'+durText(e.e-e.s),tbBack('跳过'),tbGo('记下',saveCheckin)),
     rateRow('精力',c,'en',colorOf(e.k)),rateRow('开心',c,'hp',colorOf(e.k)),
-    el('input',{id:'c-note',class:'inp',type:'text',value:e.n||'',maxlength:'200',placeholder:'备注','aria-label':'备注'}),
-    el('div',{class:'actions'},
-      el('button',{class:'btn',type:'button',text:'跳过',onclick:function(){closeSheet();}}),
-      el('button',{class:'btn primary grow',type:'button',text:'记下',onclick:saveCheckin})));
+    el('div',{class:'form'},el('div',{class:'frow'},el('input',{id:'c-note',class:'left',type:'text',value:e.n||'',maxlength:'200',placeholder:'备注','aria-label':'备注'}))));
 }
 /* the range shown on the statistics page, as text or as a file. Every stretch, or one line per day; long ranges start on the short form */
 function exportSheet(){
@@ -1185,14 +1202,13 @@ function exportSheet(){
     tseg.appendChild(el('button',{type:'button','aria-pressed':brief===(x[0]==='brief')?'true':'false',text:x[1],onclick:function(){textMode=x[0];renderSheet();}}));
   });
   return el('div',{class:'sheet',id:'export',role:'dialog','aria-modal':'true','aria-labelledby':'sheet-title'},
-    el('div',{class:'grab'}),
-    el('div',null,el('h3',{id:'sheet-title',text:'导出'}),el('div',{class:'sub',text:r.label})),
+    shead('导出',r.label,tbBack('完成')),
     tseg,
     el('div',{class:'size',id:'text-size',text:count.toLocaleString('en-US')+' 段，'+sizeText(text.length)}),
-    el('button',{class:'btn primary block',type:'button',text:'复制文字',onclick:function(){copyText(text);closeSheet();}}),
-    el('div',{class:'actions'},
-      el('button',{class:'btn grow',type:'button',text:'文本文件',onclick:function(){saveRange(r,now,'txt',text);closeSheet();}}),
-      el('button',{class:'btn grow',type:'button',text:'CSV 文件',onclick:function(){saveRange(r,now,'csv');closeSheet();}})));
+    el('div',{class:'form'},
+      el('button',{class:'btn act',type:'button',onclick:function(){copyText(text);closeSheet();}},el('span',{text:'复制文字'}),el('span',{class:'go',text:'›'})),
+      el('button',{class:'btn act',type:'button',onclick:function(){saveRange(r,now,'txt',text);closeSheet();}},el('span',{text:'存为文本文件'}),el('span',{class:'go',text:'›'})),
+      el('button',{class:'btn act',type:'button',onclick:function(){saveRange(r,now,'csv');closeSheet();}},el('span',{text:'存为 CSV 文件'}),el('span',{class:'go',text:'›'}))));
 }
 function renderSheet(){
   var o=document.getElementById('overlay'),card=editing?editSheet():checkin?checkinSheet():exporting?exportSheet():syncEdit?syncSheet():itemEdit?itemSheet():snapView?snapSheet():null;
@@ -1204,7 +1220,7 @@ function renderSheet(){
 function pullToClose(sheet){
   var y0=null,t0=0,dy=0,id=null;
   sheet.addEventListener('pointerdown',function(ev){
-    if(closing||!ev.target.closest||!ev.target.closest('.grab,h3,.sub'))return;
+    if(closing||!ev.target.closest||!ev.target.closest('.shead')||ev.target.closest('button'))return;
     y0=ev.clientY;t0=Date.now();dy=0;id=ev.pointerId;
     try{sheet.setPointerCapture(id);}catch(err){}
   });
