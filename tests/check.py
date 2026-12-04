@@ -60,10 +60,10 @@ with sync_playwright() as p:
     # adjust either end
     drag(pg,'精力',6,8); ok(rv(pg,'精力')=='4→8','drag end handle',rv(pg,'精力'))
     drag(pg,'精力',4,2); ok(rv(pg,'精力')=='2→8','drag start handle',rv(pg,'精力'))
-    drag(pg,'精力',5,7); ok(rv(pg,'精力')=='2→7','later press moves the end',rv(pg,'精力'))
+    drag(pg,'精力',5,7); ok(rv(pg,'精力')=='5→7','drag from elsewhere draws a new span',rv(pg,'精力'))
     # tap = one level, no change
-    x,y=xy(pg,'精力',6); pg.mouse.click(x,y); ok(rv(pg,'精力')=='2→6','tap moves the end',rv(pg,'精力'))
-    drag(pg,'精力',6,2); ok(rv(pg,'精力')=='2' and 'moved' not in slider(pg,'精力').get_attribute('class'),'end back on the start: one number, no span',rv(pg,'精力'))
+    x,y=xy(pg,'精力',9); pg.mouse.click(x,y); ok(rv(pg,'精力')=='5→9','tap moves the end',rv(pg,'精力'))
+    drag(pg,'精力',9,5); ok(rv(pg,'精力')=='5' and 'moved' not in slider(pg,'精力').get_attribute('class'),'end back on the start: one number, no span',rv(pg,'精力'))
     # clear, keyboard
     pg.locator('#overlay .rate:has(.sl[aria-label="精力"]) .rv').click(); ok(rv(pg,'精力')=='–','number clears')
     slider(pg,'精力').focus()
@@ -82,6 +82,9 @@ with sync_playwright() as p:
     pg.wait_for_timeout(1100); tile(pg,'做饭吃饭'); ok(pg.locator('#checkin h3').inner_text()=='运动 结束了','checkin on the next switch')
     pg.wait_for_timeout(450); ok(rv(pg,'精力')=='6' and rv(pg,'开心')=='3','levels carried over from the stretch before',[rv(pg,'精力'),rv(pg,'开心')])
     drag(pg,'精力',6,8); ok(rv(pg,'精力')=='6→8','drag from the carried level',rv(pg,'精力'))
+    drag(pg,'精力',8,3); ok(rv(pg,'精力')=='6→3','carried start: end can go down too',rv(pg,'精力'))
+    drag(pg,'精力',9,7); ok(rv(pg,'精力')=='9→7','carried start can be replaced: drag from anywhere',rv(pg,'精力'))
+    drag(pg,'精力',9,10); ok(rv(pg,'精力')=='10→7','start handle can be dragged',rv(pg,'精力'))
     pg.click('#checkin .btn:not(.primary)'); pg.wait_for_timeout(350)
     e=entries(pg); ok(len(e)==3 and e[2]['e'] is None and 'en' not in e[1] and 'hp' not in e[1],'skip stores nothing',e)
     pg.wait_for_timeout(1100); tile(pg,'杂事'); pg.wait_for_timeout(450); ok(rv(pg,'精力')=='6' and rv(pg,'开心')=='3','skipped stretch: carry from the last stretch that has levels',[rv(pg,'精力'),rv(pg,'开心')])
