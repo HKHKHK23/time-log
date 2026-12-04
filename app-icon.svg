@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<defs>
+<radialGradient id="bg" cx="0.3" cy="0.22" r="0.95"><stop offset="0" stop-color="#2b2b31"/><stop offset="0.55" stop-color="#151518"/><stop offset="1" stop-color="#070708"/></radialGradient>
+<radialGradient id="sheen" cx="0.5" cy="0" r="0.8"><stop offset="0" stop-color="#fff" stop-opacity=".08"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+<filter id="glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="22"/></filter>
+<linearGradient id="g0" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6e6cf0"/><stop offset="1" stop-color="#4f4bd8"/></linearGradient><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3fb37e"/><stop offset="1" stop-color="#24865a"/></linearGradient><linearGradient id="g2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f0679b"/><stop offset="1" stop-color="#c93a6e"/></linearGradient>
+</defs>
+<rect width="1024" height="1024" fill="url(#bg)"/>
+<circle cx="512" cy="512" r="292" stroke="#ffffff" stroke-opacity=".07" stroke-width="104" fill="none"/>
+<g filter="url(#glow)" opacity=".55"><path d="M501.81 220.18 A292 292 0 0 1 742.10 691.77" stroke="url(#g0)" stroke-width="104" stroke-linecap="round" fill="none"/><path d="M658.00 764.88 A292 292 0 0 1 281.90 691.77" stroke="url(#g1)" stroke-width="104" stroke-linecap="round" fill="none"/><path d="M231.31 592.49 A292 292 0 0 1 366.00 259.12" stroke="url(#g2)" stroke-width="104" stroke-linecap="round" fill="none"/></g>
+<path d="M501.81 220.18 A292 292 0 0 1 742.10 691.77" stroke="url(#g0)" stroke-width="104" stroke-linecap="round" fill="none"/><path d="M658.00 764.88 A292 292 0 0 1 281.90 691.77" stroke="url(#g1)" stroke-width="104" stroke-linecap="round" fill="none"/><path d="M231.31 592.49 A292 292 0 0 1 366.00 259.12" stroke="url(#g2)" stroke-width="104" stroke-linecap="round" fill="none"/>
+<circle cx="512" cy="220" r="18" fill="#fff"/>
+<rect width="1024" height="1024" fill="url(#sheen)"/>
+</svg>

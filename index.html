@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>时间记录</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="apple-touch-icon" href="app-icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="时间记录">
@@ -140,7 +140,10 @@ button.row:active{background:var(--fill)}
 .scrim.still,.scrim.still .sheet{animation:none}
 .scrim.out{animation:fade .18s ease reverse forwards}
 .scrim.out .sheet{animation:drop .18s ease-in forwards}
-.grab{width:36px;height:5px;border-radius:3px;background:var(--fill);margin:0 auto 2px;flex:none}
+.grab{width:36px;height:5px;border-radius:3px;background:var(--fill);margin:0 auto 2px;flex:none;position:relative}
+/* the top of a sheet can be pulled down to close it */
+.grab::before{content:"";position:absolute;left:-60px;right:-60px;top:-14px;bottom:-14px}
+.grab,.sheet h3,.sheet .sub{touch-action:none}
 .sheet h3{font-size:22px;font-weight:700;letter-spacing:-.01em}
 .sheet .sub{font-size:15px;color:var(--mute);font-variant-numeric:tabular-nums;margin-top:2px}
 .field{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:500;color:var(--mute)}
@@ -155,16 +158,23 @@ button.row:active{background:var(--fill)}
 /* the span between where a stretch began and where it ended; it deepens towards the end */
 .sl{position:relative;height:44px;margin:0 14px;touch-action:none;cursor:pointer;border-radius:22px}
 .sl .rail{position:absolute;left:-14px;right:-14px;top:50%;height:8px;margin-top:-4px;border-radius:4px;background:var(--fill)}
-.sl .span{position:absolute;top:50%;left:0;width:0;height:8px;margin-top:-4px;border-radius:4px;background:var(--c,var(--ink));opacity:0;transition:left .14s var(--ease),width .14s var(--ease),opacity .15s}
+.sl{--snap:cubic-bezier(.34,1.4,.64,1)}
+.sl .span{position:absolute;top:50%;left:0;width:0;height:8px;margin-top:-4px;border-radius:4px;background:var(--c,var(--ink));opacity:0;transition:left .24s var(--snap),width .24s var(--snap),opacity .15s}
 @supports (background:color-mix(in srgb,red 10%,transparent)){
   .sl .span{background:linear-gradient(to right,color-mix(in srgb,var(--c,var(--ink)) 26%,transparent),var(--c,var(--ink)))}
   .sl.down .span{background:linear-gradient(to left,color-mix(in srgb,var(--c,var(--ink)) 26%,transparent),var(--c,var(--ink)))}
 }
 .sl .dot{position:absolute;top:50%;width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;background:var(--mute);opacity:.45}
-.sl .from{position:absolute;top:50%;left:0;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;background:var(--surface);box-shadow:inset 0 0 0 3.5px var(--c,var(--ink));opacity:0;transition:left .14s var(--ease),opacity .15s}
-.sl b{position:absolute;top:50%;left:0;width:28px;height:28px;margin:-14px 0 0 -14px;border-radius:50%;background:var(--knob);box-shadow:0 1px 5px rgba(0,0,0,.3),0 0 0 .5px rgba(0,0,0,.1);opacity:0;transition:left .14s var(--ease),transform .14s var(--ease),opacity .15s}
+.sl .from{position:absolute;top:50%;left:0;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:var(--surface);box-shadow:inset 0 0 0 3.5px var(--c,var(--ink));opacity:0;transition:left .24s var(--snap),transform .16s var(--ease),opacity .15s}
+.sl b{position:absolute;top:50%;left:0;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;background:var(--knob);box-shadow:0 2px 6px rgba(0,0,0,.28),0 0 0 .5px rgba(0,0,0,.08);opacity:0;transition:left .24s var(--snap),transform .16s var(--ease),box-shadow .16s,opacity .15s}
 .sl.set b,.sl.moved .span,.sl.moved .from{opacity:1}
-.sl:active b{transform:scale(1.14)}
+/* while a finger is down the marks follow it exactly; on release they settle on the nearest level */
+.sl.drag .span{transition:opacity .15s}
+.sl.drag .from{transition:transform .16s var(--ease),opacity .15s}
+.sl.drag b{transition:transform .16s var(--ease),box-shadow .16s,opacity .15s}
+.sl.grab-b b{transform:scale(1.15);box-shadow:0 4px 14px rgba(0,0,0,.28),0 0 0 .5px rgba(0,0,0,.08)}
+.sl.grab-a .from{transform:scale(1.3)}
+.hapt{position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none;overflow:hidden}
 
 /* settings */
 .itemrow{display:grid;grid-template-columns:26px minmax(0,1.25fr) minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 12px 8px 16px;position:relative}
@@ -200,7 +210,7 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 <script>
 (function(){
 'use strict';
-var APP_VERSION='1.10 · 2026-12-04';
+var APP_VERSION='1.11 · 2026-12-04';
 var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=4;
 /* dark enough that white text on a filled tile stays readable */
 var COLORS=['#5856d6','#2f6fde','#197f8a','#1b8563','#2e8540','#a96b00','#c4560e','#cf3b30','#cc3f77','#9a49cc','#8b6b45','#6c6c70'];
@@ -949,6 +959,14 @@ function viewSetup(){
    the first press. Drag to where it ended: the span is the change, upwards or downwards; leaving it is no change.
    Both ends stay free: either handle can be dragged, and a drag from anywhere else draws a new span.
    obj[key] is the end level, obj[key+'0'] the start level; 0 means not set, and tapping the number clears both */
+var haptEl=null;
+function haptic(){
+  try{
+    if(!haptEl){var i=el('input',{type:'checkbox',tabindex:'-1'});i.setAttribute('switch','');haptEl=el('label',{class:'hapt','aria-hidden':'true'},i);document.body.appendChild(haptEl);}
+    haptEl.click();
+    var f=document.activeElement;if(f&&f.parentNode===haptEl)f.blur();
+  }catch(err){}
+}
 function rateRow(label,obj,key,color){
   var k0=key+'0',N=10,mode=null,i;
   var val=el('button',{class:'rv',type:'button','aria-label':'清除'+label}),span=el('span',{class:'span'}),from=el('span',{class:'from'}),knob=el('b');
@@ -956,8 +974,10 @@ function rateRow(label,obj,key,color){
   for(i=0;i<N;i++)track.appendChild(el('span',{class:'dot',style:'left:'+(i/(N-1)*100).toFixed(3)+'%'}));
   track.appendChild(from);track.appendChild(knob);
   function pos(v){return (v-1)/(N-1)*100;}
+  var live=null; /* where the finger is, between levels, while dragging */
   function paint(){
-    var b=obj[key]||0,a=b?(obj[k0]||0):0,pa=pos(a||b||1),pb=pos(b||1);
+    var b=obj[key]||0,a=b?(obj[k0]||0):0,
+        pa=pos(live&&live.a!=null?live.a:(a||b||1)),pb=pos(live&&live.b!=null?live.b:(b||1));
     val.textContent='';
     if(!b)val.textContent='–';
     else if(!a||a===b)val.textContent=String(b);
@@ -969,32 +989,40 @@ function rateRow(label,obj,key,color){
     span.style.left=Math.min(pa,pb)+'%';span.style.width=Math.abs(pb-pa)+'%';
     from.style.left=pa+'%';knob.style.left=pb+'%';
   }
-  function at(ev){var r=track.getBoundingClientRect();return Math.round(Math.min(1,Math.max(0,(ev.clientX-r.left)/r.width))*(N-1))+1;}
+  function exact(ev){var r=track.getBoundingClientRect();return Math.min(1,Math.max(0,(ev.clientX-r.left)/r.width))*(N-1)+1;}
+  function at(ev){return Math.round(exact(ev));}
   function near(ev,v){var r=track.getBoundingClientRect();return Math.abs(ev.clientX-r.left-r.width*(v-1)/(N-1))<=22;}
   /* press on the end knob: move the end. Press on the start marker: move the start.
      Press anywhere else and drag: a new span from there. Press anywhere else and let go: the end moves there. */
-  var downV=0;
+  var downV=0,downX=0,frame=0;
+  function grab(m){mode=m;track.classList.add('drag');track.classList.toggle('grab-a',m==='a');track.classList.toggle('grab-b',m!=='a');}
+  function settle(){live=null;track.classList.remove('drag','grab-a','grab-b');paint();}
+  function set(k,v){if(obj[k]!==v){obj[k]=v;haptic();}}
   track.addEventListener('pointerdown',function(ev){
     try{track.setPointerCapture(ev.pointerId);}catch(err){}
     var v=at(ev),b=obj[key]||0,a=obj[k0]||0;
-    downV=v;
-    if(!b){mode='new';obj[k0]=v;obj[key]=v;}
-    else if(near(ev,b))mode='b';
-    else if(a&&near(ev,a))mode='a';
+    downV=v;downX=ev.clientX;
+    if(!b){obj[k0]=v;obj[key]=v;haptic();grab('new');}
+    else if(near(ev,b))grab('b');
+    else if(a&&near(ev,a))grab('a');
     else mode='pending';
     paint();ev.preventDefault();
   });
   track.addEventListener('pointermove',function(ev){
     if(!mode||!(ev.buttons||ev.pointerType==='touch'))return;
     try{if(!track.hasPointerCapture(ev.pointerId))return;}catch(err){}
-    var v=at(ev);
-    if(mode==='pending'){if(v===downV)return;mode='new';}
-    if(mode==='new'){obj[k0]=downV;obj[key]=v;}
-    else obj[mode==='a'?k0:key]=v;
-    paint();
+    var x=exact(ev);
+    if(mode==='pending'){if(Math.abs(ev.clientX-downX)<6)return;set(k0,downV);grab('new');}
+    if(mode==='a'){live={a:x};set(k0,Math.round(x));}
+    else{live={b:x};if(mode==='new')live.a=downV;set(key,Math.round(x));}
+    if(!frame)frame=requestAnimationFrame(function(){frame=0;paint();});
   });
-  function lift(){if(mode==='pending'){obj[key]=downV;paint();}mode=null;}
-  track.addEventListener('pointerup',lift);track.addEventListener('pointercancel',function(){mode=null;});
+  function lift(){
+    if(frame){cancelAnimationFrame(frame);frame=0;}
+    if(mode==='pending'){set(key,downV);}
+    mode=null;settle();
+  }
+  track.addEventListener('pointerup',lift);track.addEventListener('pointercancel',function(){if(frame){cancelAnimationFrame(frame);frame=0;}mode=null;settle();});
   /* arrow keys move the end; with Shift they move the start */
   track.addEventListener('keydown',function(ev){
     var up=ev.key==='ArrowRight'||ev.key==='ArrowUp',dn=ev.key==='ArrowLeft'||ev.key==='ArrowDown',b=obj[key]||0;
@@ -1063,6 +1091,27 @@ function renderSheet(){
   if(!card){o.textContent='';sheetShown=false;return;}
   var sc=el('div',{class:'scrim'+(sheetShown?' still':''),onclick:function(ev){if(ev.target===sc)closeSheet();}},card);
   o.textContent='';o.appendChild(sc);sheetShown=true;
+  pullToClose(card);
+}
+function pullToClose(sheet){
+  var y0=null,t0=0,dy=0,id=null;
+  sheet.addEventListener('pointerdown',function(ev){
+    if(closing||!ev.target.closest||!ev.target.closest('.grab,h3,.sub'))return;
+    y0=ev.clientY;t0=Date.now();dy=0;id=ev.pointerId;
+    try{sheet.setPointerCapture(id);}catch(err){}
+  });
+  sheet.addEventListener('pointermove',function(ev){
+    if(y0==null||ev.pointerId!==id)return;
+    var d=ev.clientY-y0;dy=d>0?d:d/4;
+    sheet.style.transition='none';sheet.style.transform='translateY('+dy+'px)';
+  });
+  function end(ev){
+    if(y0==null||ev.pointerId!==id)return;
+    var fast=dy/Math.max(1,Date.now()-t0)>0.5;y0=null;
+    if(dy>120||(fast&&dy>40)){closeSheet();return;}
+    sheet.style.transition='transform .32s cubic-bezier(.34,1.3,.64,1)';sheet.style.transform='';
+  }
+  sheet.addEventListener('pointerup',end);sheet.addEventListener('pointercancel',end);
 }
 function closeSheet(after){
   if(closing)return;
@@ -1108,6 +1157,7 @@ render();
 setInterval(tick,1000);
 setInterval(function(){if(quiet())render();},60000);
 window.addEventListener('storage',function(ev){if((ev.key===LS_KEY||ev.key===null)&&syncFromStorage()){sheetShown=false;render();}});
+document.addEventListener('touchstart',function(){},{passive:true});
 window.addEventListener('online',function(){scheduleSync(500);});
 scheduleSync(2000);
 document.addEventListener('visibilitychange',function(){
