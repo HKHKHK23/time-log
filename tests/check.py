@@ -1,0 +1,237 @@
+"""Checks for the time log. Run from the repository root:
+
+    python -m http.server 8765 --bind 127.0.0.1 &
+    pip install playwright && playwright install chromium
+    python tests/check.py
+
+It drives the page in a headless browser: the start-to-end sliders (mouse, touch, keyboard), saving and
+editing, moving records from older formats, export and import, the range export, a full store, two tabs,
+a 320 px screen in dark mode and a history of 5,600 stretches. It exits with 1 if anything fails.
+"""
+import json, sys, time, os, tempfile
+from playwright.sync_api import sync_playwright
+BASE=os.environ.get('TT_URL','http://127.0.0.1:8765/index.html')+'?tt_test=1'
+TMP=tempfile.mkdtemp()
+fails=[]; passed=0
+def ok(cond,name,extra=''):
+    global passed
+    if cond: passed+=1
+    else: fails.append(name+' '+str(extra)); print('FAIL',name,extra)
+def entries(pg): return pg.evaluate('window.__tt.entries()')
+def raw(pg): return json.loads(pg.evaluate("localStorage.getItem('tt.v1')"))
+def slider(pg,label,scope='#overlay'): return pg.locator(f'{scope} .sl[aria-label="{label}"]')
+def xy(pg,label,v):
+    b=slider(pg,label).bounding_box(); return b['x']+b['width']*(v-1)/9, b['y']+b['height']/2
+def drag(pg,label,a,b):
+    x,y=xy(pg,label,a); pg.mouse.move(x,y); pg.mouse.down()
+    x2,y2=xy(pg,label,b); pg.mouse.move((x+x2)/2,y2,steps=3); pg.mouse.move(x2,y2,steps=3); pg.mouse.up()
+def rv(pg,label): return pg.locator(f'#overlay .rate:has(.sl[aria-label="{label}"]) .rv').inner_text().replace(' ','')
+def tile(pg,name): pg.locator('.tile',has_text=name).first.click()
+def fresh(br,**kw):
+    ctx=br.new_context(viewport={'width':390,'height':844},device_scale_factor=2,locale='zh-CN',timezone_id='Europe/London',service_workers='block',**kw)
+    pg=ctx.new_page(); errs=[]
+    pg.on('pageerror',lambda e:errs.append(str(e))); pg.on('console',lambda m: errs.append(m.text) if m.type=='error' else None)
+    pg._errs=errs
+    return ctx,pg
+def seed(pg,obj,key='tt.v1'):
+    pg.goto(BASE); pg.evaluate('([k,v])=>localStorage.setItem(k,v)',[key,obj if isinstance(obj,str) else json.dumps(obj)]); pg.goto(BASE)
+
+with sync_playwright() as p:
+    br=p.chromium.launch()
+    # ---------- 1 fresh: start, switch, check-in with a dragged span ----------
+    ctx,pg=fresh(br); pg.goto(BASE)
+    ok(pg.locator('.hero .name').inner_text()=='没有在记录','fresh idle')
+    tile(pg,'专业课'); ok(pg.locator('#overlay .sheet').count()==0,'no sheet on first start')
+    pg.wait_for_timeout(1100); tile(pg,'运动')
+    ok(pg.locator('#checkin h3').inner_text()=='专业课 结束了','checkin pops on switch')
+    pg.wait_for_timeout(450); ok(rv(pg,'精力')=='–','unset shows dash')
+    drag(pg,'精力',4,6); ok(rv(pg,'精力')=='4→6','energy 4→6',rv(pg,'精力'))
+    drag(pg,'开心',9,3); ok(rv(pg,'开心')=='9→3','happy 9→3',rv(pg,'开心'))
+    ok('down' in slider(pg,'开心').get_attribute('class') and 'down' not in slider(pg,'精力').get_attribute('class'),'down class')
+    ok(slider(pg,'开心').get_attribute('aria-valuetext')=='9 到 3','aria text')
+    pg.wait_for_timeout(50)
+    # adjust either end
+    drag(pg,'精力',6,8); ok(rv(pg,'精力')=='4→8','drag end handle',rv(pg,'精力'))
+    drag(pg,'精力',4,2); ok(rv(pg,'精力')=='2→8','drag start handle',rv(pg,'精力'))
+    drag(pg,'精力',5,7); ok(rv(pg,'精力')=='5→7','new span elsewhere',rv(pg,'精力'))
+    # tap = one level, no change
+    x,y=xy(pg,'精力',6); pg.mouse.click(x,y); ok(rv(pg,'精力')=='6→6','tap gives 6→6',rv(pg,'精力'))
+    ok('moved' not in slider(pg,'精力').get_attribute('class'),'tap has no span')
+    # clear, keyboard
+    pg.locator('#overlay .rate:has(.sl[aria-label="精力"]) .rv').click(); ok(rv(pg,'精力')=='–','number clears')
+    slider(pg,'精力').focus()
+    for k in ['ArrowRight']*5: pg.keyboard.press(k)
+    ok(rv(pg,'精力')=='1→5','arrows move end',rv(pg,'精力'))
+    pg.keyboard.press('Shift+ArrowRight'); pg.keyboard.press('Shift+ArrowRight'); ok(rv(pg,'精力')=='3→5','shift arrows move start',rv(pg,'精力'))
+    for k in ['ArrowRight']*9: pg.keyboard.press(k)
+    ok(rv(pg,'精力')=='3→10','end clamps at 10',rv(pg,'精力'))
+    for k in ['ArrowLeft']*10: pg.keyboard.press(k)
+    ok(rv(pg,'精力')=='–','arrow down to zero clears',rv(pg,'精力'))
+    drag(pg,'精力',4,6)
+    pg.fill('#c-note','第 7 讲'); pg.click('#checkin .btn.primary'); pg.wait_for_timeout(350)
+    e=entries(pg); ok(len(e)==2 and e[0].get('en0')==4 and e[0].get('en')==6 and e[0].get('hp0')==9 and e[0].get('hp')==3 and e[0].get('n')=='第 7 讲','saved span',e)
+    ok(raw(pg)['v']==4,'stored as v4')
+    # stop → check-in again, skip
+    pg.wait_for_timeout(1100); pg.click('.pill.solid'); ok(pg.locator('#checkin h3').inner_text()=='运动 结束了','checkin on stop')
+    pg.click('#checkin .btn:not(.primary)'); pg.wait_for_timeout(350)
+    e=entries(pg); ok('en' not in e[1] and 'hp' not in e[1],'skip stores nothing')
+    # log shows spans
+    pg.click('.tabs button:nth-child(2)'); t=pg.locator('.row.entry').first.inner_text()
+    ok('精力 4→6，开心 9→3' in t,'log text',t)
+    # edit sheet keeps the span and shows it
+    pg.locator('.row.entry').first.click(); pg.wait_for_timeout(450); ok(rv(pg,'精力')=='4→6' and rv(pg,'开心')=='9→3','edit sheet shows span')
+    # end before start is refused, typed content stays
+    st=pg.input_value('#f-start'); pg.fill('#f-end','2020-01-01T00:00'); pg.fill('#f-note','改过'); pg.click('#overlay .btn.primary')
+    ok(pg.locator('#f-err').inner_text()!='' and pg.input_value('#f-note')=='改过','end before start refused')
+    pg.click('#overlay .btn:not(.primary):not(.danger)'); pg.wait_for_timeout(350)
+    ok(not pg._errs,'no errors (1)',pg._errs); ctx.close()
+
+    # ---------- 2 touch drag through CDP ----------
+    ctx,pg=fresh(br,has_touch=True,is_mobile=True); pg.goto(BASE)
+    now=int(time.time()*1000)
+    pg.evaluate("([n])=>localStorage.setItem('tt.v1',JSON.stringify({v:4,items:null,days:{'2026-12-04':{e:[{id:'a1',k:'course',s:n-7200000,e:n-3600000}],u:1}}}))",[now]); pg.goto(BASE)
+    pg.click('.tabs button:nth-child(2)'); pg.locator('.row.entry').first.click(); pg.wait_for_timeout(450)
+    cdp=ctx.new_cdp_session(pg)
+    def tdrag(label,a,b):
+        x,y=xy(pg,label,a); x2,_=xy(pg,label,b)
+        cdp.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':x,'y':y}]})
+        for i in range(1,7): cdp.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[{'x':x+(x2-x)*i/6,'y':y}]})
+        cdp.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
+    slider(pg,'精力').scroll_into_view_if_needed()
+    tdrag('精力',7,2); ok(rv(pg,'精力')=='7→2','touch drag 7→2',rv(pg,'精力'))
+    tdrag('开心',1,10); ok(rv(pg,'开心')=='1→10','touch drag 1→10',rv(pg,'开心'))
+    pg.click('#overlay .btn.primary'); pg.wait_for_timeout(350)
+    e=entries(pg); ok(e[0].get('en0')==7 and e[0].get('en')==2 and e[0].get('hp0')==1 and e[0].get('hp')==10,'touch saved',e)
+    ok(not pg._errs,'no errors (2)',pg._errs); ctx.close()
+
+    # ---------- 3 migrations ----------
+    base=int(time.mktime((2026,12,4,10,0,0,0,0,0))*1000)
+    v3={'v':3,'items':[{'id':'course','name':'专业课','group':'学习','color':0},{'id':'x1','name':'自定','group':'自定','color':5}],'itemsU':123,'lastBackup':0,'ask':True,
+        'days':{'2026-12-04':{'u':1,'e':[{'id':'a','k':'course','s':base,'e':base+3600000,'en':4,'hp':5,'n':'旧'},{'id':'b','k':'x1','s':base+3600000,'e':base+5400000,'en':1},{'id':'c','k':'x1','s':base+5400000,'e':base+7200000}]}}}
+    ctx,pg=fresh(br); seed(pg,v3)
+    e=entries(pg); ok(e[0]['en']==8 and e[0]['hp']==10 and 'en0' not in e[0] and e[1]['en']==2 and 'hp' not in e[1] and 'en' not in e[2],'v3 → doubled, end level only',e)
+    ok(raw(pg)['v']==4,'v3 rewritten as v4'); ok(json.loads(pg.evaluate("localStorage.getItem('tt.v1.v3')"))['v']==3,'v3 original kept')
+    ok(len(pg.evaluate('window.__tt.items()'))==2,'edited items kept')
+    pg.goto(BASE); e2=entries(pg); ok(e2[0]['en']==8,'not doubled twice',e2)
+    pg.click('.tabs button:nth-child(2)'); t=pg.locator('.row.entry').first.inner_text(); ok('精力 8，开心 10' in t,'old value shown as one number',t)
+    pg.locator('.row.entry').first.click(); ok(rv(pg,'精力')=='8','old value in sheet',rv(pg,'精力'))
+    pg.click('#overlay .btn.primary'); pg.wait_for_timeout(350); e=entries(pg); ok(e[0]['en']==8 and 'en0' not in e[0],'saving untouched keeps it',e)
+    ok(not pg._errs,'no errors (3)',pg._errs); ctx.close()
+    # earliest format: no version, old built-in ids
+    v1={'items':[{'id':'ai','name':'AI','group':'AI','color':0}],'days':{'2026-12-03':{'e':[{'id':'q','k':'ai','s':base-86400000,'e':base-86400000+600000},{'id':'r','k':'rest','s':base-80000000,'e':base-79000000,'en':3}]}}}
+    ctx,pg=fresh(br); seed(pg,v1); e=entries(pg)
+    ok(len(e)==2 and e[0]['k']=='misc' and e[1]['k']=='fun' and e[1]['en']==6,'v1 migrated',e); ok(not pg._errs,'no errors (v1)',pg._errs); ctx.close()
+    v2=dict(v3); v2['v']=2; ctx,pg=fresh(br); seed(pg,v2); e=entries(pg); ok(len(e)==3 and e[0]['en']==8,'v2 migrated',e); ctx.close()
+    # corrupt
+    ctx,pg=fresh(br); seed(pg,'{not json'); ok(pg.evaluate("localStorage.getItem('tt.v1.broken')")=='{not json' and len(entries(pg))==0,'corrupt kept aside')
+    ok('没读出来' in pg.locator('#status').inner_text(),'corrupt status'); ok(not pg._errs,'no errors (corrupt)',pg._errs); ctx.close()
+
+    # ---------- 4 export / import ----------
+    v4={'v':4,'items':None,'days':{'2026-12-04':{'u':1,'e':[
+        {'id':'a','k':'course','s':base,'e':base+5400000,'en0':7,'en':4,'hp0':5,'hp':6,'n':'含,逗号'},
+        {'id':'b','k':'gym','s':base+5400000,'e':base+9000000,'en0':4,'en':8,'hp0':6,'hp':9},
+        {'id':'c','k':'course','s':base+9000000,'e':base+10800000,'en0':8,'en':5,'hp0':9,'hp':9},
+        {'id':'d','k':'life','s':base+10800000,'e':base+12600000,'en':6}]}}}
+    ctx,pg=fresh(br,accept_downloads=True); seed(pg,v4)
+    pg.click('.tabs button:nth-child(4)'); ok('4 段' in pg.locator('#stored').inner_text(),'stored row',pg.locator('#stored').inner_text())
+    with pg.expect_download() as d: pg.locator('button.row',has_text='导出 CSV').click()
+    csv=open(d.value.path(),encoding='utf-8').read().splitlines()
+    ok(csv[0]=='date,start,end,minutes,item,group,energy_from,energy_to,energy_change,happy_from,happy_to,happy_change,note,running','csv header',csv[0])
+    ok(csv[1].endswith('专业课,学习,7,4,-3,5,6,1,"含,逗号",') and csv[4].endswith('做饭吃饭,做饭吃饭,,6,,,,,,'),'csv rows',csv[1:])
+    with pg.expect_download() as d: pg.locator('button.row',has_text='导出 JSON').click()
+    jpath=os.path.join(TMP,'backup.json'); d.value.save_as(jpath); j=json.load(open(jpath,encoding='utf-8')); ok(j['v']==4 and j['entries'][0]['en0']==7,'json export v4')
+    ctx.close()
+    ctx,pg=fresh(br); pg.goto(BASE); pg.click('.tabs button:nth-child(4)'); pg.set_input_files('#import-file',jpath); pg.locator('.btn.primary',has_text='合并导入').click()
+    e=entries(pg); ok(len(e)==4 and e[0]['en0']==7 and e[0]['en']==4 and e[3]['en']==6,'v4 import not rescaled',e)
+    old={'exportedAt':'x','items':None,'entries':[{'id':'o1','k':'fun','s':base-9000000,'e':base-8000000,'en':5,'hp':2}]}
+    oldp=os.path.join(TMP,'old.json'); open(oldp,'w').write(json.dumps(old)); pg.set_input_files('#import-file',oldp); pg.locator('.btn.primary',has_text='合并导入').click()
+    e=entries(pg); o=[x for x in e if x['id']=='o1'][0]; ok(o['en']==10 and o['hp']==4 and 'en0' not in o,'old export doubled on import',o)
+    ok(not pg._errs,'no errors (4)',pg._errs); ctx.close()
+
+    # ---------- 5 stats: effects, range, text, files ----------
+    ctx,pg=fresh(br,accept_downloads=True); pg.clock.install(time=(base+13000000)/1000); seed(pg,v4)
+    pg.click('.tabs button:nth-child(3)')
+    fx=pg.locator('#effects').inner_text(); ok('专业课' in fx and '精力 −3.0' in fx and '开心 +0.5' in fx and '运动' in fx and '精力 +4.0' in fx and '做饭' not in fx,'effects card',fx)
+    pg.wait_for_timeout(50)
+    pg.evaluate("navigator.clipboard.writeText=t=>{window.__copied=t;return Promise.resolve()}")
+    pg.locator('#share .btn',has_text='复制文字').click(); txt=pg.evaluate('window.__copied')
+    ok('各项的平均变化' in txt and '学习/专业课 精力 −3.0，开心 +0.5（2 段）' in txt and '精力 7→4，开心 5→6，备注：含,逗号' in txt and '精力 6' in txt,'full text',txt)
+    ok('4 段' in pg.locator('#text-size').inner_text(),'size line',pg.locator('#text-size').inner_text())
+    pg.locator('#share .seg button',has_text='每天一行').click(); pg.evaluate("navigator.clipboard.writeText=t=>{window.__copied=t;return Promise.resolve()}")
+    pg.locator('#share .btn',has_text='复制文字').click(); b=pg.evaluate('window.__copied')
+    ok('2026/12/4，3:30，学习/专业课 2:00，运动 1:00，做饭吃饭 0:30；精力 −0.7，开心 +1.3' in b and '7→4' not in b,'brief text',b)
+    with pg.expect_download() as d: pg.locator('#share .btn',has_text='文本文件').click()
+    ok(d.value.suggested_filename=='time-log-2026-12-04_2026-12-04.txt' and open(d.value.path(),encoding='utf-8').read()==b,'txt file',d.value.suggested_filename)
+    # range mode
+    pg.locator('.seg button',has_text='自选').first.click()
+    ins=pg.locator('#range input'); ok(ins.nth(0).input_value()=='2026-11-28' and ins.nth(1).input_value()=='2026-12-04','range default last 7 days',[ins.nth(0).input_value(),ins.nth(1).input_value()])
+    ins.nth(0).fill('2026-12-05'); pg.wait_for_timeout(100); ins=pg.locator('#range input')
+    ok(ins.nth(0).input_value()=='2026-12-04' and ins.nth(1).input_value()=='2026-12-04','start clamps to today / order kept',[ins.nth(0).input_value(),ins.nth(1).input_value()])
+    ins.nth(0).fill('2026-12-01'); pg.wait_for_timeout(100)
+    with pg.expect_download() as d: pg.locator('#share .btn',has_text='CSV 文件').click()
+    c=open(d.value.path(),encoding='utf-8').read().splitlines(); ok(d.value.suggested_filename=='time-log-2026-12-01_2026-12-04.csv' and len(c)==5,'range csv',[d.value.suggested_filename,len(c)])
+    ok(pg.locator('.dayrow').count()==4,'daily rows in range',pg.locator('.dayrow').count())
+    ins=pg.locator('#range input'); ins.nth(1).fill('2026-12-03'); pg.wait_for_timeout(100)
+    ok(pg.locator('#share').count()==0 and '还没有记录' in pg.locator('main .note').first.inner_text(),'empty range has nothing to export')
+    # date picker on day mode and on the log
+    pg.locator('.seg button',has_text='日').first.click(); pg.locator('.when input').fill('2026-12-02'); pg.wait_for_timeout(100)
+    ok('12 月 2 日' in pg.locator('.nav strong').inner_text(),'stats date pick',pg.locator('.nav strong').inner_text())
+    pg.click('.tabs button:nth-child(2)'); pg.locator('.when input').fill('2026-11-20'); pg.wait_for_timeout(100)
+    ok('11 月 20 日' in pg.locator('.nav strong').inner_text(),'log date pick')
+    ok(not pg._errs,'no errors (5)',pg._errs); ctx.close()
+
+    # ---------- 6 carve: a stretch cut in two keeps the change once ----------
+    ctx,pg=fresh(br); pg.clock.install(time=(base+13000000)/1000); seed(pg,v4)
+    pg.click('.tabs button:nth-child(2)'); pg.locator('.btn.block',has_text='补录一段').click()
+    def lt(ms): return time.strftime('%Y-%m-%dT%H:%M',time.localtime(ms/1000))
+    pg.fill('#f-start',lt(base+1800000)); pg.fill('#f-end',lt(base+3600000)); pg.click('#overlay .btn.primary'); pg.wait_for_timeout(350)
+    e=entries(pg); cs=[x for x in e if x['id']=='a' or x.get('en0')==7]
+    ok(len(cs)==2 and 'en' not in cs[0] and cs[1].get('en0')==7 and cs[1].get('en')==4,'split keeps change on later part',cs)
+    ctx.close()
+
+    # ---------- 7 storage full: spare copies give way ----------
+    ctx,pg=fresh(br); seed(pg,v3); pg.goto(BASE)
+    ok(pg.evaluate("localStorage.getItem('tt.v1.snap')") is not None,'snapshot exists')
+    pg.evaluate("""()=>{const o=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k==='tt.v1'&&(this.getItem('tt.v1.snap')!=null||this.getItem('tt.v1.v3')!=null))throw new Error('quota');return o.call(this,k,v);};}""")
+    tile(pg,'专业课'); pg.wait_for_timeout(100)
+    ok(pg.evaluate("localStorage.getItem('tt.v1.snap')") is None and pg.evaluate("localStorage.getItem('tt.v1.v3')") is None and len(raw(pg)['days'])>=1 and pg.locator('#status').inner_text()=='','frees spare copies and saves',pg.locator('#status').inner_text())
+    ok(any(x['e'] is None for x in sum([d['e'] for d in raw(pg)['days'].values()],[])),'running entry stored after retry')
+    pg.evaluate("()=>{Storage.prototype.setItem=function(){throw new Error('quota')}}"); pg.click('.pill.solid'); pg.wait_for_timeout(100)
+    ok('没存上' in pg.locator('#status').inner_text(),'warns when it truly cannot save'); ctx.close()
+
+    # ---------- 8 two tabs ----------
+    ctx,pg=fresh(br); pg.goto(BASE); pg2=ctx.new_page(); pg2.goto(BASE)
+    tile(pg,'驾照'); pg2.wait_for_timeout(300); ok(pg2.locator('.hero .name').inner_text()=='驾照','second tab follows')
+    pg2.wait_for_timeout(1100); tile(pg2,'娱乐'); pg2.click('#checkin .btn:not(.primary)'); pg.wait_for_timeout(500)
+    ok(len(entries(pg))==2 and pg.locator('.hero .name').inner_text()=='娱乐','first tab follows back',entries(pg)); ctx.close()
+
+    # ---------- 9 small screen, dark, long history ----------
+    big={'v':4,'items':None,'days':{}}; t0=base-400*86400000; ks=['course','kif','theory','side','sleep','gym','life','misc','fun']
+    n=0
+    for d in range(400):
+        day=time.strftime('%Y-%m-%d',time.localtime((t0+d*86400000-5*3600000)/1000)); lst=[]
+        for i in range(14):
+            s=t0+d*86400000+i*5400000; lst.append({'id':'e%d'%n,'k':ks[n%9],'s':s,'e':s+5400000,'en0':1+n%10,'en':1+(n*7)%10,'hp0':1+(n*3)%10,'hp':1+(n*5)%10,'n':'备注备注备注'}); n+=1
+        big['days'].setdefault(day,{'u':1,'e':[]})['e']+=lst
+    ctx=br.new_context(viewport={'width':320,'height':568},device_scale_factor=2,locale='zh-CN',timezone_id='Europe/London',service_workers='block',color_scheme='dark'); pg=ctx.new_page(); errs=[]; pg.on('pageerror',lambda e:errs.append(str(e)))
+    pg.clock.install(time=(base+13000000)/1000); seed(pg,big)
+    t=time.time(); pg.goto(BASE); load=time.time()-t
+    ok(len(entries(pg))==5600,'5600 entries load',len(entries(pg)))
+    def overflow(): return pg.evaluate("()=>{const m=document.getElementById('main');return [m.scrollWidth-m.clientWidth,document.documentElement.scrollWidth-innerWidth]}")
+    for i,name in enumerate(['now','log','stats','setup']):
+        pg.click(f'.tabs button:nth-child({i+1})'); pg.wait_for_timeout(120); ok(overflow()==[0,0],'no sideways overflow 320 '+name,overflow())
+    pg.click('.tabs button:nth-child(3)')
+    for m in ['周','月','自选','全部']:
+        pg.locator('.seg button',has_text=m).first.click(); pg.wait_for_timeout(80); ok(overflow()==[0,0],'no overflow stats '+m,overflow())
+    t=time.time(); pg.locator('.seg button',has_text='全部').first.click(); pg.wait_for_timeout(50); allr=time.time()-t
+    sz=pg.locator('#text-size').inner_text(); ok('5,600 段' in sz,'all: size',sz)
+    ok(pg.locator('#share .seg button[aria-pressed="true"]').inner_text()=='每天一行','long range starts brief')
+    pg.evaluate("navigator.clipboard.writeText=t=>{window.__copied=t;return Promise.resolve()}"); pg.locator('#share .btn',has_text='复制文字').click(); brief=pg.evaluate('window.__copied')
+    pg.locator('#share .seg button',has_text='每一段').click(); pg.wait_for_timeout(80); pg.evaluate("navigator.clipboard.writeText=t=>{window.__copied=t;return Promise.resolve()}"); pg.locator('#share .btn',has_text='复制文字').click(); full=pg.evaluate('window.__copied')
+    print('load %.2fs, all-range render %.2fs, stored chars %d, brief %d chars / %d lines, full %d chars / %d lines'%(load,allr,len(pg.evaluate("localStorage.getItem('tt.v1')")),len(brief),brief.count(chr(10))+1,len(full),full.count(chr(10))+1))
+    pg.click('.tabs button:nth-child(2)'); pg.locator('.row.entry').first.click(); pg.wait_for_timeout(400); ok(overflow()==[0,0],'no overflow with sheet')
+    sb=pg.locator('#overlay .sheet').bounding_box(); ok(sb['width']<=320,'sheet fits'); slider(pg,'精力').scroll_into_view_if_needed(); drag(pg,'精力',1,10); ok(rv(pg,'精力')=='1→10','320 drag full width',rv(pg,'精力'))
+    ok(not errs,'no errors (9)',errs); ctx.close()
+    br.close()
+print('passed',passed,'failed',len(fails)); [print(' -',f) for f in fails]
+sys.exit(1 if fails else 0)
