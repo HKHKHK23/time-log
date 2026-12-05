@@ -57,10 +57,10 @@ main.enter{animation:enter .24s var(--ease)}
 .hero{display:flex;flex-direction:column;padding-top:4px;position:relative;isolation:isolate}
 /* the running activity lends the top of the screen a trace of its colour */
 /* a soft wash of the running activity's colour sits behind the timer, below the date, so small text stays crisp */
-.hero::before{content:"";position:absolute;z-index:-1;left:-20px;right:-20px;top:34px;bottom:-40px;pointer-events:none;opacity:0;transition:opacity .5s ease;-webkit-mask-image:linear-gradient(transparent,#000 45%);mask-image:linear-gradient(transparent,#000 45%);background:radial-gradient(90% 70% at 18% 55%,var(--c,transparent),transparent 70%)}
+.hero::before{content:"";position:absolute;z-index:-1;left:-20px;right:-20px;top:78px;bottom:-40px;pointer-events:none;opacity:0;transition:opacity .5s ease;-webkit-mask-image:linear-gradient(transparent,#000 30%);mask-image:linear-gradient(transparent,#000 30%);background:radial-gradient(90% 70% at 18% 55%,var(--c,transparent),transparent 70%)}
 @supports (background:color-mix(in srgb,red 10%,transparent)){.hero.live::before{opacity:1;background:radial-gradient(90% 70% at 18% 55%,color-mix(in srgb,var(--c) 16%,transparent),transparent 70%)}}
 @media (prefers-color-scheme: dark){@supports (background:color-mix(in srgb,red 10%,transparent)){.hero.live::before{background:radial-gradient(90% 70% at 18% 55%,color-mix(in srgb,var(--c) 13%,transparent),transparent 70%)}}}
-.hero .date{font-size:0.8824rem;font-weight:600;letter-spacing:.01em;color:var(--ink);opacity:.62}
+.hero .date{font-size:0.9412rem;font-weight:600;letter-spacing:.01em;color:var(--ink);position:relative;z-index:1}
 .hero .name{font-size:1.6471rem;font-weight:700;letter-spacing:-.01em;display:flex;align-items:center;gap:10px;margin-top:10px;overflow-wrap:anywhere}
 .hero .name i{width:10px;height:10px;border-radius:50%;flex:none}
 .clock{font-size:clamp(58px,18.5vw,84px);font-weight:200;letter-spacing:-.035em;line-height:1.08;font-variant-numeric:tabular-nums;margin-left:-3px}
@@ -287,7 +287,7 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 (function(){var r=document.documentElement,f=parseFloat(getComputedStyle(r).fontSize)||17;if(f>24)r.style.fontSize='24px';else if(f<15)r.style.fontSize='15px';})();
 (function(){
 'use strict';
-var APP_VERSION='1.15 · 2026-12-05';
+var APP_VERSION='1.16 · 2026-12-05';
 var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=4;
 /* dark enough that white text on a filled tile stays readable */
 var COLORS=['#5856d6','#2f6fde','#197f8a','#1b8563','#2e8540','#a96b00','#c4560e','#cf3b30','#cc3f77','#9a49cc','#8b6b45','#6c6c70'];
