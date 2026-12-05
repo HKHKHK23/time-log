@@ -357,6 +357,16 @@ with sync_playwright() as p:
         pg.click('#snap-row'); pg.wait_for_timeout(450); ok(pg.locator('#snaps .row').count()>=1,'snapshots open in a sheet')
         pg.locator('#snaps .row').first.click(); ok('再点一次' in pg.locator('#snaps .row').first.inner_text(),'snapshot asks once')
     ok(not pg._errs,'no errors (12)',pg._errs); ctx.close()
+    # ---------- 13 undo: a deleted stretch comes back; selected tile and ribbon are readable ----------
+    ctx,pg=fresh(br); pg.clock.install(time=(base+13000000)/1000); seed(pg,v4)
+    n0=len(entries(pg)); pg.click('.tabs button:nth-child(2)'); pg.locator('.row.entry').first.click(); pg.wait_for_timeout(450)
+    pg.locator('#overlay .btn.danger').click(); pg.wait_for_timeout(450)
+    ok(len(entries(pg))==n0-1 and pg.locator('#toast button').inner_text()=='撤销','delete is immediate and offers undo')
+    pg.click('#toast button'); pg.wait_for_timeout(300)
+    ok(len(entries(pg))==n0,'undo brings the stretch back',len(entries(pg)))
+    pg.click('.tabs button:nth-child(1)')
+    ok('：' in (pg.locator('.ribbon').first.get_attribute('aria-label') or ''),'ribbon has a spoken summary',pg.locator('.ribbon').first.get_attribute('aria-label'))
+    ok(not pg._errs,'no errors (13)',pg._errs); ctx.close()
     br.close()
 print('passed',passed,'failed',len(fails)); [print(' -',f) for f in fails]
 sys.exit(1 if fails else 0)
