@@ -49,7 +49,7 @@ main.enter{animation:enter .24s var(--ease)}
 
 /* tab bar: content scrolls underneath it */
 .tabs{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:520px;display:flex;z-index:3;background:var(--bar);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-top:.5px solid var(--hair);padding:7px 8px calc(env(safe-area-inset-bottom) + 6px)}
-.tabs button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:3px 0;color:var(--mute);font-size:0.5882rem;font-weight:500;transition:color .15s}
+.tabs button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:3px 0;color:var(--mute);font-size:0.6471rem;font-weight:500;transition:color .15s}
 .tabs svg{width:25px;height:25px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .tabs button[aria-current="page"]{color:var(--ink)}
 
@@ -78,6 +78,9 @@ main.enter{animation:enter .24s var(--ease)}
 .cover b{color:var(--ink);font-weight:600}
 
 h1{font-size:1.8824rem;font-weight:700;letter-spacing:-.02em;padding-top:2px}
+/* a page title with its one action beside it, like an iOS large title with a toolbar button */
+.ptop{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.ptop .btn.tb{background:var(--fill)}
 h2{font-size:0.7647rem;font-weight:600;color:var(--mute);margin:0 0 6px 4px}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .tile{background:var(--surface);border-radius:16px;padding:10px 14px;min-height:56px;display:flex;align-items:center;justify-content:space-between;gap:8px;transition:transform .14s var(--ease),background-color .22s,color .22s}
@@ -87,7 +90,7 @@ h2{font-size:0.7647rem;font-weight:600;color:var(--mute);margin:0 0 6px 4px}
 .tile small{flex:none;font-size:0.8235rem;color:var(--mute);font-variant-numeric:tabular-nums;transition:color .22s}
 .tile.on{background:var(--c);color:#fff}
 .tile.on .top i{background:#fff}
-.tile.on small{color:rgba(255,255,255,.82)}
+.tile.on small{color:#fff;font-weight:600}
 
 .group{background:var(--surface);border-radius:18px;overflow:hidden}
 .row{display:flex;align-items:center;gap:12px;width:100%;padding:12px 16px;min-height:54px;position:relative}
@@ -254,6 +257,21 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 .status:empty{display:none}
 .row .val{color:var(--mute);font-size:0.8824rem;flex:none;font-variant-numeric:tabular-nums}
 .status.warn{color:var(--warn)}
+.toast.act{display:flex;align-items:center;gap:14px;padding:6px 6px 6px 18px}
+.toast.act button{font-weight:600;padding:6px 12px;min-height:32px;border-radius:999px;background:rgba(127,127,127,.28);color:inherit;position:relative}
+.toast.act button::after{content:"";position:absolute;inset:-6px}
+/* Increase Contrast: stronger secondary text and lines */
+@media (prefers-contrast: more){
+  :root{--mute:#4f4f54;--hair:rgba(60,60,67,.36);--fill:rgba(118,118,128,.2)}
+}
+@media (prefers-contrast: more) and (prefers-color-scheme: dark){
+  :root{--mute:#c2c2c8;--hair:rgba(140,140,146,.7);--fill:rgba(118,118,128,.36)}
+}
+/* Reduce Transparency: solid bars and a plain dimmed backdrop */
+@media (prefers-reduced-transparency: reduce){
+  .tabs{background:var(--surface);-webkit-backdrop-filter:none;backdrop-filter:none}
+  .scrim{background:rgba(0,0,0,.45);-webkit-backdrop-filter:none;backdrop-filter:none}
+}
 @media (prefers-reduced-motion: reduce){
   *,*::before,*::after{animation:none!important;transition:none!important}
 }
@@ -269,7 +287,7 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 (function(){var r=document.documentElement,f=parseFloat(getComputedStyle(r).fontSize)||17;if(f>24)r.style.fontSize='24px';else if(f<15)r.style.fontSize='15px';})();
 (function(){
 'use strict';
-var APP_VERSION='1.14 · 2026-12-04';
+var APP_VERSION='1.15 · 2026-12-05';
 var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=4;
 /* dark enough that white text on a filled tile stays readable */
 var COLORS=['#5856d6','#2f6fde','#197f8a','#1b8563','#2e8540','#a96b00','#c4560e','#cf3b30','#cc3f77','#9a49cc','#8b6b45','#6c6c70'];
@@ -601,10 +619,15 @@ function saveEdit(){
   entries=entries.filter(function(o){return o.e==null||o.e>o.s;});
   persist();closeSheet(function(){toast('已保存');});
 }
-function deleteEdit(btn){
-  if(!confirmDel){confirmDel=true;btn.textContent='再点一次，确认删除';return;}
-  var id=editing.id;entries=entries.filter(function(o){return o.id!==id;});
-  persist();closeSheet(function(){toast('已删除');});
+function deleteEdit(){
+  var id=editing.id,gone=entries.filter(function(o){return o.id===id;})[0];
+  entries=entries.filter(function(o){return o.id!==id;});
+  persist();
+  closeSheet(function(){toast('已删除这一段',gone?{label:'撤销',fn:function(){
+    if(entries.some(function(o){return o.id===gone.id;}))return;
+    if(gone.e==null&&running()){toast('已经在记别的项目，没法恢复成正在进行');return;}
+    entries=entries.concat([gone]);sortEntries();persist();render();toast('已恢复');
+  }}:null);});
 }
 function saveCheckin(){
   var c=checkin,t=entryOf(c.id),box=document.getElementById('c-note'),n=box?box.value.trim().slice(0,200):'';
@@ -636,10 +659,11 @@ function deleteItem(){
   if(r&&r.k===f.id){var n=document.getElementById('item-err');if(n)n.textContent='正在计时这个项目，先切到别的项目再删。';return;}
   if(live().filter(function(x){return x.id!==f.id&&!x.hidden;}).length===0){var m=document.getElementById('item-err');if(m)m.textContent='至少要留一个项目。';return;}
   if(!f.confirm){f.confirm=true;renderSheet();return;}
+  var before=items.slice(),name=itemOf(f.id).name;
   if(used(f.id))items=items.map(function(x){return x.id===f.id?Object.assign({},x,{gone:true,hidden:true}):x;});
   else items=items.filter(function(x){return x.id!==f.id;});
   storeItems(false);
-  closeSheet(function(){toast('已删除');});
+  closeSheet(function(){toast('已删除「'+name+'」',{label:'撤销',fn:function(){items=before;storeItems(false);render();toast('已恢复');}});});
 }
 function itemSheet(){
   var f=itemEdit,groups=[];
@@ -752,10 +776,12 @@ var ICONS={
   setup:'M4 7h9M19 7h1M4 17h1M11 17h9M13 7a3 3 0 1 0 6 0a3 3 0 1 0-6 0M5 17a3 3 0 1 0 6 0a3 3 0 1 0-6 0'
 };
 function reduced(){try{return window.matchMedia('(prefers-reduced-motion: reduce)').matches;}catch(err){return false;}}
-function toast(msg){
+function toast(msg,act){
   var o=document.getElementById('toast');if(o)o.remove();clearTimeout(toastTimer);
-  document.body.appendChild(el('div',{class:'toast',id:'toast',role:'status',text:msg}));
-  toastTimer=setTimeout(function(){var t=document.getElementById('toast');if(t)t.remove();},2200);
+  var t=el('div',{class:'toast'+(act?' act':''),id:'toast',role:'status'},el('span',{text:msg}));
+  if(act)t.appendChild(el('button',{type:'button',text:act.label,onclick:function(){t.remove();clearTimeout(toastTimer);act.fn();}}));
+  document.body.appendChild(t);
+  toastTimer=setTimeout(function(){var x=document.getElementById('toast');if(x)x.remove();},act?6000:2200);
 }
 function statusText(){
   if(saveFailed)return '刚才没存上，请先到「设置」导出备份';
@@ -776,7 +802,8 @@ function renderTabs(){
 }
 /* the day from 05:00 to 05:00 as one line, each stretch in its item's colour */
 function ribbon(a,z,now){
-  var bar=el('div',{class:'ribbon',role:'img','aria-label':'这一天里记录了哪些时段'}),len=z-a;
+  var tot=totalsFor(a,z,now),said=Object.keys(tot.by).sort(function(x,y){return tot.by[y]-tot.by[x];}).map(function(k){return itemOf(k).name+' '+durText(tot.by[k]);});
+  var bar=el('div',{class:'ribbon',role:'img','aria-label':said.length?'这一天的时段：'+said.join('，'):'这一天还没有记录'}),len=z-a;
   entries.forEach(function(e){
     var s=Math.max(e.s,a),en=Math.min(endOf(e,now),z);if(en<=s)return;
     bar.appendChild(el('i',{style:'left:'+((s-a)/len*100).toFixed(3)+'%;width:'+((en-s)/len*100).toFixed(3)+'%;background:'+colorOf(e.k)}));
@@ -977,7 +1004,8 @@ function groupsOf(by){
 }
 function groupColor(g,fallback){for(var i=0;i<items.length;i++)if(items[i].group===g&&!items[i].gone)return COLORS[items[i].color%COLORS.length];return colorOf(fallback);}
 function viewStats(now){
-  var out=[el('h1',{text:'统计'})],seg=el('div',{class:'seg',role:'group','aria-label':'统计范围'});
+  var exp=el('button',{class:'btn tb',id:'export-open',type:'button',text:'导出',onclick:function(){if(closing)return;shareText=null;exporting={mode:statMode,key:statKey};renderSheet();}});
+  var out=[el('div',{class:'ptop'},el('h1',{text:'统计'}),exp)],seg=el('div',{class:'seg',role:'group','aria-label':'统计范围'});
   [['day','日'],['week','周'],['month','月'],['range','自选'],['all','全部']].forEach(function(x){
     seg.appendChild(el('button',{type:'button','aria-pressed':statMode===x[0]?'true':'false',text:x[1],onclick:function(){statMode=x[0];statKey=dkey(Date.now());shareText=null;render();}}));
   });
@@ -992,7 +1020,7 @@ function viewStats(now){
   var tot=totalsFor(r.a,r.b,now),end=Math.min(r.b,now),span=Math.max(0,end-r.a);
   out.push(coverLine(tot.sum,Math.max(0,span-tot.sum)));
   var ids=Object.keys(tot.by).sort(function(x,y){return tot.by[y]-tot.by[x];});
-  if(!ids.length){out.push(el('div',{class:'note',text:'这个范围里还没有记录。'}));return out;}
+  if(!ids.length){exp.remove();out.push(el('div',{class:'note',text:'这个范围里还没有记录。'}));return out;}
   var multi=statMode!=='day',ndays=Math.max(1,Math.ceil(span/864e5-0.01));
 
   /* where the time went: one row per 大类, its items stacked inside it */
@@ -1052,7 +1080,6 @@ function viewStats(now){
     });
     out.push(el('section',null,el('h2',{text:'精力和开心的变化'}),fcard));
   }
-  out.push(el('button',{class:'btn block',id:'export-open',type:'button',text:'导出',onclick:function(){if(closing)return;shareText=null;exporting={mode:statMode,key:statKey};renderSheet();}}));
   if(shareText!=null){var box=el('textarea',{id:'share-text',readonly:true,'aria-label':'这段记录的文字'});box.value=shareText;out.push(box);}
   return out;
 }
@@ -1181,7 +1208,7 @@ function editSheet(){
   items.forEach(function(it){if((it.hidden||it.gone)&&it.id!==f.k)return;var op=el('option',{value:it.id,text:it.group===it.name?it.name:it.group+' / '+it.name});if(it.id===f.k)op.selected=true;sel.appendChild(op);});
   var st=el('input',{id:'f-start',type:'datetime-local',value:toInput(f.s)});
   var en=f.live?null:el('input',{id:'f-end',type:'datetime-local',value:f.e!=null?toInput(f.e):toInput(Date.now())});
-  var del=f.id?el('button',{class:'btn danger del',type:'button',text:'删除这一段',onclick:function(){deleteEdit(del);}}):null;
+  var del=f.id?el('button',{class:'btn danger del',type:'button',text:'删除这一段',onclick:function(){deleteEdit();}}):null;
   return el('div',{class:'sheet',role:'dialog','aria-modal':'true','aria-labelledby':'sheet-title'},
     shead(f.id?'修改这一段':'补录一段',null,tbBack(),tbGo(f.id?'保存':'添加',saveEdit)),
     el('div',{class:'form'},frow('项目',sel,'f-item'),frow('开始',st,'f-start'),en?frow('结束',en,'f-end'):null),
