@@ -85,12 +85,12 @@ h2{font-size:0.7647rem;font-weight:600;color:var(--mute);margin:0 0 6px 4px}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .tile{background:var(--surface);border-radius:16px;padding:10px 14px;min-height:56px;display:flex;align-items:center;justify-content:space-between;gap:8px;transition:transform .14s var(--ease),background-color .22s,color .22s}
 .tile .top{display:flex;align-items:center;gap:9px;font-size:0.9412rem;font-weight:600;min-width:0}
-.tile .top i{width:9px;height:9px;border-radius:50%;flex:none;background:var(--c);transition:background-color .22s}
+.tile .top i{width:9px;height:9px;border-radius:50%;flex:none;background:var(--g,var(--c))}
 .tile .top span{overflow-wrap:anywhere}
 .tile small{flex:none;font-size:0.8235rem;color:var(--mute);font-variant-numeric:tabular-nums;transition:color .22s}
-.tile.on{background:var(--c);color:#fff}
-.tile.on .top i{background:#fff}
-.tile.on small{color:#fff;font-weight:600}
+.tile.on{background:var(--g,var(--c));color:#111114;box-shadow:0 10px 26px -12px var(--c)}
+.tile.on .top i{background:#111114}
+.tile.on small{color:#111114;font-weight:600}
 
 .group{background:var(--surface);border-radius:18px;overflow:hidden}
 .row{display:flex;align-items:center;gap:12px;width:100%;padding:12px 16px;min-height:54px;position:relative}
@@ -242,12 +242,13 @@ button.row:active{background:var(--fill)}
 .row.dim .what,.row.dim .dot{opacity:.4}
 .row.add{color:var(--ink)}
 .row .plus{width:12px;text-align:center;font-size:1.2941rem;font-weight:300;line-height:12px;flex:none;color:var(--mute)}
-.swatches{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;padding:4px 2px}
-.swatches button{aspect-ratio:1;border-radius:50%;background:var(--c);max-width:40px;justify-self:center;width:100%;transition:transform .14s var(--ease),box-shadow .14s}
+.swatches{display:grid;grid-template-columns:repeat(6,1fr);gap:12px 12px;padding:4px 2px}
+.swatches button{aspect-ratio:1;border-radius:50%;background:var(--g,var(--c));max-width:40px;justify-self:center;width:100%;transition:transform .14s var(--ease),box-shadow .14s}
 .swatches button[aria-checked="true"]{box-shadow:0 0 0 3px var(--surface),0 0 0 5px var(--c)}
 .switch{width:51px;height:31px;border-radius:16px;background:var(--fill);position:relative;flex:none;transition:background-color .2s}
 .switch::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:var(--knob);box-shadow:0 2px 5px rgba(0,0,0,.22);transition:transform .22s var(--ease)}
-.switch[aria-checked="true"]{background:#2e8540}
+.switch[aria-checked="true"]{background:#34c759}
+@media (prefers-color-scheme: dark){.switch[aria-checked="true"]{background:#30d158}}
 .switch[aria-checked="true"]::after{transform:translateX(20px)}
 textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(--fill);color:var(--ink);font:.7059rem/1.4 ui-monospace,Menlo,Consolas,monospace;padding:10px}
 .hide{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
@@ -287,10 +288,16 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 (function(){var r=document.documentElement,f=parseFloat(getComputedStyle(r).fontSize)||17;if(f>24)r.style.fontSize='24px';else if(f<15)r.style.fontSize='15px';})();
 (function(){
 'use strict';
-var APP_VERSION='1.16 · 2026-12-05';
+var APP_VERSION='1.17 · 2026-12-05';
 var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=4;
 /* dark enough that white text on a filled tile stays readable */
-var COLORS=['#5856d6','#2f6fde','#197f8a','#1b8563','#2e8540','#a96b00','#c4560e','#cf3b30','#cc3f77','#9a49cc','#8b6b45','#6c6c70'];
+/* each activity colour is a pair: the first is used for marks in charts, the pair makes a gradient on the
+   activity itself. All are bright enough for dark text (#111114) at 4.5:1 or more on either end.
+   The first twelve keep the hue families of the older palette, so stored colour numbers still mean the same hue. */
+var COLORS=['#7b79ff','#0a7aff','#00a6c7','#00b386','#28c24f','#ffb000','#ff6a14','#ff2d55','#ff2d92','#a94ef0','#ff4f6d','#7f8ba3','#9d6bff','#3b82ff','#14d39a','#8f7cf2','#ff5a36','#4fb3ff'];
+var COLORS2=['#c07aff','#3ec8ff','#3fe6d8','#6ef0a8','#b8f03c','#ffe24a','#ffb03a','#ff7a59','#ff8ad0','#e58cff','#ffc06e','#d3dae6','#f472b6','#22d3ee','#5ef0e0','#f0a8e8','#ffb020','#c8f1ff'];
+function grad(i,deg){i=i%COLORS.length;return 'linear-gradient('+(deg||135)+'deg,'+COLORS[i]+','+COLORS2[i]+')';}
+function gradOf(id,deg){return grad(itemOf(id).color,deg);}
 var DEFAULT_ITEMS=[
   {id:'course',name:'专业课',group:'学习',color:0},
   {id:'kif',name:'实验室项目',group:'学习',color:1},
@@ -674,7 +681,7 @@ function itemSheet(){
   var dl=el('datalist',{id:'item-groups'});groups.forEach(function(g){dl.appendChild(el('option',{value:g}));});
   var sw=el('div',{class:'swatches',role:'radiogroup','aria-label':'颜色'});
   COLORS.forEach(function(c,i){
-    sw.appendChild(el('button',{type:'button',role:'radio','aria-checked':f.color===i?'true':'false','aria-label':'颜色 '+(i+1),style:'--c:'+c,onclick:function(){f.color=i;sw.querySelectorAll('button').forEach(function(b,j){b.setAttribute('aria-checked',j===i?'true':'false');});}}));
+    sw.appendChild(el('button',{type:'button',role:'radio','aria-checked':f.color===i?'true':'false','aria-label':'颜色 '+(i+1),style:'--c:'+c+';--g:'+grad(i),onclick:function(){f.color=i;sw.querySelectorAll('button').forEach(function(b,j){b.setAttribute('aria-checked',j===i?'true':'false');});}}));
   });
   var show=el('button',{class:'switch',id:'item-show',type:'button',role:'switch','aria-checked':f.hidden?'false':'true','aria-label':'在计时页显示',onclick:function(){f.hidden=!f.hidden;show.setAttribute('aria-checked',f.hidden?'false':'true');}});
   return el('div',{class:'sheet',id:'item',role:'dialog','aria-modal':'true','aria-labelledby':'sheet-title'},
@@ -820,7 +827,7 @@ function viewNow(now){
   var idle=idleSince(now);
   var hero=el('section',{class:'hero'+(r?' live':' idle'),style:r?'--c:'+colorOf(r.k):''});
   hero.appendChild(el('div',{class:'date',text:dayLabel(today)}));
-  hero.appendChild(el('div',{class:'name'},r?el('i',{style:'background:'+colorOf(r.k)}):null,r?itemOf(r.k).name:'没有在记录'));
+  hero.appendChild(el('div',{class:'name'},r?el('i',{style:'background:'+gradOf(r.k)}):null,r?itemOf(r.k).name:'没有在记录'));
   var clock=el('div',{class:'clock',id:'clock'});paintClock(clock,r?now-r.s:idle?now-idle:0);hero.appendChild(clock);
   hero.appendChild(el('div',{class:'since',text:r?hm(r.s)+' 开始'+(r.n?'，'+r.n:''):idle?'上一段在 '+hm(idle)+' 结束':''}));
   if(r&&now-r.s>(r.k==='sleep'||/睡/.test(itemOf(r.k).name)?14:5)*36e5)
@@ -834,7 +841,7 @@ function viewNow(now){
   items.forEach(function(it){if(it.hidden||it.gone)return;if(!byG[it.group]){byG[it.group]=[];groups.push(it.group);}byG[it.group].push(it);});
   function tile(it){
     var on=r&&r.k===it.id;
-    return el('button',{class:'tile'+(on?' on':''),type:'button',style:'--c:'+COLORS[it.color%COLORS.length],'aria-pressed':on?'true':'false',onclick:function(){startItem(it.id);}},
+    return el('button',{class:'tile'+(on?' on':''),type:'button',style:'--c:'+COLORS[it.color%COLORS.length]+';--g:'+grad(it.color),'aria-pressed':on?'true':'false',onclick:function(){startItem(it.id);}},
       el('span',{class:'top'},el('i'),el('span',{text:it.name})),
       el('small',{text:tot.by[it.id]>=60000?durShort(tot.by[it.id]):''}));
   }
@@ -892,7 +899,7 @@ function viewLog(now){
     var what=el('span',{class:'what'},el('span',{text:it.name}),el('small',{class:'meta'},el('span',{text:hm(s)+'–'+(e.e==null?'现在':hm(en))}),e.en?el('span',{text:'精力 '+level(e,'en')}):null,e.hp?el('span',{text:'开心 '+level(e,'hp')}):null));
     if(e.n)what.appendChild(el('small',{text:e.n}));
     list.appendChild(el('button',{class:'row entry',type:'button',onclick:function(){openEdit(e);}},
-      el('span',{class:'bar',style:'background:'+colorOf(e.k)}),what,
+      el('span',{class:'bar',style:'background:'+gradOf(e.k,180)}),what,
       el('span',{class:'len',text:durShort(en-s)})));
     cursor=Math.max(cursor,en);
   });
@@ -1088,7 +1095,7 @@ function viewSetup(){
   function open(x){if(closing)return;itemEdit=x?{id:x.id,name:x.name,group:x.group===x.name?'':x.group,color:x.color%COLORS.length,hidden:!!x.hidden,confirm:false}:{id:null,name:'',group:'',color:live().length%COLORS.length,hidden:false,confirm:false};renderSheet();}
   live().forEach(function(x){
     card.appendChild(el('button',{class:'row item'+(x.hidden?' dim':''),type:'button',onclick:function(){open(x);}},
-      el('span',{class:'dot',style:'background:'+COLORS[x.color%COLORS.length]}),
+      el('span',{class:'dot',style:'background:'+grad(x.color)}),
       el('span',{class:'what',text:x.name}),
       el('span',{class:'val',text:x.hidden?'已隐藏':(x.group===x.name?'':x.group)}),
       el('span',{class:'go',text:'›'})));
