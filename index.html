@@ -245,6 +245,8 @@ button.row:active{background:var(--fill)}
 .row .plus{width:12px;text-align:center;font-size:1.2941rem;font-weight:300;line-height:12px;flex:none;color:var(--mute)}
 .swatches{display:grid;grid-template-columns:repeat(6,1fr);gap:12px 12px;padding:4px 2px}
 .swatches button{aspect-ratio:1;border-radius:50%;background:var(--g,var(--c));max-width:40px;justify-self:center;width:100%;transition:transform .14s var(--ease),box-shadow .14s}
+.swatches button.used{opacity:.32}
+.swatches button.used[aria-checked="true"]{opacity:1}
 .swatches button[aria-checked="true"]{box-shadow:0 0 0 3px var(--surface),0 0 0 5px var(--c)}
 .switch{width:51px;height:31px;border-radius:16px;background:var(--fill);position:relative;flex:none;transition:background-color .2s}
 .switch::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:var(--knob);box-shadow:0 2px 5px rgba(0,0,0,.22);transition:transform .22s var(--ease)}
@@ -289,7 +291,7 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 (function(){var r=document.documentElement,f=parseFloat(getComputedStyle(r).fontSize)||17;if(f>24)r.style.fontSize='24px';else if(f<15)r.style.fontSize='15px';})();
 (function(){
 'use strict';
-var APP_VERSION='1.18 · 2026-12-05';
+var APP_VERSION='1.19 · 2026-12-05';
 var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=4;
 /* dark enough that white text on a filled tile stays readable */
 /* each activity colour is a pair: the first is used for marks in charts, the pair makes a gradient on the
@@ -298,6 +300,25 @@ var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=4;
 var COLORS=['#7b79ff','#0a7aff','#00a6c7','#00b386','#28c24f','#ffb000','#ff6a14','#ff2d55','#ff2d92','#a94ef0','#d9a86c','#7f8ba3','#9d6bff','#3b82ff','#14d39a','#8f7cf2','#ff5a36','#4fb3ff'];
 var COLOR_NAMES=['靛紫','电光蓝','青','翡翠','荧光绿','金','橙','霓虹红','洋红','紫晶','香槟金','银','极光','深海','薄荷','薰衣草','火焰','冰'];
 var COLORS2=['#c07aff','#3ec8ff','#3fe6d8','#6ef0a8','#b8f03c','#ffe24a','#ffb03a','#ff7a59','#ff8ad0','#e58cff','#f7dcae','#d3dae6','#f472b6','#22d3ee','#5ef0e0','#f0a8e8','#ffb020','#c8f1ff'];
+/* every activity keeps its own colour: a colour taken twice is given to the later item as the free colour whose
+   hue lies furthest from the colours in use (silver counts as its own family) */
+function hueOf(i){var h=COLORS[i].slice(1),r=parseInt(h.slice(0,2),16)/255,g=parseInt(h.slice(2,4),16)/255,b=parseInt(h.slice(4,6),16)/255,
+  mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;if(d<0.2)return -1;
+  var x=mx===r?((g-b)/d)%6:mx===g?(b-r)/d+2:(r-g)/d+4;return (x*60+360)%360;}
+function pickColor(used){
+  var best=-1,score=-1;
+  for(var i=0;i<COLORS.length;i++){
+    if(used[i])continue;var hi=hueOf(i),sc=360;
+    Object.keys(used).forEach(function(k){var hk=hueOf(+k),dd=(hi<0||hk<0)?(hi===hk?0:90):Math.min(Math.abs(hi-hk),360-Math.abs(hi-hk));if(dd<sc)sc=dd;});
+    if(sc>score){score=sc;best=i;}
+  }
+  return best<0?0:best;
+}
+function distinctColors(){
+  var used={},changed=false;
+  items.forEach(function(x){if(x.gone)return;var c=x.color%COLORS.length;if(used[c]){x.color=pickColor(used);changed=true;c=x.color;}used[c]=1;});
+  return changed;
+}
 function grad(i,deg){i=i%COLORS.length;return 'linear-gradient('+(deg||135)+'deg,'+COLORS[i]+','+COLORS2[i]+')';}
 function gradOf(id,deg){return grad(itemOf(id).color,deg);}
 var DEFAULT_ITEMS=[
@@ -407,7 +428,8 @@ function loadLocal(){
     });
     fixRunning();
     var g=group(entries);Object.keys(g).forEach(function(k){savedSig[k]=JSON.stringify(g[k]);});
-    if(ver<DATA_V)writeLocal();
+    var recolored=distinctColors();if(recolored)itemsU=Date.now();
+    if(ver<DATA_V||recolored)writeLocal();
   }catch(err){
     /* never write over records that could not be read: keep the raw text under another key */
     loadErr=true;resetState();
@@ -659,6 +681,12 @@ function saveItem(){
   var old=f.id?itemOf(f.id):null,others=live().filter(function(x){return x.id!==f.id&&!x.hidden;});
   if(f.hidden&&!others.length){var m=document.getElementById('item-err');if(m)m.textContent='至少要有一个项目显示在计时页。';return;}
   var it={id:f.id||('i'+uid()),name:name.slice(0,30),group:group.slice(0,12),color:f.color,hidden:!!f.hidden};
+  var mine=it.color%COLORS.length,prev=old?old.color%COLORS.length:-1;
+  items=items.map(function(x){
+    if(x.id===it.id||x.gone||x.color%COLORS.length!==mine)return x;
+    var used={};items.forEach(function(y){if(!y.gone&&y.id!==x.id)used[y.color%COLORS.length]=1;});used[mine]=1;
+    return Object.assign({},x,{color:prev>=0?prev:pickColor(used)});
+  });
   if(old)items=items.map(function(x){return x.id===it.id?it:x;});else items=items.concat([it]);
   storeItems(!old||old.name!==it.name||old.group!==it.group);
   closeSheet(function(){toast(old?'已保存':'已添加');});
@@ -682,8 +710,9 @@ function itemSheet(){
   name.addEventListener('input',function(){f.name=name.value;});grp.addEventListener('input',function(){f.group=grp.value;});
   var dl=el('datalist',{id:'item-groups'});groups.forEach(function(g){dl.appendChild(el('option',{value:g}));});
   var sw=el('div',{class:'swatches',role:'radiogroup','aria-label':'颜色'}),cap=el('div',{class:'cap',id:'item-color',text:'颜色　'+COLOR_NAMES[f.color%COLORS.length]});
+  var owner={};live().forEach(function(y){if(y.id!==f.id)owner[y.color%COLORS.length]=y.name;});
   COLORS.forEach(function(c,i){
-    sw.appendChild(el('button',{type:'button',role:'radio','aria-checked':f.color===i?'true':'false','aria-label':COLOR_NAMES[i],title:COLOR_NAMES[i],style:'--c:'+c+';--g:'+grad(i),onclick:function(){f.color=i;cap.textContent='颜色　'+COLOR_NAMES[i];sw.querySelectorAll('button').forEach(function(b,j){b.setAttribute('aria-checked',j===i?'true':'false');});}}));
+    sw.appendChild(el('button',{type:'button',role:'radio','aria-checked':f.color===i?'true':'false','aria-label':COLOR_NAMES[i]+(owner[i]?'（'+owner[i]+'在用）':''),title:COLOR_NAMES[i]+(owner[i]?'（'+owner[i]+'在用）':''),class:owner[i]?'used':null,style:'--c:'+c+';--g:'+grad(i),onclick:function(){f.color=i;cap.textContent='颜色　'+COLOR_NAMES[i]+(owner[i]?'　和「'+owner[i]+'」对调':'');sw.querySelectorAll('button').forEach(function(b,j){b.setAttribute('aria-checked',j===i?'true':'false');});}}));
   });
   var show=el('button',{class:'switch',id:'item-show',type:'button',role:'switch','aria-checked':f.hidden?'false':'true','aria-label':'在计时页显示',onclick:function(){f.hidden=!f.hidden;show.setAttribute('aria-checked',f.hidden?'false':'true');}});
   return el('div',{class:'sheet',id:'item',role:'dialog','aria-modal':'true','aria-labelledby':'sheet-title'},
@@ -755,7 +784,7 @@ function applyImport(){
   var byId={};entries.forEach(function(e){byId[e.id]=e;});
   importData.entries.forEach(function(e){byId[e.id]=e;});
   entries=Object.keys(byId).map(function(k){return byId[k];});fixRunning();
-  if(importData.items){items=importData.items;itemsU=Date.now();}
+  if(importData.items){items=importData.items;distinctColors();itemsU=Date.now();}
   var n=importData.entries.length,url=importData.sync;importData=null;
   loadSync();if(url&&!sync.url){sync.url=url;sync.err='';saveSync();}
   persist();markSync(allDays());render();toast('已导入 '+n+' 条');
@@ -1096,7 +1125,7 @@ function viewStats(now){
 }
 function viewSetup(){
   var out=[el('h1',{text:'设置'})],card=el('div',{class:'group',id:'items'});
-  function open(x){if(closing)return;itemEdit=x?{id:x.id,name:x.name,group:x.group===x.name?'':x.group,color:x.color%COLORS.length,hidden:!!x.hidden,confirm:false}:{id:null,name:'',group:'',color:live().length%COLORS.length,hidden:false,confirm:false};renderSheet();}
+  function open(x){if(closing)return;itemEdit=x?{id:x.id,name:x.name,group:x.group===x.name?'':x.group,color:x.color%COLORS.length,hidden:!!x.hidden,confirm:false}:{id:null,name:'',group:'',color:(function(){var u={};live().forEach(function(y){u[y.color%COLORS.length]=1;});return pickColor(u);})(),hidden:false,confirm:false};renderSheet();}
   live().forEach(function(x){
     card.appendChild(el('button',{class:'row item'+(x.hidden?' dim':''),type:'button',onclick:function(){open(x);}},
       el('span',{class:'dot',style:'background:'+grad(x.color)}),
