@@ -367,6 +367,19 @@ with sync_playwright() as p:
     pg.click('.tabs button:nth-child(1)')
     ok('：' in (pg.locator('.ribbon').first.get_attribute('aria-label') or ''),'ribbon has a spoken summary',pg.locator('.ribbon').first.get_attribute('aria-label'))
     ok(not pg._errs,'no errors (13)',pg._errs); ctx.close()
+    # ---------- 14 colours: no two items share one; picking a taken colour swaps ----------
+    ctx,pg=fresh(br); its=[{'id':'course','name':'专业课','group':'学习','color':1},{'id':'life','name':'做饭吃饭','group':'做饭吃饭','color':10},{'id':'misc','name':'杂事','group':'杂事','color':10},{'id':'gym','name':'运动','group':'运动','color':7}]
+    seed(pg,{'v':4,'items':its,'itemsU':5,'days':{}})
+    cs=[x['color'] for x in pg.evaluate('window.__tt.items()')]
+    ok(len(set(cs))==len(cs) and cs[1]==10,'duplicate colours split on load, first keeps its colour',cs)
+    ok(json.loads(pg.evaluate("localStorage.getItem('tt.v1')"))['items'][2]['color']==cs[2],'the fix is saved')
+    pg.click('.tabs button:nth-child(4)'); pg.locator('#items .row.item',has_text='运动').click(); pg.wait_for_timeout(450)
+    ok(pg.locator('#item .swatches button.used').count()==3,'colours in use are marked',pg.locator('#item .swatches button.used').count())
+    pg.locator('#item .swatches button').nth(1).click(); ok('对调' in pg.locator('#item-color').inner_text(),'says it will swap')
+    pg.click('#item .btn.primary'); pg.wait_for_timeout(450)
+    m={x['id']:x['color'] for x in pg.evaluate('window.__tt.items()')}
+    ok(m['gym']==1 and m['course']==7,'picking a taken colour swaps the two',m)
+    ok(not pg._errs,'no errors (14)',pg._errs); ctx.close()
     br.close()
 print('passed',passed,'failed',len(fails)); [print(' -',f) for f in fails]
 sys.exit(1 if fails else 0)
