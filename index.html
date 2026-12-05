@@ -73,7 +73,7 @@ main.enter{animation:enter .24s var(--ease)}
 
 /* the day as one line: what is filled in and what is not */
 .ribbon{height:10px;border-radius:5px;background:var(--fill);position:relative;overflow:hidden}
-.ribbon i{position:absolute;top:0;bottom:0;min-width:2px}
+.ribbon i{position:absolute;top:0;bottom:0;min-width:3px;clip-path:inset(0 1px 0 0 round 2px)}
 .cover{display:flex;justify-content:space-between;gap:12px;font-size:0.7647rem;color:var(--mute);margin-top:9px;font-variant-numeric:tabular-nums}
 .cover b{color:var(--ink);font-weight:600}
 
@@ -126,8 +126,9 @@ button.row:active{background:var(--fill)}
 .stat + .stat::before{content:"";position:absolute;top:0;left:16px;right:0;border-top:.5px solid var(--hair)}
 .stat .head{display:flex;justify-content:space-between;gap:8px}
 .stat .head span:last-child{color:var(--mute);font-size:0.8824rem;font-variant-numeric:tabular-nums;text-align:right}
-.track{height:6px;background:var(--fill);border-radius:3px;overflow:hidden;display:flex}
-.track i{display:block;height:100%}
+.track{height:5px;background:var(--fill);border-radius:3px;display:flex;gap:2px}
+.track i{display:block;height:100%;border-radius:3px;min-width:3px}
+@media (prefers-color-scheme: dark){.track i{box-shadow:0 0 10px -2px var(--c)}}
 .dayrow{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;gap:10px;padding:10px 16px;font-size:0.7647rem;font-variant-numeric:tabular-nums;color:var(--mute);width:100%}
 .days{padding:6px 0}
 .stat .head b{color:var(--ink);font-weight:600}
@@ -145,8 +146,8 @@ button.row:active{background:var(--fill)}
 .chart .ymax{position:absolute;top:8px;left:14px;font-size:0.6471rem;color:var(--mute)}
 .col{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;height:100%}
 .col .bar{flex:1;display:flex;align-items:flex-end;justify-content:center}
-.col .stack{display:flex;flex-direction:column-reverse;width:100%;max-width:26px;min-height:2px;border-radius:4px;overflow:hidden;background:var(--fill)}
-.col .stack i{display:block;min-height:1px}
+.col .stack{display:flex;flex-direction:column-reverse;gap:2px;width:100%;max-width:22px;min-height:2px}
+.col .stack i{display:block;min-height:2px;border-radius:3px}
 .col small{font-size:0.6471rem;color:var(--mute);text-align:center;height:14px;line-height:14px}
 .col.today small{color:var(--ink);font-weight:600}
 .col:active .stack{opacity:.7}
@@ -288,14 +289,15 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 (function(){var r=document.documentElement,f=parseFloat(getComputedStyle(r).fontSize)||17;if(f>24)r.style.fontSize='24px';else if(f<15)r.style.fontSize='15px';})();
 (function(){
 'use strict';
-var APP_VERSION='1.17 · 2026-12-05';
+var APP_VERSION='1.18 · 2026-12-05';
 var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=4;
 /* dark enough that white text on a filled tile stays readable */
 /* each activity colour is a pair: the first is used for marks in charts, the pair makes a gradient on the
    activity itself. All are bright enough for dark text (#111114) at 4.5:1 or more on either end.
    The first twelve keep the hue families of the older palette, so stored colour numbers still mean the same hue. */
-var COLORS=['#7b79ff','#0a7aff','#00a6c7','#00b386','#28c24f','#ffb000','#ff6a14','#ff2d55','#ff2d92','#a94ef0','#ff4f6d','#7f8ba3','#9d6bff','#3b82ff','#14d39a','#8f7cf2','#ff5a36','#4fb3ff'];
-var COLORS2=['#c07aff','#3ec8ff','#3fe6d8','#6ef0a8','#b8f03c','#ffe24a','#ffb03a','#ff7a59','#ff8ad0','#e58cff','#ffc06e','#d3dae6','#f472b6','#22d3ee','#5ef0e0','#f0a8e8','#ffb020','#c8f1ff'];
+var COLORS=['#7b79ff','#0a7aff','#00a6c7','#00b386','#28c24f','#ffb000','#ff6a14','#ff2d55','#ff2d92','#a94ef0','#d9a86c','#7f8ba3','#9d6bff','#3b82ff','#14d39a','#8f7cf2','#ff5a36','#4fb3ff'];
+var COLOR_NAMES=['靛紫','电光蓝','青','翡翠','荧光绿','金','橙','霓虹红','洋红','紫晶','香槟金','银','极光','深海','薄荷','薰衣草','火焰','冰'];
+var COLORS2=['#c07aff','#3ec8ff','#3fe6d8','#6ef0a8','#b8f03c','#ffe24a','#ffb03a','#ff7a59','#ff8ad0','#e58cff','#f7dcae','#d3dae6','#f472b6','#22d3ee','#5ef0e0','#f0a8e8','#ffb020','#c8f1ff'];
 function grad(i,deg){i=i%COLORS.length;return 'linear-gradient('+(deg||135)+'deg,'+COLORS[i]+','+COLORS2[i]+')';}
 function gradOf(id,deg){return grad(itemOf(id).color,deg);}
 var DEFAULT_ITEMS=[
@@ -679,16 +681,16 @@ function itemSheet(){
   var grp=el('input',{id:'item-group',type:'text',value:f.group,placeholder:'同名字',maxlength:'12',list:'item-groups',autocomplete:'off'});
   name.addEventListener('input',function(){f.name=name.value;});grp.addEventListener('input',function(){f.group=grp.value;});
   var dl=el('datalist',{id:'item-groups'});groups.forEach(function(g){dl.appendChild(el('option',{value:g}));});
-  var sw=el('div',{class:'swatches',role:'radiogroup','aria-label':'颜色'});
+  var sw=el('div',{class:'swatches',role:'radiogroup','aria-label':'颜色'}),cap=el('div',{class:'cap',id:'item-color',text:'颜色　'+COLOR_NAMES[f.color%COLORS.length]});
   COLORS.forEach(function(c,i){
-    sw.appendChild(el('button',{type:'button',role:'radio','aria-checked':f.color===i?'true':'false','aria-label':'颜色 '+(i+1),style:'--c:'+c+';--g:'+grad(i),onclick:function(){f.color=i;sw.querySelectorAll('button').forEach(function(b,j){b.setAttribute('aria-checked',j===i?'true':'false');});}}));
+    sw.appendChild(el('button',{type:'button',role:'radio','aria-checked':f.color===i?'true':'false','aria-label':COLOR_NAMES[i],title:COLOR_NAMES[i],style:'--c:'+c+';--g:'+grad(i),onclick:function(){f.color=i;cap.textContent='颜色　'+COLOR_NAMES[i];sw.querySelectorAll('button').forEach(function(b,j){b.setAttribute('aria-checked',j===i?'true':'false');});}}));
   });
   var show=el('button',{class:'switch',id:'item-show',type:'button',role:'switch','aria-checked':f.hidden?'false':'true','aria-label':'在计时页显示',onclick:function(){f.hidden=!f.hidden;show.setAttribute('aria-checked',f.hidden?'false':'true');}});
   return el('div',{class:'sheet',id:'item',role:'dialog','aria-modal':'true','aria-labelledby':'sheet-title'},
     shead(f.id?'项目':'新项目',null,tbBack(),tbGo(f.id?'保存':'添加',saveItem)),
     el('div',{class:'form'},frow('名字',name,'item-name'),frow('大类',grp,'item-group'),
       el('div',{class:'frow'},el('span',{text:'在计时页显示'}),show)),dl,
-    el('div',{class:'cap',text:'颜色'}),sw,
+    cap,sw,
     el('div',{class:'err',id:'item-err',role:'alert'}),
     f.id?el('button',{class:'btn danger del',id:'item-del',type:'button',text:f.confirm?(used(f.id)?'确认删除（已有记录保留）':'确认删除'):'删除项目',onclick:deleteItem}):null);
 }
@@ -813,7 +815,7 @@ function ribbon(a,z,now){
   var bar=el('div',{class:'ribbon',role:'img','aria-label':said.length?'这一天的时段：'+said.join('，'):'这一天还没有记录'}),len=z-a;
   entries.forEach(function(e){
     var s=Math.max(e.s,a),en=Math.min(endOf(e,now),z);if(en<=s)return;
-    bar.appendChild(el('i',{style:'left:'+((s-a)/len*100).toFixed(3)+'%;width:'+((en-s)/len*100).toFixed(3)+'%;background:'+colorOf(e.k)}));
+    bar.appendChild(el('i',{style:'left:'+((s-a)/len*100).toFixed(3)+'%;width:'+((en-s)/len*100).toFixed(3)+'%;background:'+gradOf(e.k,90)}));
   });
   return bar;
 }
@@ -1004,11 +1006,12 @@ function groupsOf(by){
   var list=[],at={};
   Object.keys(by).sort(function(x,y){return by[y]-by[x];}).forEach(function(id){
     var g=itemOf(id).group;
-    if(!at[g]){at[g]={name:g,sum:0,ids:[],color:groupColor(g,id)};list.push(at[g]);}
+    if(!at[g]){var gi=groupIndex(g,id);at[g]={name:g,sum:0,ids:[],color:COLORS[gi],grad:grad(gi),grad90:grad(gi,90),grad0:grad(gi,0)};list.push(at[g]);}
     at[g].sum+=by[id];at[g].ids.push(id);
   });
   return list.sort(function(x,y){return y.sum-x.sum;});
 }
+function groupIndex(g,fallback){for(var i=0;i<items.length;i++)if(items[i].group===g&&!items[i].gone)return items[i].color%COLORS.length;return itemOf(fallback).color%COLORS.length;}
 function groupColor(g,fallback){for(var i=0;i<items.length;i++)if(items[i].group===g&&!items[i].gone)return COLORS[items[i].color%COLORS.length];return colorOf(fallback);}
 function viewStats(now){
   var exp=el('button',{class:'btn tb',id:'export-open',type:'button',text:'导出',onclick:function(){if(closing)return;shareText=null;exporting={mode:statMode,key:statKey};renderSheet();}});
@@ -1033,15 +1036,16 @@ function viewStats(now){
   /* where the time went: one row per 大类, its items stacked inside it */
   var groups=groupsOf(tot.by),gmax=groups[0].sum,gcard=el('div',{class:'group',id:'alloc'});
   groups.forEach(function(g){
+    if(g.sum<60000)return;
     var track=el('div',{class:'track'});
-    g.ids.forEach(function(id){track.appendChild(el('i',{style:'width:'+(tot.by[id]/gmax*100).toFixed(3)+'%;background:'+colorOf(id)}));});
+    g.ids.forEach(function(id){if(tot.by[id]<60000)return;track.appendChild(el('i',{style:'width:'+(tot.by[id]/gmax*100).toFixed(3)+'%;--c:'+colorOf(id)+';background:'+gradOf(id,90)}));});
     var row=el('div',{class:'stat'},
-      el('div',{class:'head'},el('span',{class:'gname'},el('i',{style:'background:'+g.color}),g.name),
+      el('div',{class:'head'},el('span',{class:'gname'},el('i',{style:'background:'+g.grad}),g.name),
         el('span',null,el('b',{text:durShort(g.sum)}),multi?el('em',{text:'日均 '+durShort(g.sum/ndays)}):null,el('em',{text:Math.round(g.sum/tot.sum*100)+'%'}))),
       track);
     if(g.ids.length>1||itemOf(g.ids[0]).name!==g.name){
       var chips=el('div',{class:'chips'});
-      g.ids.forEach(function(id){chips.appendChild(el('span',null,el('i',{style:'background:'+colorOf(id)}),itemOf(id).name+' '+durShort(tot.by[id])));});
+      g.ids.forEach(function(id){if(tot.by[id]<60000)return;chips.appendChild(el('span',null,el('i',{style:'background:'+gradOf(id)}),itemOf(id).name+' '+durShort(tot.by[id])));});
       row.appendChild(chips);
     }
     gcard.appendChild(row);
@@ -1063,13 +1067,13 @@ function viewStats(now){
     var top=Math.max(1,Math.ceil(maxT/36e5)),chart=el('div',{class:'chart'},el('span',{class:'ymax',text:top+' 小时'}));
     cols.forEach(function(c){
       var p=parts(c.k),wd=new Date(p[0],p[1]-1,p[2],12).getDay(),stack=el('span',{class:'stack',style:'height:'+(c.t.sum/(top*36e5)*100).toFixed(2)+'%'});
-      groupsOf(c.t.by).forEach(function(g){stack.appendChild(el('i',{style:'flex:'+g.sum+';background:'+g.color}));});
+      groupsOf(c.t.by).forEach(function(g){stack.appendChild(el('i',{style:'flex:'+g.sum+';background:'+g.grad0}));});
       var lab=cols.length<=7?'日一二三四五六'.charAt(wd):(p[2]===1||p[2]%5===0?String(p[2]):'');
       chart.appendChild(el('button',{class:'col'+(c.k===today?' today':''),type:'button','aria-label':p[1]+' 月 '+p[2]+' 日，'+durText(c.t.sum),onclick:function(){statMode='day';statKey=c.k;render();}},
         el('span',{class:'bar'},stack),el('small',{text:lab})));
     });
     var legend=el('div',{class:'legend'});
-    groups.forEach(function(g){legend.appendChild(el('span',null,el('i',{style:'background:'+g.color}),g.name));});
+    groups.forEach(function(g){if(g.sum<60000)return;legend.appendChild(el('span',null,el('i',{style:'background:'+g.grad}),g.name));});
     out.push(el('section',null,el('h2',{text:'每天'}),el('div',{class:'group'},chart,legend)));
     var dcard=el('div',{class:'group days'});
     cols.forEach(function(c){
