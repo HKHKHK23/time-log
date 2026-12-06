@@ -291,7 +291,7 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 (function(){var r=document.documentElement,f=parseFloat(getComputedStyle(r).fontSize)||17;if(f>24)r.style.fontSize='24px';else if(f<15)r.style.fontSize='15px';})();
 (function(){
 'use strict';
-var APP_VERSION='1.19 · 2026-12-05';
+var APP_VERSION='1.20 · 2026-12-05';
 var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=4;
 /* dark enough that white text on a filled tile stays readable */
 /* each activity colour is a pair: the first is used for marks in charts, the pair makes a gradient on the
@@ -924,14 +924,16 @@ function viewLog(now){
       el('span',{class:'len',text:'补录'})));
   }
   day.forEach(function(e){
-    var s=Math.max(e.s,a),en=Math.min(endOf(e,now),z);
+    var s=Math.max(e.s,a),en=Math.min(endOf(e,now),z),full=endOf(e,now);
     gapRow(cursor,s);
     var it=itemOf(e.k);
-    var what=el('span',{class:'what'},el('span',{text:it.name}),el('small',{class:'meta'},el('span',{text:hm(s)+'–'+(e.e==null?'现在':hm(en))}),e.en?el('span',{text:'精力 '+level(e,'en')}):null,e.hp?el('span',{text:'开心 '+level(e,'hp')}):null));
+    /* a stretch that crosses 05:00 (a night's sleep) is listed whole, with its real start, end and length, on both days;
+       only the day totals and the ribbon cut it at 05:00 */
+    var what=el('span',{class:'what'},el('span',{text:it.name}),el('small',{class:'meta'},el('span',{text:hm(e.s)+'–'+(e.e==null?'现在':hm(full))}),e.en?el('span',{text:'精力 '+level(e,'en')}):null,e.hp?el('span',{text:'开心 '+level(e,'hp')}):null));
     if(e.n)what.appendChild(el('small',{text:e.n}));
     list.appendChild(el('button',{class:'row entry',type:'button',onclick:function(){openEdit(e);}},
       el('span',{class:'bar',style:'background:'+gradOf(e.k,180)}),what,
-      el('span',{class:'len',text:durShort(en-s)})));
+      el('span',{class:'len',text:durShort(full-e.s)})));
     cursor=Math.max(cursor,en);
   });
   if(b>cursor)gapRow(cursor,b);
