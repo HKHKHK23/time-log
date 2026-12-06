@@ -124,7 +124,7 @@ with sync_playwright() as p:
     base=int(time.mktime((2026,12,4,10,0,0,0,0,0))*1000)
     v3={'v':3,'items':[{'id':'course','name':'专业课','group':'学习','color':0},{'id':'x1','name':'自定','group':'自定','color':5}],'itemsU':123,'lastBackup':0,'ask':True,
         'days':{'2026-12-04':{'u':1,'e':[{'id':'a','k':'course','s':base,'e':base+3600000,'en':4,'hp':5,'n':'旧'},{'id':'b','k':'x1','s':base+3600000,'e':base+5400000,'en':1},{'id':'c','k':'x1','s':base+5400000,'e':base+7200000}]}}}
-    ctx,pg=fresh(br); seed(pg,v3)
+    ctx,pg=fresh(br); pg.clock.install(time=(base+3*3600000)/1000); seed(pg,v3)  # pinned: the record page opens on today
     e=entries(pg); ok(e[0]['en']==8 and e[0]['hp']==10 and 'en0' not in e[0] and e[1]['en']==2 and 'hp' not in e[1] and 'en' not in e[2],'v3 → doubled, end level only',e)
     ok(raw(pg)['v']==4,'v3 rewritten as v4'); ok(json.loads(pg.evaluate("localStorage.getItem('tt.v1.v3')"))['v']==3,'v3 original kept')
     ok(len(pg.evaluate('window.__tt.items()'))==2,'edited items kept')
@@ -380,6 +380,21 @@ with sync_playwright() as p:
     m={x['id']:x['color'] for x in pg.evaluate('window.__tt.items()')}
     ok(m['gym']==1 and m['course']==7,'picking a taken colour swaps the two',m)
     ok(not pg._errs,'no errors (14)',pg._errs); ctx.close()
+    # ---------- 15 overnight: a stretch across 05:00 is listed whole on both days, and its end can be moved past 05:00 ----------
+    ctx,pg=fresh(br); n0=int(time.mktime((2026,12,5,11,47,0,0,0,0))*1000); pg.clock.install(time=n0/1000)
+    s0=int(time.mktime((2026,12,5,2,34,0,0,0,0))*1000); e0=int(time.mktime((2026,12,5,9,40,0,0,0,0))*1000)
+    seed(pg,{'v':4,'items':None,'days':{'2026-12-04':{'u':1,'e':[{'id':'z','k':'sleep','s':s0,'e':e0}]}}})
+    pg.click('.tabs button:nth-child(2)'); pg.wait_for_timeout(300)
+    row=pg.locator('.row.entry',has_text='睡觉').first.inner_text()
+    ok('02:34–09:40' in row and '7:06' in row,'overnight stretch shows its real end today',row)
+    pg.locator('.nav .round').first.click(); pg.wait_for_timeout(300)
+    row=pg.locator('.row.entry',has_text='睡觉').first.inner_text()
+    ok('02:34–09:40' in row and '7:06' in row,'overnight stretch shows its real end on the day it began',row)
+    pg.locator('.row.entry',has_text='睡觉').first.click(); pg.wait_for_timeout(450)
+    pg.fill('#f-end','2026-12-05T09:55'); pg.click('#overlay .btn.primary'); pg.wait_for_timeout(450)
+    ok(entries(pg)[0]['e']==e0+15*60000,'end moved past 05:00 is saved',entries(pg))
+    ok('02:34–09:55' in pg.locator('.row.entry',has_text='睡觉').first.inner_text(),'and shown')
+    ok(not pg._errs,'no errors (15)',pg._errs); ctx.close()
     br.close()
 print('passed',passed,'failed',len(fails)); [print(' -',f) for f in fails]
 sys.exit(1 if fails else 0)
