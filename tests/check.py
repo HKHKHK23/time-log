@@ -272,7 +272,9 @@ with sync_playwright() as p:
     ctx,pg=fresh(br); pg.clock.install(time=(base+13000000)/1000); seed(pg,v4)
     sent=[]; mode={'ok':True}
     def relay(route):
-        sent.append(json.loads(route.request.post_data))
+        b=json.loads(route.request.post_data)
+        if 'plan' in b: return route.fulfill(status=200,content_type='application/json',headers={'Access-Control-Allow-Origin':'*'},body='{"ok":true}')  # a relay without a plan; the plan request is not part of the day queue
+        sent.append(b)
         if mode['ok']: route.fulfill(status=200,content_type='application/json',headers={'Access-Control-Allow-Origin':'*'},body=json.dumps({'ok':True}))
         else: route.fulfill(status=200,content_type='application/json',headers={'Access-Control-Allow-Origin':'*'},body=json.dumps({'ok':False,'error':'no notion token'}))
     pg.route('https://relay.test/**',relay)
@@ -395,6 +397,55 @@ with sync_playwright() as p:
     ok(entries(pg)[0]['e']==e0+15*60000,'end moved past 05:00 is saved',entries(pg))
     ok('02:34–09:55' in pg.locator('.row.entry',has_text='睡觉').first.inner_text(),'and shown')
     ok(not pg._errs,'no errors (15)',pg._errs); ctx.close()
+    # 16. today's plan: the page 今天 and the line on the timer page come only from a relay that hands rows back
+    import datetime
+    def iso(m): return (datetime.datetime.now(datetime.timezone.utc)+datetime.timedelta(minutes=m)).strftime('%Y-%m-%dT%H:%M:%S.000+00:00')
+    ROWS=[{'id':'a'*32,'name':'晨间','plan':'起床','start':iso(-180),'end':iso(-120),'done':True},
+          {'id':'b'*32,'name':'专业课 1','plan':'第一行\n第二行','start':iso(-30),'end':iso(30),'done':False},
+          {'id':'c'*32,'name':'晚饭','plan':'做饭','start':iso(30),'end':iso(90),'done':False}]
+    psent=[]; pstate={'done':{},'mode':'plan'}
+    HDR={'Access-Control-Allow-Origin':'*'}
+    def prelay(route):
+        b=json.loads(route.request.post_data or '{}'); psent.append(b)
+        if pstate['mode']=='down': return route.abort()
+        if 'plan' not in b or pstate['mode']=='old': return route.fulfill(status=200,content_type='application/json',headers=HDR,body='{"ok":true}')
+        q=b['plan']
+        if q['op']=='list': return route.fulfill(status=200,content_type='application/json',headers=HDR,body=json.dumps({'ok':True,'rows':[dict(r,done=pstate['done'].get(r['id'],r['done'])) for r in ROWS]}))
+        pstate['done'][q['id']]=q['done']; return route.fulfill(status=200,content_type='application/json',headers=HDR,body=json.dumps({'ok':True,'done':q['done']}))
+    def tab(pg): return pg.locator('#tabs button',has_text='今天')
+    def psets(): return [b['plan'] for b in psent if 'plan' in b and b['plan']['op']=='set']
+    def pstore(pg): return json.loads(pg.evaluate("localStorage.getItem('tt.plan')") or '{}')
+    ctx,pg=fresh(br); pg.route('https://relay.test/**',prelay)
+    pg.goto(BASE); pg.wait_for_timeout(1800)
+    ok(tab(pg).count()==0 and not psent,'no plan page and no request without a sync address',len(psent))
+    pg.evaluate("localStorage.setItem('tt.sync',JSON.stringify({url:'https://relay.test/x?k=1',pending:{},last:0,err:''}))")
+    pstate['mode']='old'; pg.goto(BASE); pg.wait_for_timeout(1900)
+    ok(tab(pg).count()==0 and pg.locator('#now-slot').count()==0,'a relay that knows no plan shows no plan page')
+    pstate['mode']='plan'; pg.goto(BASE); pg.wait_for_timeout(1900)
+    ok(tab(pg).count()==1,'plan page appears when the relay hands rows back')
+    ok('专业课 1' in pg.locator('#now-slot').inner_text() and '现在' in pg.locator('#now-slot').inner_text(),'timer page shows the stretch that is on now',pg.locator('#now-slot').inner_text())
+    bb=pg.locator('#now-slot .btn').bounding_box(); ok(bb['height']>=52 and bb['width']>=88,'done button on the timer page is large',bb)
+    pg.locator('#now-slot .btn').click(); pg.wait_for_timeout(700)
+    ok(psets()==[{'op':'set','id':'b'*32,'done':True}],'marking done is sent to the relay',psets())
+    ok('晚饭' in pg.locator('#now-slot').inner_text() and '现在' not in pg.locator('#now-slot').inner_text(),'then the next stretch is shown',pg.locator('#now-slot').inner_text())
+    ok(pg.locator('#toast button').count()==1 and pstore(pg)['pending']=={},'undo is offered and nothing is left waiting')
+    pg.locator('#toast button').click(); pg.wait_for_timeout(700)
+    ok(psets()[-1]=={'op':'set','id':'b'*32,'done':False} and '专业课 1' in pg.locator('#now-slot').inner_text(),'undo puts it back',psets())
+    tab(pg).click(); pg.wait_for_timeout(500)
+    ok(pg.locator('#plan-count').inner_text().replace(' ','')=='1/3' and pg.locator('.slot').count()==2 and pg.locator('.row.did').count()==1,'plan page lists the day',pg.locator('#plan-count').inner_text())
+    ok(pg.locator('.slot.cur .what').inner_text()=='专业课 1','the stretch that is on now stands out')
+    bb=pg.locator('.slot .btn').first.bounding_box(); ok(bb['height']>=58 and bb['width']>=300,'done button on the plan page is tall and full width',bb)
+    pstate['mode']='down'; pg.locator('.slot.cur .btn').click(); pg.wait_for_timeout(700)
+    st=pstore(pg); ok(list(st['pending'].keys())==['b'*32] and pg.locator('.row.did').count()==2,'with the relay down the mark stays on the phone and waits',st.get('pending'))
+    pstate['mode']='plan'; pg.goto(BASE); pg.wait_for_timeout(2400)
+    ok(pstore(pg)['pending']=={} and pstate['done'].get('b'*32)==True,'and is sent once the relay answers again',pstate['done'])
+    ok('晚饭' in pg.locator('#now-slot').inner_text(),'the waiting mark is not lost on reload')
+    tab(pg).click(); pg.wait_for_timeout(400); pg.locator('.row.did .undo').last.click(); pg.wait_for_timeout(700)
+    ok(pstate['done'].get('b'*32)==False and pg.locator('.slot').count()==2,'undo from the done row',pstate['done'])
+    tile_before=len(entries(pg)); ok(tile_before==0,'marking the plan never touches the time records')
+    pg.set_viewport_size({'width':320,'height':640}); pg.wait_for_timeout(200)
+    ok(pg.evaluate('document.documentElement.scrollWidth<=320'),'plan page fits 320 px')
+    ok(not [e for e in pg._errs if 'ERR_FAILED' not in e and 'Failed to load resource' not in e],'no errors (16)',pg._errs); ctx.close()
     br.close()
 print('passed',passed,'failed',len(fails)); [print(' -',f) for f in fails]
 sys.exit(1 if fails else 0)
