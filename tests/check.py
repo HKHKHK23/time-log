@@ -437,6 +437,7 @@ with sync_playwright() as p:
     ok(psets()==[{'op':'set','id':'b'*32,'done':True}],'marking done is sent to the relay',psets())
     ok('晚饭' in pg.locator('#now-slot').inner_text() and '现在' not in pg.locator('#now-slot').inner_text(),'then the next stretch is shown',pg.locator('#now-slot').inner_text())
     ok(pg.locator('#toast button').count()==1 and pstore(pg)['pending']=={},'undo is offered and nothing is left waiting')
+    tb=pg.locator('#toast button').bounding_box(); tt=pg.locator('#toast').bounding_box(); ok(tb['height']<=40 and tb['width']>=44 and tt['height']<=48,'the undo message stays on one line',(tb,tt))
     pg.locator('#toast button').click(); pg.wait_for_timeout(700)
     ok(psets()[-1]=={'op':'set','id':'b'*32,'done':False} and '专业课 1' in pg.locator('#now-slot').inner_text(),'undo puts it back',psets())
     # one button style: every 做完 looks the same, the stretch on now included
