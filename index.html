@@ -256,6 +256,22 @@ button.row:active{background:var(--fill)}
 textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(--fill);color:var(--ink);font:.7059rem/1.4 ui-monospace,Menlo,Consolas,monospace;padding:10px}
 .hide{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 
+/* today's plan, shown only when the relay behind the sync address hands one back */
+.pcount{font-size:0.8824rem;color:var(--mute);font-variant-numeric:tabular-nums}
+.slot{background:var(--surface);border-radius:18px;padding:16px;display:flex;flex-direction:column}
+.ptime{font-size:0.7647rem;color:var(--mute);font-variant-numeric:tabular-nums;display:flex;align-items:center;gap:8px}
+.ptime b{color:var(--ink);font-weight:600}
+.slot .what{font-size:1.1765rem;font-weight:600;margin-top:3px;overflow-wrap:anywhere}
+.slot .how{font-size:0.8824rem;line-height:1.5;color:var(--mute);margin-top:4px;white-space:pre-line;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.slot .how.open{display:block}
+.slot .btn{margin-top:14px;min-height:58px;font-size:1.0588rem;width:100%}
+.slot.cur .btn,.nowslot .btn{background:var(--ink);color:var(--bg)}
+.row.did .what{color:var(--mute)}
+.row.did .undo{flex:none;min-height:44px;padding:0 2px 0 18px;font-size:0.8235rem;color:var(--mute)}
+.nowslot{background:var(--surface);border-radius:18px;padding:10px 10px 10px 16px;display:flex;align-items:center;gap:12px;min-height:72px}
+.nowslot .txt{flex:1;min-width:0;align-self:stretch;display:flex;flex-direction:column;justify-content:center}
+.nowslot .what{font-size:1rem;font-weight:600;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nowslot .btn{flex:none;min-height:52px;min-width:92px;padding:0 18px}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 84px);z-index:9;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:0.8235rem;font-weight:500;max-width:88%;animation:fade .18s ease}
 .status{font-size:0.7059rem;color:var(--mute);text-align:center;padding:0 8px}
 .status:empty{display:none}
@@ -291,7 +307,7 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 (function(){var r=document.documentElement,f=parseFloat(getComputedStyle(r).fontSize)||17;if(f>24)r.style.fontSize='24px';else if(f<15)r.style.fontSize='15px';})();
 (function(){
 'use strict';
-var APP_VERSION='1.20 · 2026-12-05';
+var APP_VERSION='1.21 · 2026-12-12';
 var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=4;
 /* dark enough that white text on a filled tile stays readable */
 /* each activity colour is a pair: the first is used for marks in charts, the pair makes a gradient on the
@@ -562,7 +578,93 @@ function saveSyncUrl(){
   var was=sync.url;sync.url=v;sync.err='';
   if(!v)sync.pending={};else if(v!==was){sync.pending={};var t=Date.now();allDays().forEach(function(k){sync.pending[k]=t;});}
   saveSync();
-  closeSheet(function(){toast(v?'已开启同步':'已关闭同步');runSync();});
+  if(v!==was){plan={rows:[],at:0,ok:false,pending:{}};savePlan();}
+  closeSheet(function(){toast(v?'已开启同步':'已关闭同步');runSync();fetchPlan();});
+}
+/* Today's plan (optional). When a sync address is set and the relay behind it answers {plan:{op:'list'}} with
+   rows, a page 今天 and one line on the timer page appear. A row is {id,name,plan,start,end,done}. Marking a
+   row is kept on the phone first and then sent; what could not be sent waits for the next try. Nothing is
+   asked of the network when no sync address is set, and a relay that knows no plan simply never shows the page. */
+var PLAN_STORE='tt.plan', plan={rows:[],at:0,ok:false,pending:{}}, planBusy=false, planFlushing=false;
+function loadPlan(){
+  try{var o=JSON.parse(localStorage.getItem(PLAN_STORE)||'{}');
+    plan={rows:Array.isArray(o.rows)?o.rows:[],at:+o.at||0,ok:!!o.ok,pending:o.pending&&typeof o.pending==='object'?o.pending:{}};
+  }catch(err){plan={rows:[],at:0,ok:false,pending:{}};}
+}
+function savePlan(){try{localStorage.setItem(PLAN_STORE,JSON.stringify(plan));}catch(err){}}
+function planOn(){return !!sync.url&&plan.ok;}
+function planCall(url,body){
+  return fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({v:1,plan:body})}).then(function(r){return r.json();});
+}
+function planRow(r){
+  var s=Date.parse(r.start),e=Date.parse(r.end);
+  return {id:String(r.id||''),name:String(r.name||'').slice(0,60),plan:String(r.plan||'').slice(0,600),s:isNaN(s)?0:s,e:isNaN(e)?0:e,done:!!r.done};
+}
+function fetchPlan(){
+  loadSync();
+  if(!sync.url||planBusy||navigator.onLine===false)return;
+  planBusy=true;var url=sync.url;
+  planCall(url,{op:'list'}).then(function(res){
+    planBusy=false;loadSync();
+    if(sync.url!==url||!res||!res.ok||!Array.isArray(res.rows))return;
+    var was=planOn();
+    plan.rows=res.rows.map(planRow).filter(function(r){return r.id;}).sort(function(a,b){return a.s-b.s;});
+    plan.rows.forEach(function(r){var p=plan.pending[r.id];if(p)r.done=!!p.done;});
+    Object.keys(plan.pending).forEach(function(id){if(!plan.rows.some(function(r){return r.id===id;}))delete plan.pending[id];});
+    plan.ok=true;plan.at=Date.now();savePlan();
+    flushPlan();
+    if(quiet()&&(view==='now'||view==='plan'||!was))render();
+  }).catch(function(){planBusy=false;});
+}
+function flushPlan(){
+  if(planFlushing||!sync.url||navigator.onLine===false)return;
+  var ids=Object.keys(plan.pending);if(!ids.length)return;
+  var id=ids[0],p=plan.pending[id];planFlushing=true;
+  planCall(sync.url,{op:'set',id:id,done:!!p.done}).then(function(res){
+    planFlushing=false;
+    if(!res||!res.ok)return;
+    if(plan.pending[id]&&plan.pending[id].t===p.t){delete plan.pending[id];savePlan();}
+    flushPlan();
+  }).catch(function(){planFlushing=false;});
+}
+function markPlan(id,done){
+  var r=null;plan.rows.forEach(function(x){if(x.id===id)r=x;});if(!r)return;
+  r.done=done;plan.pending[id]={done:done,t:Date.now()};savePlan();
+  render();
+  if(done)toast('已做完：'+r.name,{label:'撤销',fn:function(){markPlan(id,false);}});
+  flushPlan();
+}
+function slotWhen(r,now){
+  return el('div',{class:'ptime'},!r.done&&r.s<=now&&now<r.e?el('b',{text:'现在'}):null,el('span',{text:hm(r.s)+(r.e?'–'+hm(r.e):'')}));
+}
+/* the line on the timer page: the stretch of the plan that is on now, or else the next one still to do */
+function nowSlot(now){
+  if(!planOn())return null;
+  var cur=null,next=null;
+  plan.rows.forEach(function(r){if(r.done)return;if(r.s<=now&&now<r.e){if(!cur)cur=r;}else if(r.s>now&&!next)next=r;});
+  var r=cur||next;if(!r)return null;
+  return el('section',{class:'nowslot',id:'now-slot'},
+    el('button',{class:'txt',type:'button','aria-label':'今天的安排',onclick:function(){view='plan';fetchPlan();render();}},slotWhen(r,now),el('div',{class:'what',text:r.name})),
+    el('button',{class:'btn',type:'button',text:'做完','aria-label':'做完：'+r.name,onclick:function(){markPlan(r.id,true);}}));
+}
+function viewPlan(now){
+  var n=0,out=[],box=null;
+  plan.rows.forEach(function(r){if(r.done)n++;});
+  out.push(el('div',{class:'ptop'},el('h1',{text:'今天'}),el('span',{class:'pcount',id:'plan-count',text:plan.rows.length?n+' / '+plan.rows.length:''})));
+  plan.rows.forEach(function(r){
+    if(r.done){
+      if(!box){box=el('section',{class:'group'});out.push(box);}
+      box.appendChild(el('div',{class:'row did'},el('span',{class:'what'},r.name,el('small',{text:hm(r.s)+(r.e?'–'+hm(r.e):'')})),
+        el('button',{class:'undo',type:'button',text:'撤销','aria-label':'撤销：'+r.name,onclick:function(){markPlan(r.id,false);}})));
+      return;
+    }
+    box=null;
+    var how=r.plan?el('div',{class:'how',text:r.plan}):null;
+    if(how)how.addEventListener('click',function(){how.classList.toggle('open');});
+    out.push(el('section',{class:'slot'+(r.s<=now&&now<r.e?' cur':'')},slotWhen(r,now),el('div',{class:'what',text:r.name}),how,
+      el('button',{class:'btn',type:'button',text:'做完','aria-label':'做完：'+r.name,onclick:function(){markPlan(r.id,true);}})));
+  });
+  return out;
 }
 function shead(title,sub,left,right){
   return el('div',{class:'shead'},el('div',{class:'grab'}),
@@ -811,6 +913,7 @@ var ICONS={
   now:'M4 13a8 8 0 1 0 16 0a8 8 0 1 0-16 0M12 9v4l2.5 2.5M9.5 2.5h5',
   log:'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01',
   stats:'M5 20v-9M12 20V4M19 20v-6',
+  plan:'M4 6.5l1.5 1.5L8 5.5M4 12.5l1.5 1.5L8 11.5M4 18.5l1.5 1.5L8 17.5M11.5 7h8.5M11.5 13h8.5M11.5 19h8.5',
   setup:'M4 7h9M19 7h1M4 17h1M11 17h9M13 7a3 3 0 1 0 6 0a3 3 0 1 0-6 0M5 17a3 3 0 1 0 6 0a3 3 0 1 0-6 0'
 };
 function reduced(){try{return window.matchMedia('(prefers-reduced-motion: reduce)').matches;}catch(err){return false;}}
@@ -834,8 +937,9 @@ function totalsFor(a,b,now){
 }
 function renderTabs(){
   var t=document.getElementById('tabs');t.textContent='';
-  [['now','计时'],['log','记录'],['stats','统计'],['setup','设置']].forEach(function(x){
-    t.appendChild(el('button',{type:'button','aria-current':view===x[0]?'page':null,onclick:function(){if(view===x[0])return;view=x[0];exportText=null;shareText=null;confirmSnap=-1;render();}},icon(ICONS[x[0]]),el('span',{text:x[1]})));
+  [['now','计时'],['plan','今天'],['log','记录'],['stats','统计'],['setup','设置']].forEach(function(x){
+    if(x[0]==='plan'&&!planOn())return;
+    t.appendChild(el('button',{type:'button','aria-current':view===x[0]?'page':null,onclick:function(){if(view===x[0])return;view=x[0];if(view==='plan')fetchPlan();exportText=null;shareText=null;confirmSnap=-1;render();}},icon(ICONS[x[0]]),el('span',{text:x[1]})));
   });
 }
 /* the day from 05:00 to 05:00 as one line, each stretch in its item's colour */
@@ -865,6 +969,7 @@ function viewNow(now){
     hero.appendChild(el('div',{class:'hint',id:'long-hint',text:'已经连续 '+durText(now-r.s)}));
   out.push(hero);
   out.push(ribbon(a,z,now));
+  var slot=nowSlot(now);if(slot)out.push(slot);
   if(backupDue(now))out.push(el('section',{class:'group pad',id:'backup-due'},
     el('div',{text:lastBackup?'已经 '+Math.floor((now-lastBackup)/864e5)+' 天没有备份了':'用了一周多，还没有备份过'}),
     el('button',{class:'btn primary',type:'button',text:'现在备份',onclick:doBackup})));
@@ -1343,7 +1448,8 @@ function render(){
   var now=Date.now(),m=document.getElementById('main'),top=m.scrollTop,changed=view!==lastView;
   if(!dayKey)dayKey=dkey(now);if(!statKey)statKey=dkey(now);
   m.textContent='';
-  var nodes=view==='now'?viewNow(now):view==='log'?viewLog(now):view==='stats'?viewStats(now):viewSetup();
+  if(view==='plan'&&!planOn())view='now';
+  var nodes=view==='now'?viewNow(now):view==='plan'?viewPlan(now):view==='log'?viewLog(now):view==='stats'?viewStats(now):viewSetup();
   nodes.forEach(function(n){m.appendChild(n);});
   m.appendChild(el('div',{class:'status',id:'status'}));
   renderStatus();renderTabs();
@@ -1371,17 +1477,19 @@ function applyUpdate(){
 
 loadLocal();
 loadSync();
+loadPlan();
 snapshot();
 render();
+setTimeout(fetchPlan,1200);
 setInterval(tick,1000);
-setInterval(function(){if(quiet())render();},60000);
+setInterval(function(){if(quiet())render();if(planOn()&&Date.now()-plan.at>3e5)fetchPlan();},60000);
 window.addEventListener('storage',function(ev){if((ev.key===LS_KEY||ev.key===null)&&syncFromStorage()){sheetShown=false;render();}});
 document.addEventListener('touchstart',function(){},{passive:true});
-window.addEventListener('online',function(){scheduleSync(500);});
+window.addEventListener('online',function(){scheduleSync(500);fetchPlan();});
 scheduleSync(2000);
 document.addEventListener('visibilitychange',function(){
   if(document.hidden){loadSync();if(Object.keys(sync.pending).length)runSync();return;}
-  scheduleSync(1000);
+  scheduleSync(1000);fetchPlan();
   var changed=syncFromStorage();snapshot();
   if(changed){sheetShown=false;render();}else if(quiet())render();
   applyUpdate();
