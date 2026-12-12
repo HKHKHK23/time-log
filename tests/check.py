@@ -27,6 +27,7 @@ def drag(pg,label,a,b):
     x2,y2=xy(pg,label,b); pg.mouse.move((x+x2)/2,y2,steps=3); pg.mouse.move(x2,y2,steps=3); pg.mouse.up()
 def rv(pg,label): return pg.locator(f'#overlay .rate:has(.sl[aria-label="{label}"]) .rv').inner_text().replace(' ','')
 def openx(pg): pg.click('#export-open'); pg.wait_for_timeout(450)
+def gosetup(pg): pg.click('.tabs button:nth-child(3)'); pg.click('#gear-open'); pg.wait_for_timeout(120)
 def tile(pg,name): pg.locator('.tile',has_text=name).first.click()
 def fresh(br,**kw):
     ctx=br.new_context(viewport={'width':390,'height':844},device_scale_factor=2,locale='zh-CN',timezone_id='Europe/London',service_workers='block',**kw)
@@ -149,19 +150,19 @@ with sync_playwright() as p:
         {'id':'c','k':'course','s':base+9000000,'e':base+10800000,'en0':8,'en':5,'hp0':9,'hp':9},
         {'id':'d','k':'life','s':base+10800000,'e':base+12600000,'en':6}]}}}
     ctx,pg=fresh(br,accept_downloads=True); seed(pg,v4)
-    pg.click('.tabs button:nth-child(4)'); ok('4 段' in pg.locator('#stored').inner_text(),'stored row',pg.locator('#stored').inner_text())
+    gosetup(pg); ok('4 段' in pg.locator('#stored').inner_text(),'stored row',pg.locator('#stored').inner_text())
     ok(pg.locator('#run-mode').count()==0 and '浏览器' in pg.locator('#version').inner_text() and pg.locator('label.row',has_text='从备份恢复').count()==1,'settings rows')
     ok(pg.locator('main .row',has_text='CSV').count()==0 and pg.locator('#backup').count()==1,'settings: backup and restore only')
     pg.click('.tabs button:nth-child(3)'); pg.locator('.seg button',has_text='全部').first.click(); openx(pg)
     with pg.expect_download() as d: pg.locator('#export .btn',has_text='CSV 文件').click()
-    pg.wait_for_timeout(300); pg.click('.tabs button:nth-child(4)')
+    pg.wait_for_timeout(300); gosetup(pg)
     csv=open(d.value.path(),encoding='utf-8').read().splitlines()
     ok(csv[0]=='date,start,end,minutes,item,group,energy_from,energy_to,energy_change,happy_from,happy_to,happy_change,note,running','csv header',csv[0])
     ok(csv[1].endswith('专业课,学习,7,4,-3,5,6,1,"含,逗号",') and csv[4].endswith('做饭吃饭,做饭吃饭,,6,,,,,,'),'csv rows',csv[1:])
     with pg.expect_download() as d: pg.click('#backup')
     jpath=os.path.join(TMP,'backup.json'); d.value.save_as(jpath); j=json.load(open(jpath,encoding='utf-8')); ok(j['v']==4 and j['entries'][0]['en0']==7,'json export v4'); pg.wait_for_timeout(200); ok(pg.locator('#last-backup').inner_text()=='今天','backup row shows when')
     ctx.close()
-    ctx,pg=fresh(br); pg.goto(BASE); pg.click('.tabs button:nth-child(4)'); pg.set_input_files('#import-file',jpath); pg.locator('.btn.primary',has_text='合并导入').click()
+    ctx,pg=fresh(br); pg.goto(BASE); gosetup(pg); pg.set_input_files('#import-file',jpath); pg.locator('.btn.primary',has_text='合并导入').click()
     e=entries(pg); ok(len(e)==4 and e[0]['en0']==7 and e[0]['en']==4 and e[3]['en']==6,'v4 import not rescaled',e)
     old={'exportedAt':'x','items':None,'entries':[{'id':'o1','k':'fun','s':base-9000000,'e':base-8000000,'en':5,'hp':2}]}
     oldp=os.path.join(TMP,'old.json'); open(oldp,'w').write(json.dumps(old)); pg.set_input_files('#import-file',oldp); pg.locator('.btn.primary',has_text='合并导入').click()
@@ -249,7 +250,7 @@ with sync_playwright() as p:
     ok(len(entries(pg))==5600,'5600 entries load',len(entries(pg)))
     def overflow(): return pg.evaluate("()=>{const m=document.getElementById('main');return [m.scrollWidth-m.clientWidth,document.documentElement.scrollWidth-innerWidth]}")
     for i,name in enumerate(['now','log','stats','setup']):
-        pg.click(f'.tabs button:nth-child({i+1})'); pg.wait_for_timeout(120); ok(overflow()==[0,0],'no sideways overflow 320 '+name,overflow())
+        (gosetup(pg) if name=='setup' else pg.click(f'.tabs button:nth-child({i+1})')); pg.wait_for_timeout(120); ok(overflow()==[0,0],'no sideways overflow 320 '+name,overflow())
     pg.click('.tabs button:nth-child(3)')
     for m in ['周','月','自选','全部']:
         pg.locator('.seg button',has_text=m).first.click(); pg.wait_for_timeout(80); ok(overflow()==[0,0],'no overflow stats '+m,overflow())
@@ -279,7 +280,7 @@ with sync_playwright() as p:
         else: route.fulfill(status=200,content_type='application/json',headers={'Access-Control-Allow-Origin':'*'},body=json.dumps({'ok':False,'error':'no notion token'}))
     pg.route('https://relay.test/**',relay)
     pg.wait_for_timeout(2500); ok(len(sent)==0,'nothing sent without an address')
-    pg.click('.tabs button:nth-child(4)'); ok(pg.locator('#sync-state').inner_text()=='关闭','sync off by default')
+    gosetup(pg); ok(pg.locator('#sync-state').inner_text()=='关闭','sync off by default')
     pg.click('#sync-row'); pg.wait_for_timeout(450); pg.fill('#sync-url','http://x'); pg.click('#sync .btn.primary'); ok('https' in pg.locator('#sync-err').inner_text(),'non-https refused')
     pg.fill('#sync-url','https://relay.test/exec?k=abc'); pg.click('#sync .btn.primary'); pg.wait_for_timeout(1500)
     ok(len(sent)==1 and list(sent[0]['days'].keys())==['2026-12-04'] and len(sent[0]['days']['2026-12-04'])==4,'whole day sent once',sent)
@@ -290,7 +291,7 @@ with sync_playwright() as p:
     mode['ok']=False; pg.click('.tabs button:nth-child(1)'); tile(pg,'娱乐'); pg.wait_for_timeout(3600)
     ok(len(sent)==2 and len(sent[1]['days']['2026-12-04'])==5,'a change sends the day again',len(sent))
     st=json.loads(pg.evaluate("localStorage.getItem('tt.sync')")); ok('2026-12-04' in st['pending'] and st['err']=='no notion token','failure keeps the day queued',st)
-    pg.click('.tabs button:nth-child(4)'); ok(pg.locator('#sync-state').inner_text()=='没连上','state after failure')
+    gosetup(pg); ok(pg.locator('#sync-state').inner_text()=='没连上','state after failure')
     mode['ok']=True; pg.click('#sync-row'); pg.wait_for_timeout(450); pg.locator('#sync .btn',has_text='立即同步').click(); pg.wait_for_timeout(1500)
     ok(len(sent)==3 and json.loads(pg.evaluate("localStorage.getItem('tt.sync')"))['pending']=={},'retry clears the queue',len(sent))
     pg.click('#sync-row'); pg.wait_for_timeout(450); pg.fill('#sync-url',''); pg.click('#sync .btn.primary'); pg.wait_for_timeout(600)
@@ -327,7 +328,7 @@ with sync_playwright() as p:
     ok(not pg._errs,'no errors (11)',pg._errs); ctx.close()
     # ---------- 12 settings: items in sheets, delete, snapshots, backup carries the sync address ----------
     ctx,pg=fresh(br,accept_downloads=True); pg.clock.install(time=(base+13000000)/1000); seed(pg,v4)
-    pg.click('.tabs button:nth-child(4)')
+    gosetup(pg)
     ok(pg.locator('#items .row.item').count()==9 and pg.locator('main input').count()==1,'items listed as rows, no inline fields',pg.locator('main input').count())
     pg.locator('#items .row.item',has_text='驾照').click(); pg.wait_for_timeout(450)
     pg.fill('#item-name','驾照理论'); pg.locator('#item .swatches button').nth(5).click(); pg.click('#item .btn.primary'); pg.wait_for_timeout(450)
@@ -342,7 +343,7 @@ with sync_playwright() as p:
     c=[x for x in pg.evaluate('window.__tt.items()') if x['id']=='course'][0]; ok(c.get('gone') and pg.locator('#items .row.item',has_text='专业课').count()==0,'used item hidden away, kept for its records',c)
     pg.click('.tabs button:nth-child(2)'); ok('专业课' in pg.locator('.row.entry').first.inner_text(),'old records keep the name')
     pg.click('.tabs button:nth-child(1)'); ok(pg.locator('.tile',has_text='专业课').count()==0,'deleted item off the timer page')
-    pg.click('.tabs button:nth-child(4)')
+    gosetup(pg)
     pg.locator('#items .row.item',has_text='娱乐').click(); pg.wait_for_timeout(450); pg.click('#item-show'); pg.click('#item .btn.primary'); pg.wait_for_timeout(450)
     ok('已隐藏' in pg.locator('#items .row.item',has_text='娱乐').inner_text(),'hidden shown in list')
     pg.evaluate("localStorage.setItem('tt.sync',JSON.stringify({url:'https://relay.test/x?k=1',pending:{},last:0,err:''}))")
@@ -351,10 +352,10 @@ with sync_playwright() as p:
     bp=os.path.join(TMP,'b2.json'); d.value.save_as(bp); bj=json.load(open(bp,encoding='utf-8')); ok(bj.get('sync')=='https://relay.test/x?k=1','backup carries the sync address')
     ctx.close()
     ctx,pg=fresh(br); pg.route('https://relay.test/**',lambda r:r.fulfill(status=200,content_type='application/json',headers={'Access-Control-Allow-Origin':'*'},body='{"ok":true}'))
-    pg.goto(BASE); pg.click('.tabs button:nth-child(4)'); pg.set_input_files('#import-file',bp); pg.locator('.btn.primary',has_text='合并导入').click(); pg.wait_for_timeout(400)
+    pg.goto(BASE); gosetup(pg); pg.set_input_files('#import-file',bp); pg.locator('.btn.primary',has_text='合并导入').click(); pg.wait_for_timeout(400)
     ok(json.loads(pg.evaluate("localStorage.getItem('tt.sync')"))['url']=='https://relay.test/x?k=1' and pg.locator('#sync-state').inner_text()!='关闭','restoring a backup turns sync back on',pg.locator('#sync-state').inner_text())
     ok(any(x.get('gone') for x in pg.evaluate('window.__tt.items()')),'deleted flag survives a backup')
-    pg.goto(BASE); pg.click('.tabs button:nth-child(4)')
+    pg.goto(BASE); gosetup(pg)
     if pg.locator('#snap-row').count():
         pg.click('#snap-row'); pg.wait_for_timeout(450); ok(pg.locator('#snaps .row').count()>=1,'snapshots open in a sheet')
         pg.locator('#snaps .row').first.click(); ok('再点一次' in pg.locator('#snaps .row').first.inner_text(),'snapshot asks once')
@@ -375,7 +376,7 @@ with sync_playwright() as p:
     cs=[x['color'] for x in pg.evaluate('window.__tt.items()')]
     ok(len(set(cs))==len(cs) and cs[1]==10,'duplicate colours split on load, first keeps its colour',cs)
     ok(json.loads(pg.evaluate("localStorage.getItem('tt.v1')"))['items'][2]['color']==cs[2],'the fix is saved')
-    pg.click('.tabs button:nth-child(4)'); pg.locator('#items .row.item',has_text='运动').click(); pg.wait_for_timeout(450)
+    gosetup(pg); pg.locator('#items .row.item',has_text='运动').click(); pg.wait_for_timeout(450)
     ok(pg.locator('#item .swatches button.used').count()==3,'colours in use are marked',pg.locator('#item .swatches button.used').count())
     pg.locator('#item .swatches button').nth(1).click(); ok('对调' in pg.locator('#item-color').inner_text(),'says it will swap')
     pg.click('#item .btn.primary'); pg.wait_for_timeout(450)
@@ -397,11 +398,11 @@ with sync_playwright() as p:
     ok(entries(pg)[0]['e']==e0+15*60000,'end moved past 05:00 is saved',entries(pg))
     ok('02:34–09:55' in pg.locator('.row.entry',has_text='睡觉').first.inner_text(),'and shown')
     ok(not pg._errs,'no errors (15)',pg._errs); ctx.close()
-    # 16. today's plan: the page 今天 and the line on the timer page come only from a relay that hands rows back
+    # 16. today's plan (1.22): one page 今天 with the line 现在 and the list 安排; a row opens a panel; three tabs and a gear
     import datetime
     def iso(m): return (datetime.datetime.now(datetime.timezone.utc)+datetime.timedelta(minutes=m)).strftime('%Y-%m-%dT%H:%M:%S.000+00:00')
     ROWS=[{'id':'a'*32,'name':'晨间','plan':'起床','start':iso(-180),'end':iso(-120),'done':True},
-          {'id':'b'*32,'name':'专业课 1','plan':'第一行\n第二行','start':iso(-30),'end':iso(30),'done':False},
+          {'id':'b'*32,'name':'专业课 1','plan':'第一行\n第二行\n第三行\n第四行\n第五行','start':iso(-30),'end':iso(30),'done':False},
           {'id':'c'*32,'name':'晚饭','plan':'做饭','start':iso(30),'end':iso(90),'done':False}]
     psent=[]; pstate={'done':{},'mode':'plan'}
     HDR={'Access-Control-Allow-Origin':'*'}
@@ -412,39 +413,87 @@ with sync_playwright() as p:
         q=b['plan']
         if q['op']=='list': return route.fulfill(status=200,content_type='application/json',headers=HDR,body=json.dumps({'ok':True,'rows':[dict(r,done=pstate['done'].get(r['id'],r['done'])) for r in ROWS]}))
         pstate['done'][q['id']]=q['done']; return route.fulfill(status=200,content_type='application/json',headers=HDR,body=json.dumps({'ok':True,'done':q['done']}))
-    def tab(pg): return pg.locator('#tabs button',has_text='今天')
     def psets(): return [b['plan'] for b in psent if 'plan' in b and b['plan']['op']=='set']
     def pstore(pg): return json.loads(pg.evaluate("localStorage.getItem('tt.plan')") or '{}')
+    def prow(pg,name): return pg.locator('#plan-list .prow',has_text=name)
     ctx,pg=fresh(br); pg.route('https://relay.test/**',prelay)
     pg.goto(BASE); pg.wait_for_timeout(1800)
-    ok(tab(pg).count()==0 and not psent,'no plan page and no request without a sync address',len(psent))
+    ok(pg.locator('#tabs button').count()==3 and pg.locator('#tabs').inner_text().split()==['今天','记录','统计'],'only three tabs: 今天 记录 统计',pg.locator('#tabs').inner_text())
+    ok(not psent and pg.locator('#plan-list').count()==0 and pg.locator('#now-slot').count()==0,'no plan and no request without a sync address',len(psent))
     pg.evaluate("localStorage.setItem('tt.sync',JSON.stringify({url:'https://relay.test/x?k=1',pending:{},last:0,err:''}))")
     pstate['mode']='old'; pg.goto(BASE); pg.wait_for_timeout(1900)
-    ok(tab(pg).count()==0 and pg.locator('#now-slot').count()==0,'a relay that knows no plan shows no plan page')
+    ok(pg.locator('#plan-list').count()==0 and pg.locator('#now-slot').count()==0 and pg.locator('main button:not(.tile)').count()==0,'a relay that knows no plan: the page is as in 1.20')
     pstate['mode']='plan'; pg.goto(BASE); pg.wait_for_timeout(1900)
-    ok(tab(pg).count()==1,'plan page appears when the relay hands rows back')
-    ok('专业课 1' in pg.locator('#now-slot').inner_text() and '现在' in pg.locator('#now-slot').inner_text(),'timer page shows the stretch that is on now',pg.locator('#now-slot').inner_text())
-    bb=pg.locator('#now-slot .btn').bounding_box(); ok(bb['height']>=52 and bb['width']>=88,'done button on the timer page is large',bb)
+    ok(pg.locator('#tabs button').count()==3,'still three tabs with a plan')
+    ok(pg.locator('#plan-count').inner_text()=='1/3' and pg.locator('#plan-list .prow').count()==3,'list: 安排 1/3, one row per stretch',pg.locator('#plan-list').inner_text())
+    ok(pg.locator('#plan-list .btn').count()==0,'list rows carry no big buttons')
+    ok('专业课 1' in pg.locator('#now-slot').inner_text() and '现在' in pg.locator('#now-slot').inner_text(),'现在 line shows the stretch that is on now',pg.locator('#now-slot').inner_text())
+    ok(prow(pg,'晨间').locator('.val').inner_text()=='已做完' and prow(pg,'晚饭').locator('.val').inner_text()=='','right side: 已做完 or blank')
+    ok('现在' in prow(pg,'专业课 1').inner_text() and '现在' not in prow(pg,'晚饭').inner_text(),'only the stretch on now says 现在')
+    ys=pg.evaluate("[...document.querySelectorAll('#now-slot, .grid, #plan-list')].map(x=>x.getBoundingClientRect().top)")
+    ok(ys==sorted(ys),'order: 现在 line, items, then 安排',ys)
+    bb=pg.locator('#now-slot .btn').bounding_box(); ok(bb['height']>=52 and bb['width']>=88,'done button on the 现在 line is large',bb)
     pg.locator('#now-slot .btn').click(); pg.wait_for_timeout(700)
     ok(psets()==[{'op':'set','id':'b'*32,'done':True}],'marking done is sent to the relay',psets())
     ok('晚饭' in pg.locator('#now-slot').inner_text() and '现在' not in pg.locator('#now-slot').inner_text(),'then the next stretch is shown',pg.locator('#now-slot').inner_text())
     ok(pg.locator('#toast button').count()==1 and pstore(pg)['pending']=={},'undo is offered and nothing is left waiting')
     pg.locator('#toast button').click(); pg.wait_for_timeout(700)
     ok(psets()[-1]=={'op':'set','id':'b'*32,'done':False} and '专业课 1' in pg.locator('#now-slot').inner_text(),'undo puts it back',psets())
-    tab(pg).click(); pg.wait_for_timeout(500)
-    ok(pg.locator('#plan-count').inner_text().replace(' ','')=='1/3' and pg.locator('.slot').count()==2 and pg.locator('.row.did').count()==1,'plan page lists the day',pg.locator('#plan-count').inner_text())
-    ok(pg.locator('.slot.cur .what').inner_text()=='专业课 1','the stretch that is on now stands out')
-    bb=pg.locator('.slot .btn').first.bounding_box(); ok(bb['height']>=58 and bb['width']>=300,'done button on the plan page is tall and full width',bb)
-    pstate['mode']='down'; pg.locator('.slot.cur .btn').click(); pg.wait_for_timeout(700)
-    st=pstore(pg); ok(list(st['pending'].keys())==['b'*32] and pg.locator('.row.did').count()==2,'with the relay down the mark stays on the phone and waits',st.get('pending'))
+    # one button style: every 做完 looks the same, the stretch on now included
+    pg.locator('#now-slot .txt').click(); pg.wait_for_timeout(450)
+    st=lambda sel: pg.evaluate("s=>{const c=getComputedStyle(document.querySelector(s));return [c.backgroundColor,c.color]}",sel)
+    ok(st('#now-slot .btn')==st('#plan-sheet .pdo'),'done buttons share one style',[st('#now-slot .btn'),st('#plan-sheet .pdo')])
+    pg.locator('#plan-sheet .shead .btn').click(); pg.wait_for_timeout(450)
+    ok(pg.locator('#plan-sheet').count()==0,'panel closes')
+    # a row opens the panel: the whole plan, the minutes really recorded, one big button
+    pg.evaluate("window.scrollTo(0,0)")
+    prow(pg,'专业课 1').click(); pg.wait_for_timeout(450)
+    ok(pg.locator('#plan-sheet h3').inner_text()=='专业课 1','row opens its panel')
+    how=pg.locator('#plan-how').inner_text(); ok(how.count('\n')>=4 and '第五行' in how,'panel holds the whole plan, not three lines',how)
+    ok(pg.locator('#plan-sheet .frow').inner_text()=='没有记录','nothing recorded yet: says so',pg.locator('#plan-sheet .form').inner_text() if pg.locator('#plan-sheet .form').count() else '')
+    bb=pg.locator('#plan-sheet .pdo').bounding_box(); ok(bb['height']>=58 and bb['width']>=300,'panel done button is 58 px tall and full width',bb)
+    ok(pg.locator('#plan-sheet .pdo').inner_text()=='做完','shows 做完 before it is done')
+    pg.locator('#plan-sheet .pdo').click(); pg.wait_for_timeout(800)
+    ok(pg.locator('#plan-sheet').count()==0 and psets()[-1]=={'op':'set','id':'b'*32,'done':True},'done from the panel closes it and is sent',psets()[-1])
+    ok(pg.locator('#plan-count').inner_text()=='2/3' and prow(pg,'专业课 1').locator('.val').inner_text()=='已做完','the list follows')
+    prow(pg,'专业课 1').click(); pg.wait_for_timeout(450)
+    ok(pg.locator('#plan-sheet .pdo').inner_text()=='撤销','a done stretch offers 撤销')
+    pg.locator('#plan-sheet .pdo').click(); pg.wait_for_timeout(800)
+    ok(psets()[-1]=={'op':'set','id':'b'*32,'done':False} and pg.locator('#plan-count').inner_text()=='1/3','撤销 from the panel',psets()[-1])
+    # actual minutes: records computed from this phone, clipped to the stretch (-30 .. +30 min around now)
+    nowms=pg.evaluate('Date.now()'); M=60000
+    rec=[{'id':'r1','k':'study','s':nowms-50*M,'e':nowms-20*M},       # only the last 10 minutes fall inside
+         {'id':'r2','k':'sport','s':nowms-20*M,'e':nowms-8*M},         # 12 inside
+         {'id':'r3','k':'study','s':nowms-8*M,'e':None}]               # running: 8 inside
+    items=pg.evaluate('window.__tt.items().map(i=>i.id)'); kst=items[0]; ksp=items[1]
+    for r in rec: r['k']=kst if r['k']=='study' else ksp
+    days={}
+    for r in rec: days.setdefault(pg.evaluate('t=>window.__tt.dkey(t)',r['s']),{'u':1,'e':[]})['e'].append(r)
+    seed(pg,{'v':4,'items':None,'days':days})
+    pg.wait_for_timeout(1900); prow(pg,'专业课 1').click(); pg.wait_for_timeout(450)
+    got={r.locator('span').nth(0).inner_text():r.locator('.pv').inner_text() for r in pg.locator('#plan-actual .frow').all()}
+    nm=lambda i: pg.evaluate('i=>window.__tt.items()[i].name',i)
+    exp1={nm(0):'18 分',nm(1):'12 分'}
+    ok(got==exp1,'panel lists the minutes really recorded in the stretch',got)
+    ok(pg.locator('#plan-actual .frow').first.inner_text().replace('\n','').startswith(nm(0)),'largest first')
+    pg.locator('#plan-sheet .shead .btn').click(); pg.wait_for_timeout(450)
+    ok(len(entries(pg))==3 and pstore(pg)['pending']=={},'the panel never changes the time records')
+    # the gear: settings now lives on the statistics page, beside 导出
+    pg.click('.tabs button:nth-child(3)'); pg.wait_for_timeout(200)
+    ok(pg.locator('.ptop #export-open').count()==1 and pg.locator('.ptop #gear-open').count()==1,'gear sits with 导出 in the title row')
+    bb=pg.locator('#gear-open').bounding_box(); ok(bb['height']>=34 and bb['width']>=34,'gear is a real target',bb)
+    pg.click('#gear-open'); pg.wait_for_timeout(300)
+    ok(pg.locator('h1').inner_text()=='设置' and pg.locator('#items').count()==1 and pg.locator('#version').count()==1,'gear opens the old settings page')
+    pg.click('.tabs button:nth-child(1)'); pg.wait_for_timeout(200)
+    ok(pg.locator('.hero').count()==1,'tabs lead out of settings')
+    pstate['mode']='down'; prow(pg,'晚饭').click(); pg.wait_for_timeout(450); pg.locator('#plan-sheet .pdo').click(); pg.wait_for_timeout(700)
+    st=pstore(pg); ok(list(st['pending'].keys())==['c'*32] and prow(pg,'晚饭').locator('.val').inner_text()=='已做完','with the relay down the mark stays on the phone and waits',st.get('pending'))
     pstate['mode']='plan'; pg.goto(BASE); pg.wait_for_timeout(2400)
-    ok(pstore(pg)['pending']=={} and pstate['done'].get('b'*32)==True,'and is sent once the relay answers again',pstate['done'])
-    ok('晚饭' in pg.locator('#now-slot').inner_text(),'the waiting mark is not lost on reload')
-    tab(pg).click(); pg.wait_for_timeout(400); pg.locator('.row.did .undo').last.click(); pg.wait_for_timeout(700)
-    ok(pstate['done'].get('b'*32)==False and pg.locator('.slot').count()==2,'undo from the done row',pstate['done'])
-    tile_before=len(entries(pg)); ok(tile_before==0,'marking the plan never touches the time records')
+    ok(pstore(pg)['pending']=={} and pstate['done'].get('c'*32)==True,'and is sent once the relay answers again',pstate['done'])
     pg.set_viewport_size({'width':320,'height':640}); pg.wait_for_timeout(200)
-    ok(pg.evaluate('document.documentElement.scrollWidth<=320'),'plan page fits 320 px')
+    ok(pg.evaluate('document.documentElement.scrollWidth<=320'),'today page with the list fits 320 px')
+    prow(pg,'晚饭').click(); pg.wait_for_timeout(450)
+    ok(pg.evaluate('document.documentElement.scrollWidth<=320 && document.querySelector("#plan-sheet").scrollWidth<=document.querySelector("#plan-sheet").clientWidth'),'panel fits 320 px')
     ok(not [e for e in pg._errs if 'ERR_FAILED' not in e and 'Failed to load resource' not in e],'no errors (16)',pg._errs); ctx.close()
     br.close()
 print('passed',passed,'failed',len(fails)); [print(' -',f) for f in fails]
