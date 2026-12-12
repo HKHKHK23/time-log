@@ -274,13 +274,13 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 .tbs{display:flex;align-items:center;gap:8px}
 .btn.tb.gear{padding:7px 9px}
 .gear svg{width:20px;height:20px;display:block;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 84px);z-index:9;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:0.8235rem;font-weight:500;max-width:88%;animation:fade .18s ease}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 84px);z-index:9;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:0.8235rem;font-weight:500;width:max-content;max-width:88%;animation:fade .18s ease}
 .status{font-size:0.7059rem;color:var(--mute);text-align:center;padding:0 8px}
 .status:empty{display:none}
 .row .val{color:var(--mute);font-size:0.8824rem;flex:none;font-variant-numeric:tabular-nums}
 .status.warn{color:var(--warn)}
 .toast.act{display:flex;align-items:center;gap:14px;padding:6px 6px 6px 18px}
-.toast.act button{font-weight:600;padding:6px 12px;min-height:32px;border-radius:999px;background:rgba(127,127,127,.28);color:inherit;position:relative}
+.toast.act button{flex:none;white-space:nowrap;font-weight:600;padding:6px 12px;min-height:32px;border-radius:999px;background:rgba(127,127,127,.28);color:inherit;position:relative}
 .toast.act button::after{content:"";position:absolute;inset:-6px}
 /* Increase Contrast: stronger secondary text and lines */
 @media (prefers-contrast: more){
@@ -309,7 +309,7 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 (function(){var r=document.documentElement,f=parseFloat(getComputedStyle(r).fontSize)||17;if(f>24)r.style.fontSize='24px';else if(f<15)r.style.fontSize='15px';})();
 (function(){
 'use strict';
-var APP_VERSION='1.22 · 2026-12-12';
+var APP_VERSION='1.22.1 · 2026-12-12';
 var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=4;
 /* dark enough that white text on a filled tile stays readable */
 /* each activity colour is a pair: the first is used for marks in charts, the pair makes a gradient on the
