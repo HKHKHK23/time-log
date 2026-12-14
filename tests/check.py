@@ -591,6 +591,35 @@ with sync_playwright() as p:
     ROWS2[0]['end']=iso(-5); pg.goto(BASE); pg.wait_for_timeout(1900)
     ok('超时' not in pg.locator('#now-slot').inner_text() and pg.locator('#ov-more').count()==0 and pg.locator('#now-slot .btn.do').inner_text()=='完成','5 minutes past its end: no 超时 anywhere, just 完成 / 跳过',pg.locator('#now-slot').inner_text())
     ctx.close()
+    # 16c. (1.29) energy in one tap: 1 低 2 中 3 高 on switching and after 完成 on the plan
+    ctx,pg=fresh(br); pg.goto(BASE); pg.wait_for_timeout(300)
+    nowms=pg.evaluate('Date.now()'); M=60000
+    items=pg.evaluate('window.__tt.items().map(i=>i.id)'); names=pg.evaluate('window.__tt.items().map(i=>i.name)')
+    seed(pg,{'v':4,'items':None,'days':{pg.evaluate('t=>window.__tt.dkey(t)',nowms-40*M):{'u':1,'e':[{'id':'l1','k':items[0],'s':nowms-40*M,'e':None}]}}})
+    pg.wait_for_timeout(300); tile(pg,names[1]); pg.wait_for_timeout(450)
+    ok(pg.locator('#c-lv .lvb').all_inner_texts()==['1 低','2 中','3 高'],'the check-in on switching starts with 精力 1 / 2 / 3',pg.locator('#c-lv').count())
+    pg.locator('#c-lv .lvb[data-lv="2"]').click(); pg.wait_for_timeout(450)
+    es={e['id']:e for e in entries(pg)}
+    ok(es['l1'].get('lv')==2 and pg.locator('#checkin').count()==0,'one tap records 2 and closes the sheet',es['l1'])
+    pg.reload(); pg.wait_for_timeout(400)
+    ok({e['id']:e for e in entries(pg)}['l1'].get('lv')==2,'and it is kept after reloading')
+    ok(not [e for e in pg._errs if 'ERR_FAILED' not in e and 'Failed to load resource' not in e],'no errors (16c)',pg._errs); ctx.close()
+    ctx,pg=fresh(br); pg.route('https://relay.test/**',prelay); pg.goto(BASE); pg.wait_for_timeout(300)
+    pg.evaluate("localStorage.setItem('tt.sync',JSON.stringify({url:'https://relay.test/x?k=1',pending:{},last:0,err:''}))")
+    nowms=pg.evaluate('Date.now()'); items=pg.evaluate('window.__tt.items().map(i=>i.id)')
+    seed(pg,{'v':4,'items':None,'days':{pg.evaluate('t=>window.__tt.dkey(t)',nowms-20*M):{'u':1,'e':[{'id':'l2','k':items[0],'s':nowms-20*M,'e':None}]}}})
+    pstate['done']={}; pstate['skip']={}; pg.goto(BASE); pg.wait_for_timeout(1900)
+    pg.locator('#now-slot .btn.do').click(); pg.wait_for_timeout(400)
+    ok(pg.locator('#lv-bar .lvb[data-lv]').count()==3 and pg.locator('#lv-skip').count()==1,'完成 asks 精力 1 / 2 / 3 with 跳过')
+    pg.locator('#lv-skip').click(); pg.wait_for_timeout(300)
+    ok(pg.locator('#lv-bar').count()==0 and not {e['id']:e for e in entries(pg)}['l2'].get('lv'),'跳过 closes it and records nothing')
+    pg.locator('#toast button').click(); pg.wait_for_timeout(300); pg.locator('#now-slot .btn.do').click(); pg.wait_for_timeout(400)
+    pg.locator('#lv-bar .lvb[data-lv="3"]').click(); pg.wait_for_timeout(400)
+    ok({e['id']:e for e in entries(pg)}['l2'].get('lv')==3 and pg.locator('#lv-bar').count()==0,'one tap records 3 on the stretch being recorded')
+    pg.wait_for_timeout(3600)
+    rows=[r for b in psent if 'days' in b for d in b['days'].values() for r in d if r['id']=='l2']
+    ok(rows and rows[-1].get('lv')==3,'the level goes to the sync as lv',rows[-1:] )
+    ctx.close()
     # 17. (1.23) 开始于: the new stretch can start 5/15/30 minutes or any minute earlier; 时长 in the edit panel
     ctx,pg=fresh(br); pg.goto(BASE); pg.wait_for_timeout(300)
     nowms=pg.evaluate('Date.now()'); M=60000
