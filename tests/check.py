@@ -552,6 +552,9 @@ with sync_playwright() as p:
         if q['op']=='shift':
             sh.append(q); return route.fulfill(status=200,content_type='application/json',headers=HDR,body=json.dumps({'ok':True,'moved':1,'rows':[dict(ROWS2[0],end=datetime.datetime.fromtimestamp(q['end']/1000,datetime.timezone.utc).isoformat(),done=q['done']),ROWS2[1]]}))
         if q['op']=='set': return route.fulfill(status=200,content_type='application/json',headers=HDR,body=json.dumps({'ok':True,'done':q['done']}))
+        if q['op']=='pull':
+            sh.append(q); r1=dict(ROWS2[1],start=datetime.datetime.fromtimestamp(q['start']/1000,datetime.timezone.utc).isoformat())
+            return route.fulfill(status=200,content_type='application/json',headers=HDR,body=json.dumps({'ok':True,'moved':1,'dropped':0,'rows':[dict(ROWS2[0],done=True),r1]}))
         return route.fulfill(status=200,content_type='application/json',headers=HDR,body=json.dumps({'ok':True,'rows':ROWS2}))
     ctx,pg=fresh(br); pg.route('https://relay.test/**',prelay2); pg.goto(BASE); pg.wait_for_timeout(300)
     pg.evaluate("localStorage.setItem('tt.sync',JSON.stringify({url:'https://relay.test/x?k=1',pending:{},last:0,err:''}))")
@@ -563,7 +566,7 @@ with sync_playwright() as p:
     ok(('已超时 20 分' in pg.locator('#now-slot .ovq').inner_text() or '已超时 21 分' in pg.locator('#now-slot .ovq').inner_text()) and pg.locator('#now-slot .ptime').inner_text().count('超时')==0,'says how late only in the small grey line above the buttons',pg.locator('#now-slot').inner_text())
     c=pg.evaluate("getComputedStyle(document.querySelector('#now-slot .ovq')).color"); m=pg.evaluate("getComputedStyle(document.querySelector('#now-slot .what')).color"); ok(c!=m,'that line is muted, not red or bold',c)
     pg.locator('#ov-more').click(); pg.wait_for_timeout(700)
-    ok(len(sh)==1 and sh[0]['id']=='d'*32 and sh[0]['done']==False and sh[0]['shift']==True and sh[0]['end']>nowms+29*M and sh[0]['end']%(15*M)==0,'还在继续 moves its end to a quarter hour 30+ minutes ahead and pushes the rest',sh)
+    ok(len(sh)==1 and sh[0]['id']=='d'*32 and sh[0]['done']==False and sh[0]['shift']==True and sh[0]['end']>nowms+24*M and sh[0]['end']<=nowms+31*M and sh[0]['end']%(5*M)==0,'还在继续 moves its end to within 30 minutes of now (5-minute step) and pushes the rest',sh)
     ok(pg.locator('#ov-more').count()==0 and pg.locator('#now-slot .btn.do').inner_text()=='完成','after extending, the card is back to 完成 / 跳过')
     ok('顺延' in pg.locator('#toast').inner_text(),'toast says the rest moved',pg.locator('#toast').inner_text())
     pg.goto(BASE); pg.wait_for_timeout(1900)
@@ -575,6 +578,12 @@ with sync_playwright() as p:
     pg.goto(BASE); pg.wait_for_timeout(1900)
     pg.locator('#ov-next').click(); pg.wait_for_timeout(700)
     ok(len(sh)==2 and '交流酒会' in pg.locator('#now-slot').inner_text(),'切到下一段 marks it done and moves on without touching times')
+    # 1.28: the next stretch is still 10 minutes away -> 下一段 + 现在开始 pulls it to now
+    ok('下一段' in pg.locator('#now-slot .ptime').inner_text() and pg.locator('#pl-now').inner_text()=='现在开始','a stretch that has not started yet says 下一段 and offers 现在开始',pg.locator('#now-slot').inner_text())
+    pg.locator('#pl-now').click(); pg.wait_for_timeout(700)
+    ok(len(sh)==3 and sh[2]['op']=='pull' and sh[2]['id']=='e'*32 and abs(sh[2]['start']-nowms)<2*M,'现在开始 asks to pull it to now',sh[-1])
+    ok(pg.locator('#pl-now').count()==0 and pg.locator('#now-slot .btn.do').inner_text()=='完成' and '当前' in pg.locator('#now-slot .ptime').inner_text(),'then it is the current stretch with 完成 / 跳过',pg.locator('#now-slot').inner_text())
+    ROWS2[0]['done']=False
     pg.set_viewport_size({'width':320,'height':640}); pg.goto(BASE); pg.wait_for_timeout(1900)
     ok(pg.evaluate('document.documentElement.scrollWidth<=320'),'the three-way card fits 320 px')
     ok(not [e for e in pg._errs if 'ERR_FAILED' not in e and 'Failed to load resource' not in e],'no errors (16b)',pg._errs)
