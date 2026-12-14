@@ -283,7 +283,15 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 .aibar input{flex:1;min-width:0;height:44px;border:0;border-radius:12px;background:var(--surface);color:var(--ink);font:inherit;padding:0 14px;-webkit-appearance:none;appearance:none}
 .aibar input::placeholder{color:var(--mute);opacity:1}
 .aibar input:focus{outline:2px solid var(--hair)}
-.aibar .btn{flex:none;min-width:56px;min-height:44px;padding:0 16px}
+.aibar .btn{flex:none;min-width:64px;min-height:44px;padding:0 16px}
+.aiwait{font-size:0.8235rem;color:var(--mute);margin:-4px 2px 10px}
+.aires{background:var(--surface);border-radius:14px;padding:12px 14px;margin:0 0 10px}
+.aires .airep{overflow-wrap:anywhere}
+.aires ul{margin:8px 0 0;padding:0;list-style:none;font-size:0.8824rem;color:var(--mute)}
+.aires li{padding:2px 0;overflow-wrap:anywhere}
+.aires .acts{display:flex;gap:8px;margin-top:10px}
+.aires .acts .btn{flex:1;min-height:44px;padding:0 12px}
+.prow.chg .pwhen{color:var(--ink);font-weight:600}
 .tbs{display:flex;align-items:center;gap:8px}
 .btn.tb.gear{padding:7px 9px}
 .gear svg{width:20px;height:20px;display:block;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
@@ -322,7 +330,7 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 (function(){var r=document.documentElement,f=parseFloat(getComputedStyle(r).fontSize)||17;if(f>24)r.style.fontSize='24px';else if(f<15)r.style.fontSize='15px';})();
 (function(){
 'use strict';
-var APP_VERSION='1.24 · 2026-12-14';
+var APP_VERSION='1.25 · 2026-12-14';
 var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=4;
 /* dark enough that white text on a filled tile stays readable */
 /* each activity colour is a pair: the first is used for marks in charts, the pair makes a gradient on the
@@ -674,7 +682,7 @@ function planList(now){
   var n=0,box=el('section',{class:'group',id:'plan-list'}),c=curRow();
   plan.rows.forEach(function(r){
     if(handled(r))n++;
-    box.appendChild(el('button',{class:'row prow'+(handled(r)?' did':''),type:'button',onclick:function(){openPlan(r.id);}},
+    box.appendChild(el('button',{class:'row prow'+(handled(r)?' did':'')+(aiRes&&aiRes.ids[r.id]?' chg':''),type:'button',onclick:function(){openPlan(r.id);}},
       el('span',{class:'pwhen',text:hm(r.s)+(r.e?'–'+hm(r.e):'')}),
       el('span',{class:'what'},r===c?el('b',{class:'nowtag',text:'当前'}):null,r.name),
       el('span',{class:'val',text:r.done?'已完成':r.skip?'已跳过':''})));
@@ -686,10 +694,32 @@ function planList(now){
    just sends the sentence, shows the answer and offers to undo it. */
 var aiBusy=false, aiDraft='', aiRes=null;
 function aiBar(){
-  var inp=el('input',{id:'ai-text',type:'text',value:aiDraft,placeholder:aiBusy?'正在重排…':'一句话改安排',maxlength:'300','aria-label':'一句话改安排',enterkeyhint:'send',autocomplete:'off',disabled:aiBusy});
+  var inp=el('input',{id:'ai-text',type:'text',value:aiDraft,placeholder:aiBusy?'AI 正在调整…':'一句话让 AI 调整安排',maxlength:'300','aria-label':'一句话让 AI 调整安排',enterkeyhint:'send',autocomplete:'off',disabled:aiBusy});
   inp.addEventListener('input',function(){aiDraft=inp.value;});
-  return el('form',{class:'aibar',id:'ai-bar',onsubmit:function(ev){ev.preventDefault();aiSend(inp.value);}},inp,
-    el('button',{class:'btn',type:'submit',id:'ai-go',text:aiBusy?'…':'排',disabled:aiBusy,'aria-label':'让 AI 重排'}));
+  return [el('form',{class:'aibar',id:'ai-bar',onsubmit:function(ev){ev.preventDefault();aiSend(inp.value);}},inp,
+    el('button',{class:'btn',type:'submit',id:'ai-go',text:aiBusy?'调整中':'调整',disabled:aiBusy,'aria-label':'让 AI 调整安排'})),
+    aiBusy?el('div',{class:'aiwait',id:'ai-wait',text:'AI 正在按你这句话调整，通常几秒'}):null,
+    aiRes?aiCard():null];
+}
+/* the answer stays on the page (no panel to close): what the AI said, which stretches changed, 撤销 and 好 */
+function aiCard(){
+  return el('section',{class:'aires',id:'ai-res'},
+    el('div',{class:'airep',id:'ai-reply',text:aiRes.reply}),
+    aiRes.changes.length?el('ul',{id:'ai-changes'},aiRes.changes.map(function(t){return el('li',{text:t});})):null,
+    el('div',{class:'acts'},
+      aiRes.undo?el('button',{class:'btn',type:'button',id:'ai-undo',text:'撤销',onclick:function(){aiSend('',true);}}):null,
+      el('button',{class:'btn',type:'button',id:'ai-ok',text:'好',onclick:function(){aiRes=null;render();}})));
+}
+function span_(r){return hm(r.s)+(r.e?'–'+hm(r.e):'');}
+/* what moved between two lists of stretches, one short line each */
+function aiDiff(before,after){
+  var was={},out=[],ids={};before.forEach(function(r){was[r.id]=r;});
+  after.forEach(function(r){var o=was[r.id];
+    if(!o){out.push('新增 '+r.name+' '+span_(r));ids[r.id]=1;}
+    else if(o.s!==r.s||o.e!==r.e||o.name!==r.name){out.push(r.name+' '+span_(o)+' → '+span_(r));ids[r.id]=1;}
+    delete was[r.id];});
+  Object.keys(was).forEach(function(id){out.push('去掉 '+was[id].name);});
+  return {changes:out.slice(0,12),ids:ids};
 }
 function aiApply(res){
   if(Array.isArray(res.rows)){
@@ -703,20 +733,16 @@ function aiSend(text,undo){
   if(aiBusy||!sync.url||(!undo&&!text))return;
   if(navigator.onLine===false){toast('没有网络，连上后再说');return;}
   var a=document.activeElement;if(a&&a.blur)a.blur();
-  aiBusy=true;render();
+  var before=plan.rows.map(function(r){return {id:r.id,name:r.name,s:r.s,e:r.e};});
+  aiBusy=true;if(undo)aiRes=null;render();
   planCall(sync.url,undo?{op:'undo'}:{op:'ai',text:text,now:Date.now()}).then(function(res){
     aiBusy=false;
-    if(!res||!res.ok){render();toast(res&&res.reply?res.reply:'没排成'+(res&&res.why?'（'+res.why+'）':''));return;}
+    if(!res||!res.ok){render();toast(res&&res.reply?res.reply:'没调整成'+(res&&res.why?'（'+res.why+'）':''));return;}
     aiApply(res);
-    if(undo){aiRes=null;render();toast('已撤销这次重排');return;}
-    aiDraft='';aiRes={reply:String(res.reply||'已重排').slice(0,1200),undo:!!res.undo};render();
+    if(undo){aiRes=null;render();toast('已撤销这次调整');return;}
+    var d=aiDiff(before,plan.rows);
+    aiDraft='';aiRes={reply:String(res.reply||'已调整').slice(0,1200),undo:!!res.undo,changes:d.changes,ids:d.ids};render();
   }).catch(function(){aiBusy=false;render();toast('没连上，稍后再试');});
-}
-function aiSheet(){
-  return el('div',{class:'sheet',id:'ai-sheet',role:'dialog','aria-modal':'true','aria-labelledby':'sheet-title'},
-    shead('已重排',null,el('span'),el('button',{class:'btn tb primary',type:'button',text:'好',onclick:function(){closeSheet();}})),
-    el('div',{class:'pbody',id:'ai-reply',text:aiRes.reply}),
-    aiRes.undo?el('button',{class:'btn pdo',type:'button',id:'ai-undo',text:'撤销这次',onclick:function(){closeSheet(function(){aiSend('',true);});}}):null);
 }
 /* the panel of one stretch: the whole plan, what was really recorded in that time (from this phone's records), and one big button */
 function planSheet(){
@@ -1513,7 +1539,7 @@ function dismiss(sheet){
   closeSheet();
 }
 function renderSheet(){
-  var o=document.getElementById('overlay'),card=editing?editSheet():checkin?checkinSheet():exporting?exportSheet():syncEdit?syncSheet():itemEdit?itemSheet():snapView?snapSheet():planOpen?planSheet():aiRes?aiSheet():null;
+  var o=document.getElementById('overlay'),card=editing?editSheet():checkin?checkinSheet():exporting?exportSheet():syncEdit?syncSheet():itemEdit?itemSheet():snapView?snapSheet():planOpen?planSheet():null;
   if(!card){o.textContent='';sheetShown=false;return;}
   var first=!sheetShown;
   var sc=el('div',{class:'scrim'+(sheetShown?' still':''),onclick:function(ev){if(ev.target===sc)dismiss(card);}},card);
@@ -1544,7 +1570,7 @@ function pullToClose(sheet){
 function closeSheet(after){
   if(closing)return;
   var sc=document.querySelector('#overlay .scrim');
-  function done(){closing=false;openState=null;discardArmed=false;planOpen=null;aiRes=null;editing=null;checkin=null;exporting=null;syncEdit=false;itemEdit=null;snapView=false;confirmSnap=-1;confirmDel=false;render();if(after)after();applyUpdate();}
+  function done(){closing=false;openState=null;discardArmed=false;planOpen=null;editing=null;checkin=null;exporting=null;syncEdit=false;itemEdit=null;snapView=false;confirmSnap=-1;confirmDel=false;render();if(after)after();applyUpdate();}
   if(!sc||reduced()){done();return;}
   closing=true;sc.classList.add('out');setTimeout(done,180);
 }
@@ -1556,7 +1582,7 @@ function render(){
   nodes.forEach(function(n){m.appendChild(n);});
   m.appendChild(el('div',{class:'status',id:'status'}));
   renderStatus();renderTabs();
-  if(!sheetShown||(!planOpen&&!aiRes&&!editing&&!checkin&&!exporting&&!syncEdit&&!itemEdit&&!snapView))renderSheet();
+  if(!sheetShown||(!planOpen&&!editing&&!checkin&&!exporting&&!syncEdit&&!itemEdit&&!snapView))renderSheet();
   m.scrollTop=changed?0:top;
   if(changed){m.classList.remove('enter');void m.offsetWidth;m.classList.add('enter');lastView=view;}
   var r=running();document.title=r?itemOf(r.k).name+' · 时间记录':'时间记录';
@@ -1567,7 +1593,7 @@ function tick(){
   if(c)paintClock(c,r?now-r.s:idle?now-idle:0);
 }
 /* nothing is redrawn or reloaded under a sheet, the settings page, or a field that is being typed in or picked from */
-function quiet(){var f=document.activeElement;return !planOpen&&!aiRes&&!editing&&!checkin&&!exporting&&!syncEdit&&!itemEdit&&!snapView&&view!=='setup'&&!(f&&/^(INPUT|SELECT|TEXTAREA)$/.test(f.tagName));}
+function quiet(){var f=document.activeElement;return !planOpen&&!editing&&!checkin&&!exporting&&!syncEdit&&!itemEdit&&!snapView&&view!=='setup'&&!(f&&/^(INPUT|SELECT|TEXTAREA)$/.test(f.tagName));}
 function homeScreen(){try{return navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;}catch(err){return false;}}
 /* a newer copy has been fetched: switch to it at a moment when nothing is being typed or edited */
 var updateReady=null;
