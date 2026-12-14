@@ -271,6 +271,15 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 .sheet .frow .pv{margin-left:auto;color:var(--mute);font-variant-numeric:tabular-nums}
 .sheet .frow.none{color:var(--mute)}
 .btn.pdo{width:100%;min-height:58px;font-size:1.0588rem;flex:none}
+.aibar{display:flex;gap:8px;margin:0 0 10px}
+.cback{display:flex;flex-direction:column;gap:8px;flex:none}
+.frow .unit{flex:none;margin-left:-6px;color:var(--mute)}
+.frow input[type=number]::-webkit-inner-spin-button,.frow input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.frow input[type=number]{-moz-appearance:textfield}
+.aibar input{flex:1;min-width:0;height:44px;border:0;border-radius:12px;background:var(--surface);color:var(--ink);font:inherit;padding:0 14px;-webkit-appearance:none;appearance:none}
+.aibar input::placeholder{color:var(--mute);opacity:1}
+.aibar input:focus{outline:2px solid var(--hair)}
+.aibar .btn{flex:none;min-width:56px;min-height:44px;padding:0 16px}
 .tbs{display:flex;align-items:center;gap:8px}
 .btn.tb.gear{padding:7px 9px}
 .gear svg{width:20px;height:20px;display:block;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
@@ -309,7 +318,7 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 (function(){var r=document.documentElement,f=parseFloat(getComputedStyle(r).fontSize)||17;if(f>24)r.style.fontSize='24px';else if(f<15)r.style.fontSize='15px';})();
 (function(){
 'use strict';
-var APP_VERSION='1.22.1 · 2026-12-12';
+var APP_VERSION='1.23 · 2026-12-14';
 var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=4;
 /* dark enough that white text on a filled tile stays readable */
 /* each activity colour is a pair: the first is used for marks in charts, the pair makes a gradient on the
@@ -662,7 +671,44 @@ function planList(now){
       el('span',{class:'what'},cur?el('b',{class:'nowtag',text:'现在'}):null,r.name),
       el('span',{class:'val',text:r.done?'已做完':''})));
   });
-  return [el('section',null,el('h2',null,'安排 ',el('span',{id:'plan-count',text:n+'/'+plan.rows.length})),box)];
+  return [el('section',null,el('h2',null,'安排 ',el('span',{id:'plan-count',text:n+'/'+plan.rows.length})),aiBar(),box)];
+}
+/* One sentence to the relay ("我刚起床，后面往后挪"); the relay asks an AI to move the rest of the day and answers
+   {ok, reply, rows, undo}. Typing or the keyboard's dictation both work. Only the relay knows any AI: the page
+   just sends the sentence, shows the answer and offers to undo it. */
+var aiBusy=false, aiDraft='', aiRes=null;
+function aiBar(){
+  var inp=el('input',{id:'ai-text',type:'text',value:aiDraft,placeholder:aiBusy?'正在重排…':'一句话改安排',maxlength:'300','aria-label':'一句话改安排',enterkeyhint:'send',autocomplete:'off',disabled:aiBusy});
+  inp.addEventListener('input',function(){aiDraft=inp.value;});
+  return el('form',{class:'aibar',id:'ai-bar',onsubmit:function(ev){ev.preventDefault();aiSend(inp.value);}},inp,
+    el('button',{class:'btn',type:'submit',id:'ai-go',text:aiBusy?'…':'排',disabled:aiBusy,'aria-label':'让 AI 重排'}));
+}
+function aiApply(res){
+  if(Array.isArray(res.rows)){
+    plan.rows=res.rows.map(planRow).filter(function(r){return r.id;}).sort(function(a,b){return a.s-b.s;});
+    plan.rows.forEach(function(r){var p=plan.pending[r.id];if(p)r.done=!!p.done;});
+    plan.at=Date.now();savePlan();
+  }
+}
+function aiSend(text,undo){
+  text=String(text||'').trim();loadSync();
+  if(aiBusy||!sync.url||(!undo&&!text))return;
+  if(navigator.onLine===false){toast('没有网络，连上后再说');return;}
+  var a=document.activeElement;if(a&&a.blur)a.blur();
+  aiBusy=true;render();
+  planCall(sync.url,undo?{op:'undo'}:{op:'ai',text:text,now:Date.now()}).then(function(res){
+    aiBusy=false;
+    if(!res||!res.ok){render();toast(res&&res.reply?res.reply:'没排成'+(res&&res.why?'（'+res.why+'）':''));return;}
+    aiApply(res);
+    if(undo){aiRes=null;render();toast('已撤销这次重排');return;}
+    aiDraft='';aiRes={reply:String(res.reply||'已重排').slice(0,1200),undo:!!res.undo};render();
+  }).catch(function(){aiBusy=false;render();toast('没连上，稍后再试');});
+}
+function aiSheet(){
+  return el('div',{class:'sheet',id:'ai-sheet',role:'dialog','aria-modal':'true','aria-labelledby':'sheet-title'},
+    shead('已重排',null,el('span'),el('button',{class:'btn tb primary',type:'button',text:'好',onclick:function(){closeSheet();}})),
+    el('div',{class:'pbody',id:'ai-reply',text:aiRes.reply}),
+    aiRes.undo?el('button',{class:'btn pdo',type:'button',id:'ai-undo',text:'撤销这次',onclick:function(){closeSheet(function(){aiSend('',true);});}}):null);
 }
 /* the panel of one stretch: the whole plan, what was really recorded in that time (from this phone's records), and one big button */
 function planSheet(){
@@ -708,16 +754,25 @@ function lastLevel(id,s,f){
   return best&&s-best.e<=12*36e5?best[f]:0;
 }
 function carried(id,s){var en=lastLevel(id,s,'en'),hp=lastLevel(id,s,'hp');return {en:en,en0:en,hp:hp,hp0:hp};}
-function askAbout(e){
+function askAbout(e,next){
   if(!askState||!e||e.e==null||e.en||e.hp)return;
-  checkin=Object.assign({id:e.id},carried(e.id,e.s));
+  checkin=Object.assign({id:e.id,t0:e.e,next:next||null,back:0},carried(e.id,e.s));
+}
+/* 开始于: the new stretch really began a little earlier. Moves the shared edge of the two stretches back,
+   never past the start of the one that just ended. */
+function backfill(at){
+  var c=checkin,p=entryOf(c.id),n=c.next?entryOf(c.next):null,err=document.getElementById('c-err');
+  if(!p||!n||n.s!==p.e)return;
+  if(isNaN(at)||at>c.t0)at=c.t0;
+  if(at<=p.s){if(err)err.textContent='不能早于上一段的开始（'+hm(p.s)+'）。';return;}
+  p.e=at;n.s=at;c.back=Math.round((c.t0-at)/60000);persist();render();renderSheet();
 }
 function startItem(id){
   var now=Date.now(),r=running();
   if(r&&r.k===id){toast('正在记录「'+itemOf(id).name+'」');return;}
   if(r)r.e=now;
-  entries.push({id:uid(),k:id,s:now,e:null});
-  persist();askAbout(r);render();
+  var nid=uid();entries.push({id:nid,k:id,s:now,e:null});
+  persist();askAbout(r,nid);render();
   var m=document.getElementById('main');if(m)m.scrollTop=0;
 }
 function piece(o,s,e){var p={id:uid(),k:o.k,s:s,e:e};if(o.n)p.n=o.n;return copyMood(o,p);}
@@ -1366,12 +1421,21 @@ function rateRow(label,obj,key,color){
 function editSheet(){
   var f=editing,sel=el('select',{id:'f-item'});
   items.forEach(function(it){if((it.hidden||it.gone)&&it.id!==f.k)return;var op=el('option',{value:it.id,text:it.group===it.name?it.name:it.group+' / '+it.name});if(it.id===f.k)op.selected=true;sel.appendChild(op);});
-  var st=el('input',{id:'f-start',type:'datetime-local',value:toInput(f.s)});
-  var en=f.live?null:el('input',{id:'f-end',type:'datetime-local',value:f.e!=null?toInput(f.e):toInput(Date.now())});
+  var st=el('input',{id:'f-start',type:'datetime-local',step:'60',value:toInput(f.s)});
+  var en=f.live?null:el('input',{id:'f-end',type:'datetime-local',step:'60',value:f.e!=null?toInput(f.e):toInput(Date.now())});
+  /* 时长 in minutes: start + 时长 gives the end; moving the end changes 时长; the three always agree */
+  var du=f.live?null:el('input',{id:'f-dur',type:'number',inputmode:'numeric',min:'1',step:'1',value:''});
+  function durSync(){var a=fromInput(st.value),b=fromInput(en.value);du.value=!isNaN(a)&&!isNaN(b)&&b>a?String(Math.round((b-a)/60000)):'';}
+  if(du){
+    durSync();
+    st.addEventListener('input',function(){var a=fromInput(st.value),m=parseInt(du.value,10);if(!isNaN(a)&&m>0)en.value=toInput(a+m*60000);else durSync();});
+    en.addEventListener('input',durSync);
+    du.addEventListener('input',function(){var a=fromInput(st.value),m=parseInt(du.value,10);if(!isNaN(a)&&m>0&&m<=24*60)en.value=toInput(a+m*60000);});
+  }
   var del=f.id?el('button',{class:'btn danger del',type:'button',text:'删除这一段',onclick:function(){deleteEdit();}}):null;
   return el('div',{class:'sheet',role:'dialog','aria-modal':'true','aria-labelledby':'sheet-title'},
     shead(f.id?'修改这一段':'补录一段',null,tbBack(),tbGo(f.id?'保存':'添加',saveEdit)),
-    el('div',{class:'form'},frow('项目',sel,'f-item'),frow('开始',st,'f-start'),en?frow('结束',en,'f-end'):null),
+    el('div',{class:'form'},frow('项目',sel,'f-item'),frow('开始',st,'f-start'),du?frow('时长',du,'f-dur',el('span',{class:'unit',text:'分'})):null,en?frow('结束',en,'f-end'):null),
     f.live?null:rateRow('精力',f,'en',colorOf(f.k)),f.live?null:rateRow('开心',f,'hp',colorOf(f.k)),
     el('div',{class:'form'},el('div',{class:'frow'},el('input',{id:'f-note',class:'left',type:'text',value:f.n||'',maxlength:'200',placeholder:'备注','aria-label':'备注'}))),
     el('div',{class:'err',id:'f-err',role:'alert'}),
@@ -1382,8 +1446,25 @@ function checkinSheet(){
   if(!e||e.e==null){checkin=null;return null;}
   return el('div',{class:'sheet',id:'checkin',role:'dialog','aria-modal':'true','aria-labelledby':'sheet-title'},
     shead(itemOf(e.k).name+' 结束了',hm(e.s)+'–'+hm(e.e)+'，'+durText(e.e-e.s),tbBack('跳过'),tbGo('记下',saveCheckin)),
+    startedRow(c,e),
     rateRow('精力',c,'en',colorOf(e.k)),rateRow('开心',c,'hp',colorOf(e.k)),
     el('div',{class:'form'},el('div',{class:'frow'},el('input',{id:'c-note',class:'left',type:'text',value:e.n||'',maxlength:'200',placeholder:'备注','aria-label':'备注'}))));
+}
+function startedRow(c,e){
+  var n=c.next?entryOf(c.next):null;
+  if(!n||n.s!==e.e||!c.t0)return null;
+  var seg=el('div',{class:'seg',role:'group','aria-label':itemOf(n.k).name+' 开始于',id:'c-back'});
+  [0,5,15,30].forEach(function(m){
+    seg.appendChild(el('button',{type:'button','aria-pressed':c.back===m?'true':'false',text:m?m+' 分前':'现在',onclick:function(){backfill(c.t0-m*60000);}}));
+  });
+  var t=el('input',{id:'c-at',type:'time',step:'60',value:pad(new Date(n.s).getHours())+':'+pad(new Date(n.s).getMinutes())});
+  t.addEventListener('change',function(){
+    var v=/^(\d\d):(\d\d)/.exec(t.value);if(!v)return;
+    var d=new Date(c.t0);d.setHours(+v[1],+v[2],0,0);var at=d.getTime();if(at>c.t0)at-=864e5;
+    backfill(at);
+  });
+  return el('div',{class:'cback'},el('h2',{text:itemOf(n.k).name+' 开始于'}),seg,
+    el('div',{class:'form'},frow('钟点',t,'c-at')),el('div',{class:'err',id:'c-err',role:'alert'}));
 }
 /* the range shown on the statistics page, as text or as a file. Every stretch, or one line per day; long ranges start on the short form */
 function exportSheet(){
@@ -1422,7 +1503,7 @@ function dismiss(sheet){
   closeSheet();
 }
 function renderSheet(){
-  var o=document.getElementById('overlay'),card=editing?editSheet():checkin?checkinSheet():exporting?exportSheet():syncEdit?syncSheet():itemEdit?itemSheet():snapView?snapSheet():planOpen?planSheet():null;
+  var o=document.getElementById('overlay'),card=editing?editSheet():checkin?checkinSheet():exporting?exportSheet():syncEdit?syncSheet():itemEdit?itemSheet():snapView?snapSheet():planOpen?planSheet():aiRes?aiSheet():null;
   if(!card){o.textContent='';sheetShown=false;return;}
   var first=!sheetShown;
   var sc=el('div',{class:'scrim'+(sheetShown?' still':''),onclick:function(ev){if(ev.target===sc)dismiss(card);}},card);
@@ -1453,7 +1534,7 @@ function pullToClose(sheet){
 function closeSheet(after){
   if(closing)return;
   var sc=document.querySelector('#overlay .scrim');
-  function done(){closing=false;openState=null;discardArmed=false;planOpen=null;editing=null;checkin=null;exporting=null;syncEdit=false;itemEdit=null;snapView=false;confirmSnap=-1;confirmDel=false;render();if(after)after();applyUpdate();}
+  function done(){closing=false;openState=null;discardArmed=false;planOpen=null;aiRes=null;editing=null;checkin=null;exporting=null;syncEdit=false;itemEdit=null;snapView=false;confirmSnap=-1;confirmDel=false;render();if(after)after();applyUpdate();}
   if(!sc||reduced()){done();return;}
   closing=true;sc.classList.add('out');setTimeout(done,180);
 }
@@ -1465,7 +1546,7 @@ function render(){
   nodes.forEach(function(n){m.appendChild(n);});
   m.appendChild(el('div',{class:'status',id:'status'}));
   renderStatus();renderTabs();
-  if(!sheetShown||(!planOpen&&!editing&&!checkin&&!exporting&&!syncEdit&&!itemEdit&&!snapView))renderSheet();
+  if(!sheetShown||(!planOpen&&!aiRes&&!editing&&!checkin&&!exporting&&!syncEdit&&!itemEdit&&!snapView))renderSheet();
   m.scrollTop=changed?0:top;
   if(changed){m.classList.remove('enter');void m.offsetWidth;m.classList.add('enter');lastView=view;}
   var r=running();document.title=r?itemOf(r.k).name+' · 时间记录':'时间记录';
@@ -1476,7 +1557,7 @@ function tick(){
   if(c)paintClock(c,r?now-r.s:idle?now-idle:0);
 }
 /* nothing is redrawn or reloaded under a sheet, the settings page, or a field that is being typed in or picked from */
-function quiet(){var f=document.activeElement;return !planOpen&&!editing&&!checkin&&!exporting&&!syncEdit&&!itemEdit&&!snapView&&view!=='setup'&&!(f&&/^(INPUT|SELECT|TEXTAREA)$/.test(f.tagName));}
+function quiet(){var f=document.activeElement;return !planOpen&&!aiRes&&!editing&&!checkin&&!exporting&&!syncEdit&&!itemEdit&&!snapView&&view!=='setup'&&!(f&&/^(INPUT|SELECT|TEXTAREA)$/.test(f.tagName));}
 function homeScreen(){try{return navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;}catch(err){return false;}}
 /* a newer copy has been fetched: switch to it at a moment when nothing is being typed or edited */
 var updateReady=null;
