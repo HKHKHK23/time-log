@@ -487,7 +487,7 @@ with sync_playwright() as p:
     ok('晨间' in pg.locator('#now-slot').inner_text() and '超时 2 小时' in pg.locator('#now-slot').inner_text(),'a stretch long over but not tapped stays current',pg.locator('#now-slot').inner_text())
     pg.evaluate("window.dispatchEvent(new Event('focus'))"); pg.wait_for_timeout(300)
     ok('晨间' in pg.locator('#now-slot').inner_text(),'and stays after a refresh of the page')
-    pg.locator('#now-slot .btn.do').click(); pg.wait_for_timeout(700)
+    pg.locator('#ov-next').click(); pg.wait_for_timeout(700)
     ok('专业课 1' in pg.locator('#now-slot').inner_text(),'only a tap moves on')
     # actual minutes: records computed from this phone, clipped to the stretch (-30 .. +30 min around now)
     nowms=pg.evaluate('Date.now()'); M=60000
@@ -541,6 +541,42 @@ with sync_playwright() as p:
     prow(pg,'晚饭').click(); pg.wait_for_timeout(450)
     ok(pg.evaluate('document.documentElement.scrollWidth<=320 && document.querySelector("#plan-sheet").scrollWidth<=document.querySelector("#plan-sheet").clientWidth'),'panel fits 320 px')
     ok(not [e for e in pg._errs if 'ERR_FAILED' not in e and 'Failed to load resource' not in e],'no errors (16)',pg._errs); ctx.close()
+    # 16b. (1.26) a stretch 15+ minutes past its end asks once, three ways, with no AI; a long record inside the plan is not warned about
+    ROWS2=[{'id':'d'*32,'name':'RNA会议','plan':'','start':iso(-540),'end':iso(-20),'done':False,'level':'固定'},
+           {'id':'e'*32,'name':'交流酒会','plan':'','start':iso(10),'end':iso(70),'done':False}]
+    sh=[]
+    def prelay2(route):
+        b=json.loads(route.request.post_data or '{}')
+        if 'plan' not in b: return route.fulfill(status=200,content_type='application/json',headers=HDR,body='{"ok":true}')
+        q=b['plan']
+        if q['op']=='shift':
+            sh.append(q); return route.fulfill(status=200,content_type='application/json',headers=HDR,body=json.dumps({'ok':True,'moved':1,'rows':[dict(ROWS2[0],end=datetime.datetime.fromtimestamp(q['end']/1000,datetime.timezone.utc).isoformat(),done=q['done']),ROWS2[1]]}))
+        if q['op']=='set': return route.fulfill(status=200,content_type='application/json',headers=HDR,body=json.dumps({'ok':True,'done':q['done']}))
+        return route.fulfill(status=200,content_type='application/json',headers=HDR,body=json.dumps({'ok':True,'rows':ROWS2}))
+    ctx,pg=fresh(br); pg.route('https://relay.test/**',prelay2); pg.goto(BASE); pg.wait_for_timeout(300)
+    pg.evaluate("localStorage.setItem('tt.sync',JSON.stringify({url:'https://relay.test/x?k=1',pending:{},last:0,err:''}))")
+    nowms=pg.evaluate('Date.now()'); M=60000; items=pg.evaluate('window.__tt.items().map(i=>i.id)')
+    seed(pg,{'v':4,'items':None,'days':{pg.evaluate('t=>window.__tt.dkey(t)',nowms-530*M):{'u':1,'e':[{'id':'q1','k':items[1],'s':nowms-530*M,'e':None}]}}})
+    pg.goto(BASE); pg.wait_for_timeout(1900)
+    ok(pg.locator('#long-hint').count()==0,'9 hours on a record that began with the current stretch: no 已经连续 warning')
+    ok(pg.locator('#now-slot .btn').all_inner_texts()[1:]==['已结束于…','切到下一段'] and pg.locator('#ov-more').inner_text().startswith('还在继续，延到 '),'20 minutes past its end: three choices',pg.locator('#now-slot .btn').all_inner_texts())
+    ok('超时 20 分' in pg.locator('#now-slot').inner_text() or '超时 21 分' in pg.locator('#now-slot').inner_text(),'and says how late',pg.locator('#now-slot').inner_text())
+    pg.locator('#ov-more').click(); pg.wait_for_timeout(700)
+    ok(len(sh)==1 and sh[0]['id']=='d'*32 and sh[0]['done']==False and sh[0]['shift']==True and sh[0]['end']>nowms+29*M and sh[0]['end']%(15*M)==0,'还在继续 moves its end to a quarter hour 30+ minutes ahead and pushes the rest',sh)
+    ok(pg.locator('#ov-more').count()==0 and pg.locator('#now-slot .btn.do').inner_text()=='完成','after extending, the card is back to 完成 / 跳过')
+    ok('顺延' in pg.locator('#toast').inner_text(),'toast says the rest moved',pg.locator('#toast').inner_text())
+    pg.goto(BASE); pg.wait_for_timeout(1900)
+    pg.locator('#ov-ended').click(); pg.wait_for_timeout(200)
+    ok(pg.locator('#ov-time').count()==1,'已结束于… asks for the time')
+    t=pg.evaluate("(()=>{const d=new Date(Date.now()-10*60000);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')})()")
+    pg.fill('#ov-time',t); pg.locator('#ov-ok').click(); pg.wait_for_timeout(700)
+    ok(len(sh)==2 and sh[1]['done']==True and sh[1]['shift']==True and abs(sh[1]['end']-(nowms-10*M))<2*M,'and records that end, done, pushing the rest',sh[-1])
+    pg.goto(BASE); pg.wait_for_timeout(1900)
+    pg.locator('#ov-next').click(); pg.wait_for_timeout(700)
+    ok(len(sh)==2 and '交流酒会' in pg.locator('#now-slot').inner_text(),'切到下一段 marks it done and moves on without touching times')
+    pg.set_viewport_size({'width':320,'height':640}); pg.goto(BASE); pg.wait_for_timeout(1900)
+    ok(pg.evaluate('document.documentElement.scrollWidth<=320'),'the three-way card fits 320 px')
+    ok(not [e for e in pg._errs if 'ERR_FAILED' not in e and 'Failed to load resource' not in e],'no errors (16b)',pg._errs); ctx.close()
     # 17. (1.23) 开始于: the new stretch can start 5/15/30 minutes or any minute earlier; 时长 in the edit panel
     ctx,pg=fresh(br); pg.goto(BASE); pg.wait_for_timeout(300)
     nowms=pg.evaluate('Date.now()'); M=60000
