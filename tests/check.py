@@ -484,7 +484,7 @@ with sync_playwright() as p:
     ok(psets()[-1]=={'op':'set','id':'c'*32,'done':False,'skip':False},'撤销跳过 is sent',psets()[-1])
     # no jumping by the clock: an earlier stretch that was never tapped stays current, and says how late it is
     prow(pg,'晨间').click(); pg.wait_for_timeout(450); pg.locator('#plan-sheet .pdo').click(); pg.wait_for_timeout(800)
-    ok('晨间' in pg.locator('#now-slot').inner_text() and '超时 2 小时' in pg.locator('#now-slot').inner_text(),'a stretch long over but not tapped stays current',pg.locator('#now-slot').inner_text())
+    ok('晨间' in pg.locator('#now-slot').inner_text() and '已超时 2 小时' in pg.locator('#now-slot').inner_text(),'a stretch long over but not tapped stays current',pg.locator('#now-slot').inner_text())
     pg.evaluate("window.dispatchEvent(new Event('focus'))"); pg.wait_for_timeout(300)
     ok('晨间' in pg.locator('#now-slot').inner_text(),'and stays after a refresh of the page')
     pg.locator('#ov-next').click(); pg.wait_for_timeout(700)
@@ -560,7 +560,8 @@ with sync_playwright() as p:
     pg.goto(BASE); pg.wait_for_timeout(1900)
     ok(pg.locator('#long-hint').count()==0,'9 hours on a record that began with the current stretch: no 已经连续 warning')
     ok(pg.locator('#now-slot .btn').all_inner_texts()[1:]==['已结束于…','切到下一段'] and pg.locator('#ov-more').inner_text().startswith('还在继续，延到 '),'20 minutes past its end: three choices',pg.locator('#now-slot .btn').all_inner_texts())
-    ok('超时 20 分' in pg.locator('#now-slot').inner_text() or '超时 21 分' in pg.locator('#now-slot').inner_text(),'and says how late',pg.locator('#now-slot').inner_text())
+    ok(('已超时 20 分' in pg.locator('#now-slot .ovq').inner_text() or '已超时 21 分' in pg.locator('#now-slot .ovq').inner_text()) and pg.locator('#now-slot .ptime').inner_text().count('超时')==0,'says how late only in the small grey line above the buttons',pg.locator('#now-slot').inner_text())
+    c=pg.evaluate("getComputedStyle(document.querySelector('#now-slot .ovq')).color"); m=pg.evaluate("getComputedStyle(document.querySelector('#now-slot .what')).color"); ok(c!=m,'that line is muted, not red or bold',c)
     pg.locator('#ov-more').click(); pg.wait_for_timeout(700)
     ok(len(sh)==1 and sh[0]['id']=='d'*32 and sh[0]['done']==False and sh[0]['shift']==True and sh[0]['end']>nowms+29*M and sh[0]['end']%(15*M)==0,'还在继续 moves its end to a quarter hour 30+ minutes ahead and pushes the rest',sh)
     ok(pg.locator('#ov-more').count()==0 and pg.locator('#now-slot .btn.do').inner_text()=='完成','after extending, the card is back to 完成 / 跳过')
@@ -576,7 +577,11 @@ with sync_playwright() as p:
     ok(len(sh)==2 and '交流酒会' in pg.locator('#now-slot').inner_text(),'切到下一段 marks it done and moves on without touching times')
     pg.set_viewport_size({'width':320,'height':640}); pg.goto(BASE); pg.wait_for_timeout(1900)
     ok(pg.evaluate('document.documentElement.scrollWidth<=320'),'the three-way card fits 320 px')
-    ok(not [e for e in pg._errs if 'ERR_FAILED' not in e and 'Failed to load resource' not in e],'no errors (16b)',pg._errs); ctx.close()
+    ok(not [e for e in pg._errs if 'ERR_FAILED' not in e and 'Failed to load resource' not in e],'no errors (16b)',pg._errs)
+    # 1.27: within 15 minutes after its end nothing says late
+    ROWS2[0]['end']=iso(-5); pg.goto(BASE); pg.wait_for_timeout(1900)
+    ok('超时' not in pg.locator('#now-slot').inner_text() and pg.locator('#ov-more').count()==0 and pg.locator('#now-slot .btn.do').inner_text()=='完成','5 minutes past its end: no 超时 anywhere, just 完成 / 跳过',pg.locator('#now-slot').inner_text())
+    ctx.close()
     # 17. (1.23) 开始于: the new stretch can start 5/15/30 minutes or any minute earlier; 时长 in the edit panel
     ctx,pg=fresh(br); pg.goto(BASE); pg.wait_for_timeout(300)
     nowms=pg.evaluate('Date.now()'); M=60000
