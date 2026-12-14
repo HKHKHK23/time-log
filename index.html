@@ -260,10 +260,14 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 .ptime{font-size:0.7647rem;color:var(--mute);font-variant-numeric:tabular-nums;display:flex;align-items:center;gap:8px}
 .ptime b,.nowtag{color:var(--ink);font-weight:600}
 .nowtag{margin-right:6px}
-.nowslot{background:var(--surface);border-radius:18px;padding:10px 10px 10px 16px;display:flex;align-items:center;gap:12px;min-height:72px}
+.nowslot{background:var(--surface);border-radius:18px;padding:12px 10px 10px 16px;display:flex;flex-direction:column;gap:10px;min-height:72px}
 .nowslot .txt{flex:1;min-width:0;align-self:stretch;display:flex;flex-direction:column;justify-content:center;text-align:left}
 .nowslot .what{font-size:1rem;font-weight:600;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.nowslot .btn{flex:none;min-height:52px;min-width:92px;padding:0 18px}
+.nowslot .acts{display:flex;gap:8px;margin-left:-6px}
+.nowslot .btn{flex:1;min-height:52px;min-width:88px;padding:0 18px}
+.btn.skip{color:var(--mute)}
+.ptime .late{color:var(--warn);font-weight:500;margin-left:6px}
+.pacts{display:flex;flex-direction:column;gap:8px}
 .prow .pwhen{flex:none;font-size:0.7647rem;color:var(--mute);font-variant-numeric:tabular-nums}
 .prow .what{overflow-wrap:anywhere}
 .prow.did .what,.prow.did .pwhen{color:var(--mute)}
@@ -318,7 +322,7 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 (function(){var r=document.documentElement,f=parseFloat(getComputedStyle(r).fontSize)||17;if(f>24)r.style.fontSize='24px';else if(f<15)r.style.fontSize='15px';})();
 (function(){
 'use strict';
-var APP_VERSION='1.23 · 2026-12-14';
+var APP_VERSION='1.24 · 2026-12-14';
 var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=4;
 /* dark enough that white text on a filled tile stays readable */
 /* each activity colour is a pair: the first is used for marks in charts, the pair makes a gradient on the
@@ -609,7 +613,7 @@ function planCall(url,body){
 }
 function planRow(r){
   var s=Date.parse(r.start),e=Date.parse(r.end);
-  return {id:String(r.id||''),name:String(r.name||'').slice(0,60),plan:String(r.plan||'').slice(0,600),s:isNaN(s)?0:s,e:isNaN(e)?0:e,done:!!r.done};
+  return {id:String(r.id||''),name:String(r.name||'').slice(0,60),plan:String(r.plan||'').slice(0,600),s:isNaN(s)?0:s,e:isNaN(e)?0:e,done:!!r.done,skip:!!r.skip};
 }
 function fetchPlan(){
   loadSync();
@@ -620,7 +624,7 @@ function fetchPlan(){
     if(sync.url!==url||!res||!res.ok||!Array.isArray(res.rows))return;
     var was=planOn();
     plan.rows=res.rows.map(planRow).filter(function(r){return r.id;}).sort(function(a,b){return a.s-b.s;});
-    plan.rows.forEach(function(r){var p=plan.pending[r.id];if(p)r.done=!!p.done;});
+    plan.rows.forEach(function(r){var p=plan.pending[r.id];if(p){r.done=!!p.done;r.skip=!!p.skip;}});
     Object.keys(plan.pending).forEach(function(id){if(!plan.rows.some(function(r){return r.id===id;}))delete plan.pending[id];});
     plan.ok=true;plan.at=Date.now();savePlan();
     flushPlan();
@@ -631,45 +635,49 @@ function flushPlan(){
   if(planFlushing||!sync.url||navigator.onLine===false)return;
   var ids=Object.keys(plan.pending);if(!ids.length)return;
   var id=ids[0],p=plan.pending[id];planFlushing=true;
-  planCall(sync.url,{op:'set',id:id,done:!!p.done}).then(function(res){
+  planCall(sync.url,{op:'set',id:id,done:!!p.done,skip:!!p.skip}).then(function(res){
     planFlushing=false;
     if(!res||!res.ok)return;
     if(plan.pending[id]&&plan.pending[id].t===p.t){delete plan.pending[id];savePlan();}
     flushPlan();
   }).catch(function(){planFlushing=false;});
 }
-function markPlan(id,done){
+/* how='done' (完成), 'skip' (跳过) or '' (撤销, back to not handled). Only a tap moves the day on: the stretch
+   that is current is the first one in time order not yet 完成 or 跳过, whatever the clock says (1.24). */
+function markPlan(id,how){
   var r=null;plan.rows.forEach(function(x){if(x.id===id)r=x;});if(!r)return;
-  r.done=done;plan.pending[id]={done:done,t:Date.now()};savePlan();
+  r.done=how==='done';r.skip=how==='skip';plan.pending[id]={done:r.done,skip:r.skip,t:Date.now()};savePlan();
   render();
-  if(done)toast('已做完：'+r.name,{label:'撤销',fn:function(){markPlan(id,false);}});
+  if(how)toast((how==='done'?'已完成：':'已跳过：')+r.name,{label:'撤销',fn:function(){markPlan(id,'');}});
   flushPlan();
 }
+function handled(r){return r.done||r.skip;}
+function curRow(){var c=null;plan.rows.forEach(function(r){if(!c&&!handled(r))c=r;});return c;}
 function slotWhen(r,now){
-  return el('div',{class:'ptime'},!r.done&&r.s<=now&&now<r.e?el('b',{text:'现在'}):null,el('span',{text:hm(r.s)+(r.e?'–'+hm(r.e):'')}));
+  var late=r.e&&now>r.e?Math.round((now-r.e)/60000):0;
+  return el('div',{class:'ptime'},el('b',{text:'当前'}),el('span',{text:hm(r.s)+(r.e?'–'+hm(r.e):'')}),late?el('span',{class:'late',text:'超时 '+(late>=60?Math.floor(late/60)+' 小时 '+(late%60?late%60+' 分':''):late+' 分')}):null);
 }
 function openPlan(id){if(closing)return;planOpen=id;renderSheet();}
-/* the line under the colour band: the stretch of the plan that is on now, or else the next one still to do */
+/* the line under the colour band: the current stretch (first one not yet 完成 or 跳过) with its two buttons */
 function nowSlot(now){
   if(!planOn())return null;
-  var cur=null,next=null;
-  plan.rows.forEach(function(r){if(r.done)return;if(r.s<=now&&now<r.e){if(!cur)cur=r;}else if(r.s>now&&!next)next=r;});
-  var r=cur||next;if(!r)return null;
+  var r=curRow();if(!r)return null;
   return el('section',{class:'nowslot',id:'now-slot'},
     el('button',{class:'txt',type:'button','aria-label':'这段安排：'+r.name,onclick:function(){openPlan(r.id);}},slotWhen(r,now),el('div',{class:'what',text:r.name})),
-    el('button',{class:'btn',type:'button',text:'做完','aria-label':'做完：'+r.name,onclick:function(){markPlan(r.id,true);}}));
+    el('div',{class:'acts'},
+      el('button',{class:'btn do',type:'button',text:'完成','aria-label':'完成：'+r.name,onclick:function(){markPlan(r.id,'done');}}),
+      el('button',{class:'btn skip',type:'button',text:'跳过','aria-label':'跳过：'+r.name,onclick:function(){markPlan(r.id,'skip');}})));
 }
 /* the day's stretches, one line each: time, name, and 已做完 on the right when it is done */
 function planList(now){
   if(!planOn()||!plan.rows.length)return [];
-  var n=0,box=el('section',{class:'group',id:'plan-list'});
+  var n=0,box=el('section',{class:'group',id:'plan-list'}),c=curRow();
   plan.rows.forEach(function(r){
-    if(r.done)n++;
-    var cur=!r.done&&r.s<=now&&now<r.e;
-    box.appendChild(el('button',{class:'row prow'+(r.done?' did':''),type:'button',onclick:function(){openPlan(r.id);}},
+    if(handled(r))n++;
+    box.appendChild(el('button',{class:'row prow'+(handled(r)?' did':''),type:'button',onclick:function(){openPlan(r.id);}},
       el('span',{class:'pwhen',text:hm(r.s)+(r.e?'–'+hm(r.e):'')}),
-      el('span',{class:'what'},cur?el('b',{class:'nowtag',text:'现在'}):null,r.name),
-      el('span',{class:'val',text:r.done?'已做完':''})));
+      el('span',{class:'what'},r===c?el('b',{class:'nowtag',text:'当前'}):null,r.name),
+      el('span',{class:'val',text:r.done?'已完成':r.skip?'已跳过':''})));
   });
   return [el('section',null,el('h2',null,'安排 ',el('span',{id:'plan-count',text:n+'/'+plan.rows.length})),aiBar(),box)];
 }
@@ -686,7 +694,7 @@ function aiBar(){
 function aiApply(res){
   if(Array.isArray(res.rows)){
     plan.rows=res.rows.map(planRow).filter(function(r){return r.id;}).sort(function(a,b){return a.s-b.s;});
-    plan.rows.forEach(function(r){var p=plan.pending[r.id];if(p)r.done=!!p.done;});
+    plan.rows.forEach(function(r){var p=plan.pending[r.id];if(p){r.done=!!p.done;r.skip=!!p.skip;}});
     plan.at=Date.now();savePlan();
   }
 }
@@ -723,7 +731,9 @@ function planSheet(){
     r.plan?el('h2',{text:'执行方案'}):null,
     r.plan?el('div',{class:'pbody',id:'plan-how',text:r.plan}):null,
     form?el('h2',{text:'实际记录'}):null,form,
-    el('button',{class:'btn pdo',type:'button',text:r.done?'撤销':'做完',onclick:function(){var id=r.id,d=!r.done;closeSheet(function(){markPlan(id,d);});}}));
+    el('div',{class:'pacts'},handled(r)?el('button',{class:'btn pdo',type:'button',text:'撤销'+(r.done?'完成':'跳过'),onclick:function(){var id=r.id;closeSheet(function(){markPlan(id,'');});}})
+      :[el('button',{class:'btn pdo do',type:'button',text:'完成',onclick:function(){var id=r.id;closeSheet(function(){markPlan(id,'done');});}}),
+        el('button',{class:'btn pdo skip',type:'button',text:'跳过',onclick:function(){var id=r.id;closeSheet(function(){markPlan(id,'skip');});}})]));
 }
 function shead(title,sub,left,right){
   return el('div',{class:'shead'},el('div',{class:'grab'}),
