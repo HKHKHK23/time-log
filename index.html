@@ -270,7 +270,6 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 .nowslot .ovq{font-size:0.8824rem;color:var(--mute);margin:-2px 0 0}
 .ovend{display:flex;gap:8px}
 .ovend input{flex:1;min-width:0;height:52px;border:0;border-radius:14px;background:var(--fill);color:var(--ink);font:inherit;font-size:1.0588rem;padding:0 14px;-webkit-appearance:none;appearance:none}
-.ptime .late{color:var(--warn);font-weight:500;margin-left:6px}
 .pacts{display:flex;flex-direction:column;gap:8px}
 .prow .pwhen{flex:none;font-size:0.7647rem;color:var(--mute);font-variant-numeric:tabular-nums}
 .prow .what{overflow-wrap:anywhere}
@@ -334,7 +333,7 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 (function(){var r=document.documentElement,f=parseFloat(getComputedStyle(r).fontSize)||17;if(f>24)r.style.fontSize='24px';else if(f<15)r.style.fontSize='15px';})();
 (function(){
 'use strict';
-var APP_VERSION='1.26 · 2026-12-14';
+var APP_VERSION='1.27 · 2026-12-14';
 var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=4;
 /* dark enough that white text on a filled tile stays readable */
 /* each activity colour is a pair: the first is used for marks in charts, the pair makes a gradient on the
@@ -666,14 +665,14 @@ function markPlan(id,how){
 function handled(r){return r.done||r.skip;}
 function curRow(){var c=null;plan.rows.forEach(function(r){if(!c&&!handled(r))c=r;});return c;}
 function slotWhen(r,now){
-  var late=r.e&&now>r.e?Math.round((now-r.e)/60000):0;
-  return el('div',{class:'ptime'},el('b',{text:'当前'}),el('span',{text:hm(r.s)+(r.e?'–'+hm(r.e):'')}),late?el('span',{class:'late',text:'超时 '+(late>=60?Math.floor(late/60)+' 小时 '+(late%60?late%60+' 分':''):late+' 分')}):null);
+  return el('div',{class:'ptime'},el('b',{text:'当前'}),el('span',{text:hm(r.s)+(r.e?'–'+hm(r.e):'')}));
 }
 function openPlan(id){if(closing)return;planOpen=id;renderSheet();}
 /* 1.26: once the current stretch is 15 minutes past its end, the card asks once, three ways, without any AI:
    still going (move its end to a little after now and push the later stretches), ended at a time you give
    (done, later stretches pushed by the overrun), or move on (done, later stretches keep their times). */
 var OVER=15*60000, ovBusy=false, ovEnd=null;
+function lateText(ms){var m=Math.round(ms/60000);return m>=60?Math.floor(m/60)+' 小时'+(m%60?' '+m%60+' 分':''):m+' 分';}
 function extTo(now){var q=15*60000;return Math.ceil((now+30*60000)/q)*q;}
 function planShift(id,end,done,shift,msg){
   loadSync();if(ovBusy||!sync.url)return;
@@ -703,7 +702,7 @@ function overSlot(r,now){
     el('button',{class:'btn skip',type:'button',id:'ov-next',disabled:ovBusy,text:'切到下一段',onclick:function(){markPlan(r.id,'done');}}));
   return el('section',{class:'nowslot',id:'now-slot'},
     el('button',{class:'txt',type:'button','aria-label':'这段安排：'+r.name,onclick:function(){openPlan(r.id);}},slotWhen(r,now),el('div',{class:'what',text:r.name})),
-    el('div',{class:'ovq',text:ovBusy?'正在改安排…':'这段已过了结束时间，现在怎样？'}),acts);
+    el('div',{class:'ovq',text:ovBusy?'正在改安排…':'已超时 '+lateText(now-r.e)+'，现在怎样？'}),acts);
 }
 /* the line under the colour band: the current stretch (first one not yet 完成 or 跳过) with its two buttons */
 function nowSlot(now){
