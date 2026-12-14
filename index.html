@@ -68,7 +68,7 @@ main.enter{animation:enter .24s var(--ease)}
 .hero.idle .name,.hero.idle .clock{color:var(--mute)}
 .hero .since{font-size:0.8824rem;color:var(--mute)}
 .hero .since:empty{display:none}
-.hero .hint{font-size:0.8235rem;color:var(--warn);margin-top:8px}
+.hero .hint{font-size:0.8235rem;color:var(--mute);margin-top:8px}
 .tile:active,.btn:active,.round:active{transform:scale(.96);opacity:.82}
 
 /* the day as one line: what is filled in and what is not */
@@ -333,7 +333,7 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 (function(){var r=document.documentElement,f=parseFloat(getComputedStyle(r).fontSize)||17;if(f>24)r.style.fontSize='24px';else if(f<15)r.style.fontSize='15px';})();
 (function(){
 'use strict';
-var APP_VERSION='1.27 · 2026-12-14';
+var APP_VERSION='1.28 · 2026-12-14';
 var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=4;
 /* dark enough that white text on a filled tile stays readable */
 /* each activity colour is a pair: the first is used for marks in charts, the pair makes a gradient on the
@@ -673,7 +673,8 @@ function openPlan(id){if(closing)return;planOpen=id;renderSheet();}
    (done, later stretches pushed by the overrun), or move on (done, later stretches keep their times). */
 var OVER=15*60000, ovBusy=false, ovEnd=null;
 function lateText(ms){var m=Math.round(ms/60000);return m>=60?Math.floor(m/60)+' 小时'+(m%60?' '+m%60+' 分':''):m+' 分';}
-function extTo(now){var q=15*60000;return Math.ceil((now+30*60000)/q)*q;}
+/* 1.28: 还在继续 extends to within 30 minutes of the tap (rounded down to 5 minutes), never further */
+function extTo(now){var q=5*60000;return Math.floor((now+30*60000)/q)*q;}
 function planShift(id,end,done,shift,msg){
   loadSync();if(ovBusy||!sync.url)return;
   if(navigator.onLine===false){toast('没有网络，连上后再说');return;}
@@ -681,7 +682,7 @@ function planShift(id,end,done,shift,msg){
   planCall(sync.url,{op:'shift',id:id,end:end,done:!!done,shift:!!shift}).then(function(res){
     ovBusy=false;ovEnd=null;
     if(!res||!res.ok){render();toast('没改成'+(res&&res.why?'（'+res.why+'）':''));return;}
-    aiApply(res);render();toast(msg+(res.moved?'，后面 '+res.moved+' 段已顺延':''));
+    aiApply(res);render();toast(msg+(res.moved?'，后面 '+res.moved+' 段已顺延':'')+(res.dropped?'，'+res.dropped+' 段放不下已跳过':''));
   }).catch(function(){ovBusy=false;render();toast('没连上，稍后再试');});
 }
 function overSlot(r,now){
@@ -704,11 +705,34 @@ function overSlot(r,now){
     el('button',{class:'txt',type:'button','aria-label':'这段安排：'+r.name,onclick:function(){openPlan(r.id);}},slotWhen(r,now),el('div',{class:'what',text:r.name})),
     el('div',{class:'ovq',text:ovBusy?'正在改安排…':'已超时 '+lateText(now-r.e)+'，现在怎样？'}),acts);
 }
+/* 1.28: the current stretch has not started yet (earlier ones all handled): offer to start it now,
+   which pulls it and the stretches after it (up to the next fixed one or bedtime) forward to now */
+function planPull(id,start){
+  loadSync();if(ovBusy||!sync.url)return;
+  if(navigator.onLine===false){toast('没有网络，连上后再说');return;}
+  ovBusy=true;render();
+  planCall(sync.url,{op:'pull',id:id,start:start}).then(function(res){
+    ovBusy=false;
+    if(!res||!res.ok){render();toast('没改成'+(res&&res.why?'（'+res.why+'）':''));return;}
+    aiApply(res);render();toast('已从 '+hm(start)+' 开始'+(res.moved>1?'，后面 '+(res.moved-1)+' 段已提前':''));
+  }).catch(function(){ovBusy=false;render();toast('没连上，稍后再试');});
+}
+function soonSlot(r,now){
+  var t=Math.floor(now/60000)*60000;
+  return el('section',{class:'nowslot',id:'now-slot'},
+    el('button',{class:'txt',type:'button','aria-label':'下一段安排：'+r.name,onclick:function(){openPlan(r.id);}},
+      el('div',{class:'ptime'},el('b',{text:'下一段'}),el('span',{text:hm(r.s)+(r.e?'–'+hm(r.e):'')})),el('div',{class:'what',text:r.name})),
+    ovBusy?el('div',{class:'ovq',text:'正在改安排…'}):null,
+    el('div',{class:'acts'},
+      el('button',{class:'btn do',type:'button',id:'pl-now',disabled:ovBusy,text:'现在开始','aria-label':'现在开始：'+r.name,onclick:function(){planPull(r.id,t);}}),
+      el('button',{class:'btn skip',type:'button',text:'跳过','aria-label':'跳过：'+r.name,onclick:function(){markPlan(r.id,'skip');}})));
+}
 /* the line under the colour band: the current stretch (first one not yet 完成 or 跳过) with its two buttons */
 function nowSlot(now){
   if(!planOn())return null;
   var r=curRow();if(!r)return null;
   if(r.e&&now>r.e+OVER)return overSlot(r,now);
+  if(r.s>now+5*60000)return soonSlot(r,now);
   return el('section',{class:'nowslot',id:'now-slot'},
     el('button',{class:'txt',type:'button','aria-label':'这段安排：'+r.name,onclick:function(){openPlan(r.id);}},slotWhen(r,now),el('div',{class:'what',text:r.name})),
     el('div',{class:'acts'},
@@ -1106,9 +1130,9 @@ function viewNow(now){
   hero.appendChild(el('div',{class:'name'},r?el('i',{style:'background:'+gradOf(r.k)}):null,r?itemOf(r.k).name:'没有在记录'));
   var clock=el('div',{class:'clock',id:'clock'});paintClock(clock,r?now-r.s:idle?now-idle:0);hero.appendChild(clock);
   hero.appendChild(el('div',{class:'since',text:r?hm(r.s)+' 开始'+(r.n?'，'+r.n:''):idle?'上一段在 '+hm(idle)+' 结束':''}));
-  var pc=planOn()?curRow():null;  /* a long record that began with the current stretch of the plan is expected: no warning */
-  if(r&&now-r.s>(r.k==='sleep'||/睡/.test(itemOf(r.k).name)?14:5)*36e5&&!(pc&&pc.e&&r.s>=pc.s-30*60000&&r.s<pc.e))
-    hero.appendChild(el('div',{class:'hint',id:'long-hint',text:'已经连续 '+durText(now-r.s)}));
+  /* 1.28: no red. With a plan the card below already asks; without one, a single grey line. */
+  if(r&&!(planOn()&&curRow())&&now-r.s>(r.k==='sleep'||/睡/.test(itemOf(r.k).name)?14:5)*36e5)
+    hero.appendChild(el('div',{class:'hint',id:'long-hint',text:'已经 '+durText(now-r.s)+' 没切换'}));
   out.push(hero);
   out.push(ribbon(a,z,now));
   var slot=nowSlot(now);if(slot)out.push(slot);
