@@ -264,6 +264,12 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 .nowslot .txt{flex:1;min-width:0;align-self:stretch;display:flex;flex-direction:column;justify-content:center;text-align:left}
 .nowslot .what{font-size:1rem;font-weight:600;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .nowslot .acts{display:flex;gap:8px;margin-left:-6px}
+.lvrow{display:flex;align-items:center;gap:8px;padding:10px 12px}
+.lvrow.card{background:var(--surface);border-radius:18px}
+.lvrow .lvq{flex:none;font-size:0.8235rem;color:var(--mute);margin-right:2px}
+.lvrow .lvb{flex:1;min-height:40px;border-radius:12px;background:rgba(127,127,127,.14);font-weight:600;font-size:0.9412rem;white-space:nowrap}
+.lvrow .lvb[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.lvrow .lvb.skip{flex:none;padding:0 12px;background:none;color:var(--mute);font-weight:500}
 .nowslot .btn{flex:1;min-height:52px;min-width:88px;padding:0 18px}
 .btn.skip{color:var(--mute)}
 .nowslot .acts.col{flex-direction:column}
@@ -333,7 +339,7 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 (function(){var r=document.documentElement,f=parseFloat(getComputedStyle(r).fontSize)||17;if(f>24)r.style.fontSize='24px';else if(f<15)r.style.fontSize='15px';})();
 (function(){
 'use strict';
-var APP_VERSION='1.28 · 2026-12-14';
+var APP_VERSION='1.29 · 2026-12-14';
 var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=4;
 /* dark enough that white text on a filled tile stays readable */
 /* each activity colour is a pair: the first is used for marks in charts, the pair makes a gradient on the
@@ -427,7 +433,9 @@ function copyMood(from,to){
 }
 /* an entry: k item id, s start, e end (null while running), n note,
    en energy at the end 1-10, en0 energy at the start, hp and hp0 the same for happiness */
-function plain(e){var o={id:e.id,k:e.k,s:e.s,e:e.e==null?null:e.e};if(e.n)o.n=e.n;return copyMood(e,o);}
+function plain(e){var o={id:e.id,k:e.k,s:e.s,e:e.e==null?null:e.e};if(e.n)o.n=e.n;if(e.lv)o.lv=e.lv;return copyMood(e,o);}
+/* lv: the one-tap energy level for the stretch, 1 低 2 中 3 高 (1.29) */
+function lvOf(v){v=Number(v);return v===1||v===2||v===3?v:0;}
 function group(list){var g={};list.forEach(function(e){var k=dkey(e.s);(g[k]=g[k]||[]).push(plain(e));});Object.keys(g).forEach(function(k){g[k].sort(function(a,b){return a.s-b.s;});});return g;}
 /* old: written before version 4, when there was one value per stretch on a scale of 1 to 5.
    That value was noted when the stretch ended, so it becomes the end level, doubled onto the scale of 10. */
@@ -435,6 +443,7 @@ function cleanEntry(x,old){
   if(!x||typeof x.id!=='string'||typeof x.k!=='string'||typeof x.s!=='number')return null;
   var o={id:x.id,k:x.k,s:x.s,e:(typeof x.e==='number')?x.e:null};
   if(typeof x.n==='string'&&x.n)o.n=x.n.slice(0,200);
+  if(lvOf(x.lv))o.lv=lvOf(x.lv);
   if(old)MOOD.forEach(function(f){var v=score(x[f]);if(v&&v<=5)o[f]=v*2;});
   else copyMood(x,o);
   return o;
@@ -567,6 +576,7 @@ function isoOff(ms){var d=new Date(ms),o=-d.getTimezoneOffset(),sg=o<0?'-':'+';o
 function syncRow(e){
   var it=itemOf(e.k),o={id:e.id,item:it.name,group:it.group,start:isoOff(e.s),end:e.e==null?null:isoOff(e.e),min:e.e==null?null:Math.round((e.e-e.s)/60000)};
   if(e.n)o.note=e.n;
+  if(e.lv)o.lv=e.lv;
   return copyMood(e,o);
 }
 function syncState(){
@@ -655,9 +665,19 @@ function flushPlan(){
 }
 /* how='done' (完成), 'skip' (跳过) or '' (撤销, back to not handled). Only a tap moves the day on: the stretch
    that is current is the first one in time order not yet 完成 or 跳过, whatever the clock says (1.24). */
+var lvAsk=null; /* after 完成 on the plan: ask energy for the stretch being recorded, once */
+function lvBar(now){
+  if(!lvAsk||now-lvAsk.t>3*60000)return null;
+  var e=entryOf(lvAsk.id);if(!e){lvAsk=null;return null;}
+  var bar=lvRow(e.lv||0,'lv-bar',function(v){e.lv=v;persist();lvAsk=null;render();toast('已记精力 '+v+' '+LV[v]);});
+  bar.classList.add('card');
+  bar.appendChild(el('button',{type:'button',class:'lvb skip',id:'lv-skip',text:'跳过',onclick:function(){lvAsk=null;render();}}));
+  return bar;
+}
 function markPlan(id,how){
   var r=null;plan.rows.forEach(function(x){if(x.id===id)r=x;});if(!r)return;
   r.done=how==='done';r.skip=how==='skip';plan.pending[id]={done:r.done,skip:r.skip,t:Date.now()};savePlan();
+  var rr=running();lvAsk=how==='done'&&askState&&rr?{id:rr.id,t:Date.now()}:null;
   render();
   if(how)toast((how==='done'?'已完成：':'已跳过：')+r.name,{label:'撤销',fn:function(){markPlan(id,'');}});
   flushPlan();
@@ -855,7 +875,7 @@ function lastLevel(id,s,f){
 function carried(id,s){var en=lastLevel(id,s,'en'),hp=lastLevel(id,s,'hp');return {en:en,en0:en,hp:hp,hp0:hp};}
 function askAbout(e,next){
   if(!askState||!e||e.e==null||e.en||e.hp)return;
-  checkin=Object.assign({id:e.id,t0:e.e,next:next||null,back:0},carried(e.id,e.s));
+  checkin=Object.assign({id:e.id,t0:e.e,next:next||null,back:0,lv:e.lv||0},carried(e.id,e.s));
 }
 /* 开始于: the new stretch really began a little earlier. Moves the shared edge of the two stretches back,
    never past the start of the one that just ended. */
@@ -874,7 +894,7 @@ function startItem(id){
   persist();askAbout(r,nid);render();
   var m=document.getElementById('main');if(m)m.scrollTop=0;
 }
-function piece(o,s,e){var p={id:uid(),k:o.k,s:s,e:e};if(o.n)p.n=o.n;return copyMood(o,p);}
+function piece(o,s,e){var p={id:uid(),k:o.k,s:s,e:e};if(o.n)p.n=o.n;if(o.lv)p.lv=o.lv;return copyMood(o,p);}
 function carve(s,e,exceptId,now){
   var out=[];
   entries.forEach(function(o){
@@ -934,9 +954,10 @@ function saveCheckin(){
   if(t){
     MOOD.forEach(function(f){if(c[f]){t[f]=c[f];if(c[f+'0'])t[f+'0']=c[f+'0'];else delete t[f+'0'];}});
     if(n)t.n=n;else delete t.n;
+    if(c.lv)t.lv=c.lv;
     persist();
   }
-  var any=!!(t&&(c.en||c.hp||n));
+  var any=!!(t&&(c.en||c.hp||c.lv||n));
   closeSheet(function(){if(any)toast('已记下');});
 }
 function openEdit(e){if(closing)return;editing={id:e.id,k:e.k,s:e.s,e:e.e,n:e.n||'',en:e.en||0,en0:e.en0||0,hp:e.hp||0,hp0:e.hp0||0,live:e.e==null};checkin=null;confirmDel=false;renderSheet();}
@@ -1136,6 +1157,7 @@ function viewNow(now){
   out.push(hero);
   out.push(ribbon(a,z,now));
   var slot=nowSlot(now);if(slot)out.push(slot);
+  var lb=lvBar(now);if(lb)out.push(lb);
   if(backupDue(now))out.push(el('section',{class:'group pad',id:'backup-due'},
     el('div',{text:lastBackup?'已经 '+Math.floor((now-lastBackup)/864e5)+' 天没有备份了':'用了一周多，还没有备份过'}),
     el('button',{class:'btn primary',type:'button',text:'现在备份',onclick:doBackup})));
@@ -1546,9 +1568,17 @@ function checkinSheet(){
   if(!e||e.e==null){checkin=null;return null;}
   return el('div',{class:'sheet',id:'checkin',role:'dialog','aria-modal':'true','aria-labelledby':'sheet-title'},
     shead(itemOf(e.k).name+' 结束了',hm(e.s)+'–'+hm(e.e)+'，'+durText(e.e-e.s),tbBack('跳过'),tbGo('记下',saveCheckin)),
+    lvRow(c.lv,'c-lv',function(v){c.lv=v;saveCheckin();}),
     startedRow(c,e),
     rateRow('精力',c,'en',colorOf(e.k)),rateRow('开心',c,'hp',colorOf(e.k)),
     el('div',{class:'form'},el('div',{class:'frow'},el('input',{id:'c-note',class:'left',type:'text',value:e.n||'',maxlength:'200',placeholder:'备注','aria-label':'备注'}))));
+}
+/* 1.29: energy in one tap, 1 低 2 中 3 高 */
+var LV=['','低','中','高'];
+function lvRow(cur,id,pick){
+  var box=el('div',{class:'lvrow',role:'group','aria-label':'精力',id:id},el('span',{class:'lvq',text:'精力'}));
+  [1,2,3].forEach(function(v){box.appendChild(el('button',{type:'button',class:'lvb','data-lv':String(v),'aria-pressed':cur===v?'true':'false',text:v+' '+LV[v],onclick:function(){pick(v);}}));});
+  return box;
 }
 function startedRow(c,e){
   var n=c.next?entryOf(c.next):null;
