@@ -589,7 +589,9 @@ with sync_playwright() as p:
         if q['op']=='set': return route.fulfill(status=200,content_type='application/json',headers=HDR,body=json.dumps({'ok':True,'done':q['done']}))
         if q['op']=='pull':
             sh.append(q); r1=dict(ROWS2[1],start=datetime.datetime.fromtimestamp(q['start']/1000,datetime.timezone.utc).isoformat())
-            return route.fulfill(status=200,content_type='application/json',headers=HDR,body=json.dumps({'ok':True,'moved':1,'dropped':0,'rows':[dict(ROWS2[0],done=True),r1]}))
+            return route.fulfill(status=200,content_type='application/json',headers=HDR,body=json.dumps({'ok':True,'moved':1,'dropped':0,'undo':True,'rows':[dict(ROWS2[0],done=True),r1]}))
+        if q['op']=='undo':
+            sh.append(q); return route.fulfill(status=200,content_type='application/json',headers=HDR,body=json.dumps({'ok':True,'rows':[dict(ROWS2[0],done=True),ROWS2[1]]}))
         return route.fulfill(status=200,content_type='application/json',headers=HDR,body=json.dumps({'ok':True,'rows':ROWS2}))
     ctx,pg=fresh(br); pg.route('https://relay.test/**',prelay2); pg.goto(BASE); pg.wait_for_timeout(300)
     pg.evaluate("localStorage.setItem('tt.sync',JSON.stringify({url:'https://relay.test/x?k=1',pending:{},last:0,err:''}))")
@@ -614,10 +616,15 @@ with sync_playwright() as p:
     pg.locator('#ov-next').click(); pg.wait_for_timeout(700)
     ok(len(sh)==2 and '交流酒会' in pg.locator('#now-slot').inner_text(),'切到下一段 marks it done and moves on without touching times')
     # 1.28: the next stretch is still 10 minutes away -> 下一段 + 现在开始 pulls it to now
-    ok('下一段' in pg.locator('#now-slot .ptime').inner_text() and pg.locator('#pl-now').get_attribute('aria-label')=='现在开始','a stretch that has not started yet says 下一段 and offers 现在开始',pg.locator('#now-slot').inner_text())
+    ok('下一段' in pg.locator('#now-slot .ptime').inner_text() and pg.locator('#pl-now').get_attribute('aria-label')=='现在开始，计时切到杂事' and pg.locator('#pl-now .ibt').inner_text()=='杂事','a stretch that has not started yet says 下一段 and offers ▶ 杂事',pg.locator('#now-slot').inner_text())
     pg.locator('#pl-now').click(); pg.wait_for_timeout(700)
+    run=[x for x in entries(pg) if x['e'] is None]; ok(len(run)==1 and run[0]['k']=='misc' and abs(run[0]['s']-nowms)<2*M,'▶ also starts timing 杂事 now (1.38)',run)
+    if pg.locator('#checkin').count(): pg.locator('#checkin .tb').first.click(); pg.wait_for_timeout(450)
     ok(len(sh)==3 and sh[2]['op']=='pull' and sh[2]['id']=='e'*32 and abs(sh[2]['start']-nowms)<2*M,'现在开始 asks to pull it to now',sh[-1])
     ok(pg.locator('#pl-now').count()==0 and pg.locator('#now-slot .btn.do').get_attribute('aria-label')=='完成' and '当前' in pg.locator('#now-slot .ptime').inner_text(),'then it is the current stretch with 完成 / 跳过',pg.locator('#now-slot').inner_text())
+    ok(pg.locator('#toast button').count()==1 and pg.locator('#toast button').inner_text()=='撤销','the toast offers 撤销 (1.38)',pg.locator('#toast').inner_text() if pg.locator('#toast').count() else '')
+    if pg.locator('#toast button').count(): pg.locator('#toast button').click(); pg.wait_for_timeout(700)
+    ok(sh[-1]['op']=='undo','撤销 asks the server to put the plan back',sh[-1])
     ROWS2[0]['done']=False
     pg.set_viewport_size({'width':320,'height':640}); pg.goto(BASE); pg.wait_for_timeout(1900)
     ok(pg.evaluate('document.documentElement.scrollWidth<=320'),'the three-way card fits 320 px')
@@ -708,6 +715,19 @@ with sync_playwright() as p:
     pg.set_viewport_size({'width':320,'height':640}); pg.locator('.row.entry').first.click(); pg.wait_for_timeout(450)
     ok(pg.evaluate('document.documentElement.scrollWidth<=320'),'edit panel with 时长 fits 320 px')
     ok(not pg._errs,'no errors (17)',pg._errs); ctx.close()
+    # ---------- 18 (1.38) a running stretch can be ended from its edit panel, at a chosen minute ----------
+    ctx,pg=fresh(br); pg.goto(BASE); tile(pg,'专业课'); pg.wait_for_timeout(200)
+    pg.click('.tabs button:nth-child(2)'); pg.locator('.row.entry').first.click(); pg.wait_for_timeout(450)
+    pg.fill('#f-start',pg.evaluate("(()=>{const d=new Date(Date.now()-100*60000);const p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+p(d.getHours())+':'+p(d.getMinutes())})()"))
+    ok(pg.locator('#f-endnow svg').count()==1 and pg.locator('#f-endnow').get_attribute('aria-label')=='结束这一段','running stretch: ■ end button')
+    bb=pg.evaluate("(()=>{const b=document.querySelector('#f-endnow').getBoundingClientRect(),s=document.querySelector('#f-endnow svg').getBoundingClientRect();return [Math.abs((b.left+b.right)/2-(s.left+s.right)/2),Math.abs((b.top+b.bottom)/2-(s.top+s.bottom)/2)]})()")
+    ok(bb[0]<1.5 and bb[1]<1.5,'end icon centred',bb)
+    pg.fill('#f-note','改了备注'); pg.click('#f-endnow'); pg.wait_for_timeout(200)
+    ok(pg.locator('#f-end').count()==1 and pg.locator('#f-dur').count()==1 and pg.input_value('#f-note')=='改了备注','■ shows 结束 and 时长, keeps typed note')
+    pg.fill('#f-dur','90'); pg.dispatch_event('#f-dur','input'); pg.wait_for_timeout(100)
+    pg.click('#overlay .btn.primary'); pg.wait_for_timeout(450)
+    e=entries(pg); ok(len(e)==1 and e[0]['e'] is not None and e[0]['e']-e[0]['s']==90*60000 and e[0].get('n')=='改了备注','running stretch ended at start+90 min',e)
+    ok(not pg._errs,'no errors (18)',pg._errs); ctx.close()
     br.close()
 print('passed',passed,'failed',len(fails)); [print(' -',f) for f in fails]
 sys.exit(1 if fails else 0)
