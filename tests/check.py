@@ -383,13 +383,13 @@ with sync_playwright() as p:
     m={x['id']:x['color'] for x in pg.evaluate('window.__tt.items()')}
     ok(m['gym']==1 and m['course']==7,'picking a taken colour swaps the two',m)
     ok(not pg._errs,'no errors (14)',pg._errs); ctx.close()
-    # ---------- 15 overnight: a stretch across 05:00 is listed whole on both days, and its end can be moved past 05:00 ----------
+    # ---------- 15 overnight: a stretch across 05:00 is listed whole on the day it began, as 接前一天 (its tail) on the next, and its end can be moved past 05:00 ----------
     ctx,pg=fresh(br); n0=int(time.mktime((2026,12,5,11,47,0,0,0,0))*1000); pg.clock.install(time=n0/1000)
     s0=int(time.mktime((2026,12,5,2,34,0,0,0,0))*1000); e0=int(time.mktime((2026,12,5,9,40,0,0,0,0))*1000)
     seed(pg,{'v':4,'items':None,'days':{'2026-12-04':{'u':1,'e':[{'id':'z','k':'sleep','s':s0,'e':e0}]}}})
     pg.click('.tabs button:nth-child(2)'); pg.wait_for_timeout(300)
     row=pg.locator('.row.entry',has_text='睡觉').first.inner_text()
-    ok('02:34–09:40' in row and '7:06' in row,'overnight stretch shows its real end today',row)
+    ok('接前一天' in row and '前一天 02:34 开始，到 09:40' in row and '4:40' in row and '7:06' not in row,'overnight stretch is only its tail today, marked 接前一天',row)
     pg.locator('.nav .round').first.click(); pg.wait_for_timeout(300)
     row=pg.locator('.row.entry',has_text='睡觉').first.inner_text()
     ok('02:34–09:40' in row and '7:06' in row,'overnight stretch shows its real end on the day it began',row)
@@ -397,6 +397,14 @@ with sync_playwright() as p:
     pg.fill('#f-end','2026-12-05T09:55'); pg.click('#overlay .btn.primary'); pg.wait_for_timeout(450)
     ok(entries(pg)[0]['e']==e0+15*60000,'end moved past 05:00 is saved',entries(pg))
     ok('02:34–09:55' in pg.locator('.row.entry',has_text='睡觉').first.inner_text(),'and shown')
+    # 1.33: saving joins two touching stretches of the same item into one
+    s1=int(time.mktime((2026,12,5,9,55,0,0,0,0))*1000); e1=int(time.mktime((2026,12,5,11,0,0,0,0,0))*1000)
+    seed(pg,{'v':4,'items':None,'days':{'2026-12-04':{'u':1,'e':[{'id':'z','k':'sleep','s':s0,'e':e0+15*60000}]},'2026-12-05':{'u':1,'e':[{'id':'y','k':'sleep','s':s1,'e':e1}]}}})
+    pg.reload(); pg.wait_for_timeout(400); pg.click('.tabs button:nth-child(2)'); pg.wait_for_timeout(300)
+    pg.locator('.nav .round').first.click(); pg.wait_for_timeout(300)
+    pg.locator('.row.entry',has_text='睡觉').first.click(); pg.wait_for_timeout(450)
+    pg.click('#overlay .btn.primary'); pg.wait_for_timeout(450)
+    es=entries(pg); ok(len(es)==1 and es[0]['s']==s0 and es[0]['e']==e1,'two touching 睡觉 become one on save',es)
     ok(not pg._errs,'no errors (15)',pg._errs); ctx.close()
     # 16. today's plan (1.22): one page 今天 with the line 现在 and the list 安排; a row opens a panel; three tabs and a gear
     import datetime
