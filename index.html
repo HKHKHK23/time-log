@@ -277,7 +277,9 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 .recrow.idle .rname,.recrow.idle .rclock{color:var(--mute)}
 .recrow .rsw{flex:none;min-height:36px;padding:0 14px;border-radius:999px;background:rgba(127,127,127,.14);font-weight:600}
 .pmore{justify-content:center;color:var(--mute);font-size:0.8824rem}
-.aiopen{display:block;margin:10px auto 0;background:none;color:var(--mute);font-size:0.8824rem;font-weight:500;padding:8px 12px;min-height:0}
+/* 1.34: the AI box is a card like the list above it: a spark, the sentence, and a dark 调整 inside the card */
+.aiopen{display:flex;align-items:center;gap:10px;width:100%;margin:12px 0 10px;background:var(--surface);border-radius:18px;color:var(--mute);font-size:1rem;font-weight:400;text-align:left;padding:0 16px;min-height:52px}
+.aiopen .spark,.aibar .spark{flex:none;color:#8e6cf0;font-size:1.0588rem;line-height:1}
 .pnote{font-size:0.8235rem;color:var(--mute);padding:4px 0}
 .wakeq{font-size:0.8824rem;color:var(--mute);line-height:1.45;padding:2px 4px 4px}
 .sheet.full{height:100%;max-height:100%;max-width:none;border-radius:0;background:var(--bg);padding-top:calc(env(safe-area-inset-top) + 6px)}
@@ -301,17 +303,19 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 .sheet .frow .pv{margin-left:auto;color:var(--mute);font-variant-numeric:tabular-nums}
 .sheet .frow.none{color:var(--mute)}
 .btn.pdo{width:100%;min-height:58px;font-size:1.0588rem;flex:none}
-.aibar{display:flex;gap:8px;margin:0 0 10px}
+.aibar{display:flex;align-items:center;gap:10px;margin:12px 0 10px;background:var(--surface);border-radius:18px;padding:4px 4px 4px 16px}
+.aibar:focus-within{box-shadow:0 0 0 2px var(--hair)}
 .cback{display:flex;flex-direction:column;gap:8px;flex:none}
 .frow .unit{flex:none;margin-left:-6px;color:var(--mute)}
 .frow input[type=number]::-webkit-inner-spin-button,.frow input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .frow input[type=number]{-moz-appearance:textfield}
-.aibar input{flex:1;min-width:0;height:44px;border:0;border-radius:12px;background:var(--surface);color:var(--ink);font:inherit;padding:0 14px;-webkit-appearance:none;appearance:none}
+.aibar input{flex:1;min-width:0;height:44px;border:0;background:transparent;color:var(--ink);font:inherit;padding:0;-webkit-appearance:none;appearance:none}
 .aibar input::placeholder{color:var(--mute);opacity:1}
-.aibar input:focus{outline:2px solid var(--hair)}
-.aibar .btn{flex:none;min-width:64px;min-height:44px;padding:0 16px}
-.aiwait{font-size:0.8235rem;color:var(--mute);margin:-4px 2px 10px}
-.aires{background:var(--surface);border-radius:14px;padding:12px 14px;margin:0 0 10px}
+.aibar input:focus{outline:0}
+.aibar .btn{flex:none;min-width:64px;min-height:44px;padding:0 16px;border-radius:14px;background:var(--ink);color:var(--surface)}
+.aibar:has(input:placeholder-shown) .btn,.aibar .btn:disabled{background:var(--fill);color:var(--mute)}
+.aiwait{font-size:0.8235rem;color:var(--mute);margin:-4px 4px 10px}
+.aires{background:var(--surface);border-radius:18px;padding:14px 16px;margin:0 0 10px}
 .aires .airep{overflow-wrap:anywhere}
 .aires ul{margin:8px 0 0;padding:0;list-style:none;font-size:0.8824rem;color:var(--mute)}
 .aires li{padding:2px 0;overflow-wrap:anywhere}
@@ -356,7 +360,7 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 (function(){var r=document.documentElement,f=parseFloat(getComputedStyle(r).fontSize)||17;if(f>24)r.style.fontSize='24px';else if(f<15)r.style.fontSize='15px';})();
 (function(){
 'use strict';
-var APP_VERSION='1.33 · 2026-12-15';
+var APP_VERSION='1.34 · 2026-12-15';
 var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=4;
 /* dark enough that white text on a filled tile stays readable */
 /* each activity colour is a pair: the first is used for marks in charts, the pair makes a gradient on the
@@ -808,7 +812,7 @@ function planList(now){
   });
   var more=(hidden||planAll)?el('button',{class:'row pmore',type:'button',id:'plan-more',text:planAll?'收起':'全部 '+plan.rows.length+' 段',onclick:function(){planAll=!planAll;render();}}):null;
   if(more)box.appendChild(more);
-  var ai=(aiOpen||aiBusy||aiRes||aiDraft)?aiBar():[el('button',{class:'btn aiopen',type:'button',id:'ai-open',text:'一句话调整安排',onclick:function(){aiOpen=true;render();var t=document.getElementById('ai-text');if(t)t.focus();}})];
+  var ai=(aiOpen||aiBusy||aiRes||aiDraft)?aiBar():[el('button',{class:'aiopen',type:'button',id:'ai-open','aria-label':'一句话让 AI 调整安排',onclick:function(){aiOpen=true;render();var t=document.getElementById('ai-text');if(t)t.focus();}},el('span',{class:'spark','aria-hidden':'true',text:'✦'}),el('span',{text:'一句话让 AI 调整安排'}))];
   return [el('section',null,el('h2',null,'接下来 ',el('span',{id:'plan-count',text:n+'/'+plan.rows.length})),box,ai)];
 }
 /* One sentence to the relay ("我刚起床，后面往后挪"); the relay asks an AI to move the rest of the day and answers
@@ -818,7 +822,7 @@ var aiBusy=false, aiDraft='', aiRes=null;
 function aiBar(){
   var inp=el('input',{id:'ai-text',type:'text',value:aiDraft,placeholder:aiBusy?'AI 正在调整…':'一句话让 AI 调整安排',maxlength:'300','aria-label':'一句话让 AI 调整安排',enterkeyhint:'send',autocomplete:'off',disabled:aiBusy});
   inp.addEventListener('input',function(){aiDraft=inp.value;});
-  return [el('form',{class:'aibar',id:'ai-bar',onsubmit:function(ev){ev.preventDefault();aiSend(inp.value);}},inp,
+  return [el('form',{class:'aibar',id:'ai-bar',onsubmit:function(ev){ev.preventDefault();aiSend(inp.value);}},el('span',{class:'spark','aria-hidden':'true',text:'✦'}),inp,
     el('button',{class:'btn',type:'submit',id:'ai-go',text:aiBusy?'调整中':'调整',disabled:aiBusy,'aria-label':'让 AI 调整安排'})),
     aiBusy?el('div',{class:'aiwait',id:'ai-wait',text:'AI 正在按你这句话调整，通常几秒'}):null,
     aiRes?aiCard():null];
