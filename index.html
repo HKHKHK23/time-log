@@ -264,6 +264,24 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 .nowslot .txt{flex:1;min-width:0;align-self:stretch;display:flex;flex-direction:column;justify-content:center;text-align:left}
 .nowslot .what{font-size:1rem;font-weight:600;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .nowslot .acts{display:flex;gap:8px;margin-left:-6px}
+.btn.ib{display:flex;align-items:center;justify-content:center;gap:6px}
+.btn.ib svg{width:24px;height:24px;flex:none;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.btn.ib.skip svg,.btn.ib.soft svg{stroke-width:2}
+.btn.ib .ibt{font-size:0.9412rem;font-weight:600;font-variant-numeric:tabular-nums}
+.btn.ib.do{background:var(--ink);color:var(--surface)}
+.recrow .rsw.ib{width:44px;height:44px;min-height:44px;padding:0}
+.recrow .rsw.ib svg{width:21px;height:21px}
+.aibar .aib{flex:none;width:44px;height:44px;min-height:44px;min-width:44px;padding:0;border-radius:50%}
+.aibar .aib svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.aibar #ai-go{background:var(--ink);color:var(--surface)}
+.aibar:has(input:placeholder-shown) #ai-go{display:none}
+.aibar:not(:has(input:placeholder-shown)) #ai-mic{display:none}
+.aibar #ai-mic{background:var(--fill);color:var(--ink)}
+.aibar #ai-stop{background:#e5484d;color:#fff}
+.aibar #ai-stop svg{fill:currentColor}
+.aibar .recdot{flex:none;width:10px;height:10px;border-radius:50%;background:#e5484d;animation:recp 1.2s ease-in-out infinite}
+.aibar .rect{flex:1;color:var(--ink);font-variant-numeric:tabular-nums;height:44px;display:flex;align-items:center}
+@keyframes recp{50%{opacity:.25}}
 .pdate{font-size:0.9412rem;font-weight:600;color:var(--mute)}
 .nowslot.lead{padding:16px 14px 14px 18px;gap:14px}
 .nowslot.lead .what{font-size:1.4118rem;font-weight:700;white-space:normal}
@@ -288,7 +306,8 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 .pickbody h2{margin:0 0 8px 4px}
 .nudge{display:flex;flex-direction:column;gap:8px;padding:12px 10px 10px 16px;border-radius:18px;background:var(--surface)}
 .nudge .ntxt{font-size:0.8824rem;line-height:1.4}
-.nudge .acts{margin-left:-6px}
+.nudge .acts{margin-left:-6px;display:flex;gap:8px}
+.nudge .btn.ib{min-height:48px;padding:0 18px}
 .nowslot .btn{flex:1;min-height:52px;min-width:88px;padding:0 18px}
 .btn.skip{color:var(--mute)}
 .nowslot .acts.col{flex-direction:column}
@@ -312,8 +331,6 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 .aibar input{flex:1;min-width:0;height:44px;border:0;background:transparent;color:var(--ink);font:inherit;padding:0;-webkit-appearance:none;appearance:none}
 .aibar input::placeholder{color:var(--mute);opacity:1}
 .aibar input:focus{outline:0}
-.aibar .btn{flex:none;min-width:64px;min-height:44px;padding:0 16px;border-radius:14px;background:var(--ink);color:var(--surface)}
-.aibar:has(input:placeholder-shown) .btn,.aibar .btn:disabled{background:var(--fill);color:var(--mute)}
 .aiwait{font-size:0.8235rem;color:var(--mute);margin:-4px 4px 10px}
 .aires{background:var(--surface);border-radius:18px;padding:14px 16px;margin:0 0 10px}
 .aires .airep{overflow-wrap:anywhere}
@@ -360,7 +377,7 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 (function(){var r=document.documentElement,f=parseFloat(getComputedStyle(r).fontSize)||17;if(f>24)r.style.fontSize='24px';else if(f<15)r.style.fontSize='15px';})();
 (function(){
 'use strict';
-var APP_VERSION='1.34 · 2026-12-15';
+var APP_VERSION='1.35 · 2026-12-15';
 var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=4;
 /* dark enough that white text on a filled tile stays readable */
 /* each activity colour is a pair: the first is used for marks in charts, the pair makes a gradient on the
@@ -730,9 +747,10 @@ function overSlot(r,now){
         planShift(r.id,t,true,true,'已记为 '+hm(t)+' 结束');}})),
       el('button',{class:'btn skip',type:'button',text:'取消',onclick:function(){ovEnd=null;render();}}));
   }else acts=el('div',{class:'acts col'},
-    el('button',{class:'btn do',type:'button',id:'ov-more',disabled:ovBusy,text:'还在继续，延到 '+hm(ext),onclick:function(){planShift(r.id,ext,false,true,'已延到 '+hm(ext));}}),
-    el('button',{class:'btn',type:'button',id:'ov-ended',disabled:ovBusy,text:'已结束于…',onclick:function(){ovEnd=hm(now);render();}}),
-    el('button',{class:'btn skip',type:'button',id:'ov-next',disabled:ovBusy,text:'切到下一段',onclick:function(){markPlan(r.id,'skip');}}));
+    ib('do','ov-more','plus','还在继续，延到 '+hm(ext),function(){planShift(r.id,ext,false,true,'已延到 '+hm(ext));},hm(ext)),
+    ib('soft','ov-ended','stop','已结束于…',function(){ovEnd=hm(now);render();},'结束于…'),
+    ib('skip','ov-next','skip','切到下一段',function(){markPlan(r.id,'skip');}));
+  if(ovBusy)[].forEach.call(acts.querySelectorAll('button'),function(b){b.disabled=true;});
   return el('section',{class:'nowslot',id:'now-slot'},
     el('button',{class:'txt',type:'button','aria-label':'这段安排：'+r.name,onclick:function(){openPlan(r.id);}},slotWhen(r,now),el('div',{class:'what',text:r.name})),
     el('div',{class:'ovq',text:ovBusy?'正在改安排…':'已超时 '+lateText(now-r.e)+'，现在怎样？'}),acts);
@@ -756,8 +774,8 @@ function soonSlot(r,now){
       el('div',{class:'ptime'},el('b',{text:'下一段'}),el('span',{text:hm(r.s)+(r.e?'–'+hm(r.e):'')})),el('div',{class:'what',text:r.name})),
     ovBusy?el('div',{class:'ovq',text:'正在改安排…'}):null,
     el('div',{class:'acts'},
-      el('button',{class:'btn do',type:'button',id:'pl-now',disabled:ovBusy,text:'现在开始','aria-label':'现在开始：'+r.name,onclick:function(){planPull(r.id,t);}}),
-      el('button',{class:'btn skip',type:'button',text:'跳过','aria-label':'跳过：'+r.name,onclick:function(){markPlan(r.id,'skip');}})));
+      ib('do','pl-now','play','现在开始',function(){planPull(r.id,t);}),
+      ib('skip',null,'skip','跳过',function(){markPlan(r.id,'skip');})));
 }
 /* 1.30: a study stretch of the plan is 10 minutes in and the timer is not on a study item: say so once,
    with a 5-minute way in taken from the stretch's 执行方案 */
@@ -780,8 +798,8 @@ function nudgeFor(r,now){
   return el('div',{class:'nudge',id:'nudge'},
     el('div',{class:'ntxt',text:'到点 '+Math.floor((now-r.s)/60000)+' 分了，先做 5 分钟：'+firstStep(r)}),
     el('div',{class:'acts'},
-      it?el('button',{class:'btn do',type:'button',id:'nudge-go',text:'开始'+it.name,onclick:function(){setNudged(r.id);startItem(it.id);}}):null,
-      el('button',{class:'btn skip',type:'button',id:'nudge-ok',text:'知道了',onclick:function(){setNudged(r.id);render();}})));
+      it?ib('do','nudge-go','play','开始'+it.name,function(){setNudged(r.id);startItem(it.id);},it.name):null,
+      ib('skip','nudge-ok','x','知道了',function(){setNudged(r.id);render();})));
 }
 /* the line under the colour band: the current stretch (first one not yet 完成 or 跳过) with its two buttons */
 function nowSlot(now){
@@ -792,8 +810,8 @@ function nowSlot(now){
   return el('section',{class:'nowslot',id:'now-slot'},
     el('button',{class:'txt',type:'button','aria-label':'这段安排：'+r.name,onclick:function(){openPlan(r.id);}},slotWhen(r,now),el('div',{class:'what',text:r.name})),
     el('div',{class:'acts'},
-      el('button',{class:'btn do',type:'button',text:'完成','aria-label':'完成：'+r.name,onclick:function(){markPlan(r.id,'done');}}),
-      el('button',{class:'btn skip',type:'button',text:'跳过','aria-label':'跳过：'+r.name,onclick:function(){markPlan(r.id,'skip');}})));
+      ib('do',null,'ok','完成',function(){markPlan(r.id,'done');}),
+      ib('skip',null,'skip','跳过',function(){markPlan(r.id,'skip');})));
 }
 /* the day's stretches, one line each: time, name, and 已做完 on the right when it is done */
 function planList(now){
@@ -812,7 +830,7 @@ function planList(now){
   });
   var more=(hidden||planAll)?el('button',{class:'row pmore',type:'button',id:'plan-more',text:planAll?'收起':'全部 '+plan.rows.length+' 段',onclick:function(){planAll=!planAll;render();}}):null;
   if(more)box.appendChild(more);
-  var ai=(aiOpen||aiBusy||aiRes||aiDraft)?aiBar():[el('button',{class:'aiopen',type:'button',id:'ai-open','aria-label':'一句话让 AI 调整安排',onclick:function(){aiOpen=true;render();var t=document.getElementById('ai-text');if(t)t.focus();}},el('span',{class:'spark','aria-hidden':'true',text:'✦'}),el('span',{text:'一句话让 AI 调整安排'}))];
+  var ai=aiBar();
   return [el('section',null,el('h2',null,'接下来 ',el('span',{id:'plan-count',text:n+'/'+plan.rows.length})),box,ai)];
 }
 /* One sentence to the relay ("我刚起床，后面往后挪"); the relay asks an AI to move the rest of the day and answers
@@ -820,12 +838,73 @@ function planList(now){
    just sends the sentence, shows the answer and offers to undo it. */
 var aiBusy=false, aiDraft='', aiRes=null;
 function aiBar(){
-  var inp=el('input',{id:'ai-text',type:'text',value:aiDraft,placeholder:aiBusy?'AI 正在调整…':'一句话让 AI 调整安排',maxlength:'300','aria-label':'一句话让 AI 调整安排',enterkeyhint:'send',autocomplete:'off',disabled:aiBusy});
+  /* 1.35: say it or type it. Empty box: a microphone; text in the box: ↑ (or the keyboard's 发送) */
+  if(mic.on)return [el('div',{class:'aibar',id:'ai-bar'},el('span',{class:'recdot','aria-hidden':'true'}),
+    el('span',{class:'rect',id:'ai-rect',text:'正在听 '+recClock()}),
+    el('button',{class:'btn aib',type:'button',id:'ai-stop','aria-label':'说完了',title:'说完了',onclick:micStop},icon(ICONS.stop)))];
+  var busy=aiBusy||mic.busy;
+  var inp=el('input',{id:'ai-text',type:'text',value:aiDraft,placeholder:aiBusy?'AI 正在调整…':mic.busy?'正在转成文字…':'一句话让 AI 调整安排',maxlength:'300','aria-label':'一句话让 AI 调整安排',enterkeyhint:'send',autocomplete:'off',disabled:busy});
   inp.addEventListener('input',function(){aiDraft=inp.value;});
+  var go=el('button',{class:'btn aib',type:'submit',id:'ai-go','aria-label':'让 AI 调整安排',title:'调整',disabled:busy},icon(ICONS.up));
   return [el('form',{class:'aibar',id:'ai-bar',onsubmit:function(ev){ev.preventDefault();aiSend(inp.value);}},el('span',{class:'spark','aria-hidden':'true',text:'✦'}),inp,
-    el('button',{class:'btn',type:'submit',id:'ai-go',text:aiBusy?'调整中':'调整',disabled:aiBusy,'aria-label':'让 AI 调整安排'})),
+    micOk()?el('button',{class:'btn aib',type:'button',id:'ai-mic','aria-label':'说一句',title:'说一句',disabled:busy,onclick:micStart},icon(ICONS.mic)):null,go),
     aiBusy?el('div',{class:'aiwait',id:'ai-wait',text:'AI 正在按你这句话调整，通常几秒'}):null,
     aiRes?aiCard():null];
+}
+/* 1.35 voice: record with the phone's microphone, turn it into 16 kHz mono WAV here, and let the relay
+   transcribe it (Gemini, or OpenAI's gpt-4o-transcribe when the relay has that key). The words land in the box
+   to be read before ↑, never sent on their own. At most 60 seconds. */
+var mic={on:false,busy:false,t0:0,mr:null,stream:null,chunks:[],tick:null};
+function micOk(){loadSync();return !!(sync.url&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.MediaRecorder);}
+function recClock(){var s=Math.max(0,Math.floor((Date.now()-mic.t0)/1000));return Math.floor(s/60)+':'+pad(s%60);}
+function micStart(){
+  if(mic.on||mic.busy||aiBusy)return;
+  navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
+    var mr;try{mr=new MediaRecorder(stream);}catch(err){stream.getTracks().forEach(function(x){x.stop();});toast('这台设备不能录音');return;}
+    mic.on=true;mic.t0=Date.now();mic.mr=mr;mic.stream=stream;mic.chunks=[];
+    mr.ondataavailable=function(ev){if(ev.data&&ev.data.size)mic.chunks.push(ev.data);};
+    mr.onstop=function(){stream.getTracks().forEach(function(x){x.stop();});micSend(new Blob(mic.chunks,{type:mr.mimeType||'audio/mp4'}));};
+    mr.start();
+    mic.tick=setInterval(function(){var n=document.getElementById('ai-rect');if(n)n.textContent='正在听 '+recClock();if(Date.now()-mic.t0>=60000)micStop();},250);
+    render();
+  }).catch(function(){toast('没拿到麦克风权限，到 设置 → Safari → 麦克风 里允许');});
+}
+function micStop(){
+  if(!mic.on)return;
+  clearInterval(mic.tick);mic.on=false;mic.busy=true;render();
+  try{mic.mr.stop();}catch(err){mic.busy=false;render();}
+}
+function wav16k(buf){
+  var AC=window.AudioContext||window.webkitAudioContext,OAC=window.OfflineAudioContext||window.webkitOfflineAudioContext;
+  var ac=new AC();
+  return new Promise(function(ok,no){ac.decodeAudioData(buf,ok,no);}).then(function(ab){
+    try{ac.close();}catch(err){}
+    var n=Math.max(1,Math.ceil(ab.duration*16000)),oc=new OAC(1,n,16000),src=oc.createBufferSource();
+    src.buffer=ab;src.connect(oc.destination);src.start(0);
+    return oc.startRendering();
+  }).then(function(r){
+    var d=r.getChannelData(0),sum=0,i;for(i=0;i<d.length;i++)sum+=d[i]*d[i];
+    var out=new DataView(new ArrayBuffer(44+d.length*2));
+    function ws(o,s){for(var j=0;j<s.length;j++)out.setUint8(o+j,s.charCodeAt(j));}
+    ws(0,'RIFF');out.setUint32(4,36+d.length*2,true);ws(8,'WAVE');ws(12,'fmt ');out.setUint32(16,16,true);out.setUint16(20,1,true);out.setUint16(22,1,true);
+    out.setUint32(24,16000,true);out.setUint32(28,32000,true);out.setUint16(32,2,true);out.setUint16(34,16,true);ws(36,'data');out.setUint32(40,d.length*2,true);
+    for(i=0;i<d.length;i++)out.setInt16(44+i*2,Math.max(-1,Math.min(1,d[i]))*32767,true);
+    return {bytes:new Uint8Array(out.buffer),rms:Math.sqrt(sum/d.length),sec:d.length/16000};
+  });
+}
+function b64(u){var s='',i;for(i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s);}
+function micSend(blob){
+  function done(msg){mic.busy=false;render();if(msg)toast(msg);}
+  blob.arrayBuffer().then(wav16k).then(function(w){
+    if(w.sec<0.4||w.rms<0.004)return done('没听到声音');
+    loadSync();if(!sync.url)return done('');
+    return planCall(sync.url,{op:'ai',audio:b64(w.bytes),mime:'audio/wav'}).then(function(res){
+      if(!res||!res.ok)return done('没转成文字'+(res&&res.why?'（'+res.why+'）':''));
+      var tx=String(res.text||'').trim();if(!tx)return done('没听清，再说一次');
+      aiDraft=(aiDraft?aiDraft.replace(/\s+$/,'')+' ':'')+tx;mic.busy=false;render();
+      var t=document.getElementById('ai-text');if(t){t.focus();try{t.setSelectionRange(t.value.length,t.value.length);}catch(err){}}
+    });
+  }).catch(function(){done('没转成文字，稍后再试');});
 }
 /* the answer stays on the page (no panel to close): what the AI said, which stretches changed, 撤销 and 好 */
 function aiCard(){
@@ -885,8 +964,8 @@ function planSheet(){
     form?el('h2',{text:'实际记录'}):null,form,
     /* 1.30: linear. Only the current stretch can be done or skipped; only the last handled one can be undone */
     el('div',{class:'pacts'},handled(r)?(r===lastHandled()?el('button',{class:'btn pdo',type:'button',text:'撤销'+(r.done?'完成':'跳过'),onclick:function(){var id=r.id;closeSheet(function(){markPlan(id,'');});}}):null)
-      :r===curRow()?[el('button',{class:'btn pdo do',type:'button',text:'完成',onclick:function(){var id=r.id;closeSheet(function(){markPlan(id,'done');});}}),
-        el('button',{class:'btn pdo skip',type:'button',text:'跳过',onclick:function(){var id=r.id;closeSheet(function(){markPlan(id,'skip');});}})]
+      :r===curRow()?[ib('pdo do',null,'ok','完成',function(){var id=r.id;closeSheet(function(){markPlan(id,'done');});},'完成'),
+        ib('pdo skip',null,'skip','跳过',function(){var id=r.id;closeSheet(function(){markPlan(id,'skip');});},'跳过')]
       :el('div',{class:'pnote',id:'plan-order',text:'按顺序来：先完成或跳过当前那段'})));
 }
 function shead(title,sub,left,right){
@@ -1161,10 +1240,21 @@ function icon(d){
   var ns='http://www.w3.org/2000/svg',s=document.createElementNS(ns,'svg'),p=document.createElementNS(ns,'path');
   s.setAttribute('viewBox','0 0 24 24');s.setAttribute('aria-hidden','true');p.setAttribute('d',d);s.appendChild(p);return s;
 }
+/* 1.35: icon buttons. The word stays as the accessible name, the icon is what is seen */
+function ib(cls,id,name,word,fn,extra){var b=el('button',{class:'btn ib '+cls,type:'button',id:id||null,'aria-label':word,title:word,onclick:fn},icon(ICONS[name]));if(extra)b.appendChild(el('span',{class:'ibt',text:extra}));return b;}
 var ICONS={
   now:'M4 13a8 8 0 1 0 16 0a8 8 0 1 0-16 0M12 9v4l2.5 2.5M9.5 2.5h5',
   log:'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01',
   stats:'M5 20v-9M12 20V4M19 20v-6',
+  ok:'M5 12.5l4.5 4.5L19 7.5',
+  skip:'M6 6.5l8 5.5-8 5.5zM18 6v12',
+  swap:'M4 8h14l-3.5-3.5M20 16H6l3.5 3.5',
+  mic:'M12 3.5a2.8 2.8 0 0 0-2.8 2.8v5.4a2.8 2.8 0 0 0 5.6 0V6.3A2.8 2.8 0 0 0 12 3.5M6 11.5a6 6 0 0 0 12 0M12 17.5v3',
+  up:'M12 19V5.5M6.5 11L12 5.5l5.5 5.5',
+  stop:'M7.5 7.5h9v9h-9z',
+  play:'M8 5.5v13l10-6.5z',
+  x:'M7 7l10 10M17 7L7 17',
+  plus:'M12 6v12M6 12h12',
   gear:'M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z'
 };
 function reduced(){try{return window.matchMedia('(prefers-reduced-motion: reduce)').matches;}catch(err){return false;}}
@@ -1248,7 +1338,7 @@ function recRow(r,now,idle){
     el('i',{style:r?'background:'+gradOf(r.k):''}),
     el('div',{class:'rtxt'},el('div',{class:'rname',text:r?itemOf(r.k).name:'没有在记录'}),el('div',{class:'rsince',text:r?hm(r.s)+' 开始':idle?'上一段 '+hm(idle)+' 结束':''})),
     clock,
-    el('button',{class:'btn rsw',type:'button',id:'switch-toggle','aria-haspopup':'dialog',text:'切换',onclick:function(){if(closing)return;pickOpen=true;renderSheet();}}));
+    ib('rsw','switch-toggle','swap','切换',function(){if(closing)return;pickOpen=true;renderSheet();}));
 }
 function viewNow(now){
   var r=running(),today=dkey(now),a=dayStart(today),z=dayEnd(today),tot=totalsFor(a,z,now),out=[];
