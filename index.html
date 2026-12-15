@@ -279,6 +279,7 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 .pmore{justify-content:center;color:var(--mute);font-size:0.8824rem}
 .aiopen{display:block;margin:10px auto 0;background:none;color:var(--mute);font-size:0.8824rem;font-weight:500;padding:8px 12px;min-height:0}
 .pnote{font-size:0.8235rem;color:var(--mute);padding:4px 0}
+.wakeq{font-size:0.8824rem;color:var(--mute);line-height:1.45;padding:2px 4px 4px}
 .sheet.full{height:100%;max-height:100%;max-width:none;border-radius:0;background:var(--bg);padding-top:calc(env(safe-area-inset-top) + 6px)}
 .sheet.full .grab{display:none}
 .pickbody{display:flex;flex-direction:column;gap:18px;padding-top:6px}
@@ -355,7 +356,7 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 (function(){var r=document.documentElement,f=parseFloat(getComputedStyle(r).fontSize)||17;if(f>24)r.style.fontSize='24px';else if(f<15)r.style.fontSize='15px';})();
 (function(){
 'use strict';
-var APP_VERSION='1.31 · 2026-12-15';
+var APP_VERSION='1.32 · 2026-12-15';
 var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=4;
 /* dark enough that white text on a filled tile stays readable */
 /* each activity colour is a pair: the first is used for marks in charts, the pair makes a gradient on the
@@ -913,9 +914,14 @@ function lastLevel(id,s,f){
   return best&&s-best.e<=12*36e5?best[f]:0;
 }
 function carried(id,s){var en=lastLevel(id,s,'en'),hp=lastLevel(id,s,'hp');return {en:en,en0:en,hp:hp,hp0:hp};}
+function isSleep(k){var it=itemOf(k);return k==='sleep'||it.group==='睡觉'||/睡/.test(it.name);}
+/* today's 起床精力: the level noted when the last long sleep ending today stopped */
+function wakeLevel(now){var a=dayStart(dkey(now)),v=0;entries.forEach(function(e){if(e.e!=null&&e.e>=a&&e.e<=now&&isSleep(e.k)&&e.e-e.s>=3*36e5&&e.en)v=e.en;});return v;}
 function asksMood(k){var it=itemOf(k);return it.group==='学习'||/支线/.test(it.name);}
 function askAbout(e,next){
   if(!askState||!e||e.e==null||e.en||e.hp)return;
+  /* 1.32: the night's sleep ending (3 hours or more) asks once for 起床精力, the day's baseline */
+  if(isSleep(e.k)&&e.e-e.s>=3*36e5){checkin={id:e.id,t0:e.e,next:next||null,back:0,wake:true,en:0,en0:0,hp:0,hp0:0};return;}
   if(!asksMood(e.k))return; /* 1.30: only study (incl. 支线探索) asks 精力 / 开心 */
   checkin=Object.assign({id:e.id,t0:e.e,next:next||null,back:0,lv:e.lv||0},carried(e.id,e.s));
 }
@@ -1233,14 +1239,14 @@ function viewNow(now){
   var idle=idleSince(now);
   var lead=planOn()&&plan.rows.length>0;
   if(lead){
-    out.push(el('div',{class:'pdate',text:dayLabel(today)}));
+    var wl=wakeLevel(now);out.push(el('div',{class:'pdate',id:'day-head',text:dayLabel(today)+(wl?' · 起床精力 '+wl:'')}));
     var slot0=nowSlot(now);if(slot0){slot0.classList.add('lead');out.push(slot0);}
     else out.push(el('section',{class:'nowslot lead',id:'now-slot'},el('div',{class:'what',text:'今天的安排都处理完了'})));
     var nd0=nudgeFor(curRow(),now);if(nd0)out.push(nd0);
     out.push(recRow(r,now,idle));
   }
   var hero=el('section',{class:'hero'+(r?' live':' idle'),style:r?'--c:'+colorOf(r.k):''});
-  hero.appendChild(el('div',{class:'date',text:dayLabel(today)}));
+  var wl0=wakeLevel(now);hero.appendChild(el('div',{class:'date',id:'day-head',text:dayLabel(today)+(wl0?' · 起床精力 '+wl0:'')}));
   hero.appendChild(el('div',{class:'name'},r?el('i',{style:'background:'+gradOf(r.k)}):null,r?itemOf(r.k).name:'没有在记录'));
   var clock=el('div',{class:'clock',id:'clock'});paintClock(clock,r?now-r.s:idle?now-idle:0);hero.appendChild(clock);
   hero.appendChild(el('div',{class:'since',text:r?hm(r.s)+' 开始'+(r.n?'，'+r.n:''):idle?'上一段在 '+hm(idle)+' 结束':''}));
@@ -1640,6 +1646,11 @@ function editSheet(){
 function checkinSheet(){
   var c=checkin,e=entryOf(c.id);
   if(!e||e.e==null){checkin=null;return null;}
+  if(c.wake)return el('div',{class:'sheet',id:'checkin',role:'dialog','aria-modal':'true','aria-labelledby':'sheet-title'},
+    shead('起床了',itemOf(e.k).name+' '+hm(e.s)+'–'+hm(e.e)+'，'+durText(e.e-e.s),tbBack('跳过'),tbGo('记下',saveCheckin)),
+    el('div',{class:'wakeq',id:'wake-q',text:'现在的精力打几分？这是今天的基线，也就是今天最好的状态。'}),
+    rateRow('精力',c,'en',colorOf(e.k)),
+    startedRow(c,e));
   return el('div',{class:'sheet',id:'checkin',role:'dialog','aria-modal':'true','aria-labelledby':'sheet-title'},
     shead(itemOf(e.k).name+' 结束了',hm(e.s)+'–'+hm(e.e)+'，'+durText(e.e-e.s),tbBack('跳过'),tbGo('记下',saveCheckin)),
     startedRow(c,e),
