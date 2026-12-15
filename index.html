@@ -332,6 +332,8 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 .aibar:focus-within{box-shadow:0 0 0 2px var(--hair)}
 .cback{display:flex;flex-direction:column;gap:8px;flex:none}
 .frow .unit{flex:none;margin-left:-6px;color:var(--mute)}
+.frow .live-now{flex:1;text-align:right;color:var(--mute)}
+.frow .btn.ib.endnow{flex:none;width:44px;height:44px;min-height:44px;padding:0;border-radius:22px;margin-right:-6px}
 .frow input[type=number]::-webkit-inner-spin-button,.frow input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .frow input[type=number]{-moz-appearance:textfield}
 .aibar input{flex:1;min-width:0;height:44px;border:0;background:transparent;color:var(--ink);font:inherit;padding:0;-webkit-appearance:none;appearance:none}
@@ -383,7 +385,7 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 (function(){var r=document.documentElement,f=parseFloat(getComputedStyle(r).fontSize)||17;if(f>24)r.style.fontSize='24px';else if(f<15)r.style.fontSize='15px';})();
 (function(){
 'use strict';
-var APP_VERSION='1.37 · 2026-12-15';
+var APP_VERSION='1.38 · 2026-12-15';
 var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=4;
 /* dark enough that white text on a filled tile stays readable */
 /* each activity colour is a pair: the first is used for marks in charts, the pair makes a gradient on the
@@ -753,7 +755,7 @@ function planShift(id,end,done,shift,msg){
   planCall(sync.url,{op:'shift',id:id,end:end,done:!!done,shift:!!shift}).then(function(res){
     ovBusy=false;ovEnd=null;
     if(!res||!res.ok){render();toast('没改成'+(res&&res.why?'（'+res.why+'）':''));return;}
-    aiApply(res);render();toast(msg+(res.moved?'，后面 '+res.moved+' 段已顺延':'')+(res.dropped?'，'+res.dropped+' 段放不下已跳过':''));
+    aiApply(res);render();toast(msg+(res.moved?'，后面 '+res.moved+' 段已顺延':'')+(res.dropped?'，'+res.dropped+' 段放不下已跳过':''),undoAct(res));
   }).catch(function(){ovBusy=false;render();toast('没连上，稍后再试');});
 }
 function overSlot(r,now){
@@ -779,6 +781,19 @@ function overSlot(r,now){
 }
 /* 1.28: the current stretch has not started yet (earlier ones all handled): offer to start it now,
    which pulls it and the stretches after it (up to the next fixed one or bedtime) forward to now */
+/* 1.38: every 顺延/提前 can be taken back once from its toast (the server keeps the plan as it was before) */
+function undoAct(res){return res&&res.undo?{label:'撤销',fn:function(){aiSend('',true);}}:null;}
+/* 1.38: which item to time for a stretch of the plan: an item named in it, else by kind (same words as the calendar) */
+var SLOT_HINTS=[[/实验|GBA/,'实验室'],[/驾照/,'驾照'],[/支线/,'支线'],[/专业课|讲义|复习|考试|课/,'专业课']];
+var SLOT_GROUPS=[['睡觉',/睡|上床|午休/],['做饭吃饭',/饭|餐|吃|厨/],['运动',/运动|健身|走走|散步|跑步|游泳|锻炼|球/],
+  ['学习',/学习|论文|作业|求职|阅读|播客/],['娱乐',/自由|娱乐|休息|游戏|放松/],['杂事',/[\s\S]/]];
+function itemForSlot(name){
+  name=String(name||'');var ok=function(it){return !it.gone&&!it.hidden;},hit=null;
+  items.forEach(function(it){if(!hit&&ok(it)&&name.indexOf(it.name)>=0)hit=it;});
+  SLOT_HINTS.forEach(function(h){if(!hit&&h[0].test(name))items.forEach(function(it){if(!hit&&ok(it)&&it.name.indexOf(h[1])>=0)hit=it;});});
+  SLOT_GROUPS.forEach(function(g){if(!hit&&g[1].test(name))items.forEach(function(it){if(!hit&&ok(it)&&it.group===g[0])hit=it;});});
+  return hit;
+}
 function planPull(id,start){
   loadSync();if(ovBusy||!sync.url)return;
   if(navigator.onLine===false){toast('没有网络，连上后再说');return;}
@@ -786,17 +801,18 @@ function planPull(id,start){
   planCall(sync.url,{op:'pull',id:id,start:start}).then(function(res){
     ovBusy=false;
     if(!res||!res.ok){render();toast('没改成'+(res&&res.why?'（'+res.why+'）':''));return;}
-    aiApply(res);render();toast('已从 '+hm(start)+' 开始'+(res.moved>1?'，后面 '+(res.moved-1)+' 段已提前':''));
+    aiApply(res);render();toast('已从 '+hm(start)+' 开始'+(res.moved>1?'，后面 '+(res.moved-1)+' 段已提前':''),undoAct(res));
   }).catch(function(){ovBusy=false;render();toast('没连上，稍后再试');});
 }
 function soonSlot(r,now){
-  var t=Math.floor(now/60000)*60000;
+  var t=Math.floor(now/60000)*60000,it=itemForSlot(r.name),run=running();
   return el('section',{class:'nowslot',id:'now-slot'},
     el('button',{class:'txt',type:'button','aria-label':'下一段安排：'+r.name,onclick:function(){openPlan(r.id);}},
       el('div',{class:'ptime'},el('b',{text:'下一段'}),el('span',{text:hm(r.s)+(r.e?'–'+hm(r.e):'')})),el('div',{class:'what',text:r.name})),
     ovBusy?el('div',{class:'ovq',text:'正在改安排…'}):null,
     el('div',{class:'acts'},
-      ib('do','pl-now','play','现在开始',function(){planPull(r.id,t);}),
+      /* 1.38: ▶ starts this stretch now: the timer switches to its item (the stretch before ends) and the plan moves up */
+      ib('do','pl-now','play','现在开始'+(it?'，计时切到'+it.name:''),function(){if(it&&!(run&&run.k===it.id))startItem(it.id);planPull(r.id,t);},it?it.name:null),
       ib('skip',null,'skip','跳过',function(){markPlan(r.id,'skip');})));
 }
 /* 1.30: a study stretch of the plan is 10 minutes in and the timer is not on a study item: say so once,
@@ -1768,9 +1784,17 @@ function editSheet(){
     du.addEventListener('input',function(){var a=fromInput(st.value),m=parseInt(du.value,10);if(!isNaN(a)&&m>0&&m<=24*60)en.value=toInput(a+m*60000);});
   }
   var del=f.id?el('button',{class:'btn danger del',type:'button',text:'删除这一段',onclick:function(){deleteEdit();}}):null;
+  /* 1.38: a running stretch can be ended here, at any minute up to now: ■ turns the row into 结束 + 时长 (default now) */
+  var endRow=f.live?el('div',{class:'frow'},el('span',{text:'结束'}),el('span',{class:'live-now',text:'进行中'}),
+    ib('soft endnow','f-endnow','stop','结束这一段',function(){
+      f.k=sel.value;var a=fromInput(st.value);if(!isNaN(a))f.s=a;
+      var nb=document.getElementById('f-note');f.n=nb?nb.value:f.n;
+      f.live=false;f.ended=true;f.e=Date.now();renderSheet();
+      var x=document.getElementById('f-end');if(x)x.focus();
+    })):null;
   return el('div',{class:'sheet',role:'dialog','aria-modal':'true','aria-labelledby':'sheet-title'},
     shead(f.id?'修改这一段':'补录一段',null,tbBack(),tbGo(f.id?'保存':'添加',saveEdit)),
-    el('div',{class:'form'},frow('项目',sel,'f-item'),frow('开始',st,'f-start'),du?frow('时长',du,'f-dur',el('span',{class:'unit',text:'分'})):null,en?frow('结束',en,'f-end'):null),
+    el('div',{class:'form'},frow('项目',sel,'f-item'),frow('开始',st,'f-start'),du?frow('时长',du,'f-dur',el('span',{class:'unit',text:'分'})):null,en?frow('结束',en,'f-end'):endRow),
     f.live?null:rateRow('精力',f,'en',colorOf(f.k)),f.live?null:rateRow('开心',f,'hp',colorOf(f.k)),
     el('div',{class:'form'},el('div',{class:'frow'},el('input',{id:'f-note',class:'left',type:'text',value:f.n||'',maxlength:'200',placeholder:'备注','aria-label':'备注'}))),
     el('div',{class:'err',id:'f-err',role:'alert'}),
