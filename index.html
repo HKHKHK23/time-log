@@ -91,6 +91,8 @@ h2{font-size:0.7647rem;font-weight:600;color:var(--mute);margin:0 0 6px 4px}
 .tile.on{background:var(--g,var(--c));color:#111114;box-shadow:0 10px 26px -12px var(--c)}
 .tile.on .top i{background:#111114}
 .tile.on small{color:#111114;font-weight:600}
+.tile.on.ink,.tile.on.ink small{color:#fff}
+.tile.on.ink .top i{background:#fff}
 
 .group{background:var(--surface);border-radius:18px;overflow:hidden}
 .row{display:flex;align-items:center;gap:12px;width:100%;padding:12px 16px;min-height:54px;position:relative}
@@ -381,15 +383,18 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 (function(){var r=document.documentElement,f=parseFloat(getComputedStyle(r).fontSize)||17;if(f>24)r.style.fontSize='24px';else if(f<15)r.style.fontSize='15px';})();
 (function(){
 'use strict';
-var APP_VERSION='1.36 · 2026-12-15';
+var APP_VERSION='1.37 · 2026-12-15';
 var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=4;
 /* dark enough that white text on a filled tile stays readable */
 /* each activity colour is a pair: the first is used for marks in charts, the pair makes a gradient on the
    activity itself. All are bright enough for dark text (#111114) at 4.5:1 or more on either end.
    The first twelve keep the hue families of the older palette, so stored colour numbers still mean the same hue. */
-var COLORS=['#7b79ff','#0a7aff','#00a6c7','#00b386','#28c24f','#ffb000','#ff6a14','#ff2d55','#ff2d92','#a94ef0','#d9a86c','#7f8ba3','#9d6bff','#3b82ff','#14d39a','#8f7cf2','#ff5a36','#4fb3ff'];
-var COLOR_NAMES=['靛紫','电光蓝','青','翡翠','荧光绿','金','橙','霓虹红','洋红','紫晶','香槟金','银','极光','深海','薄荷','薰衣草','火焰','冰'];
-var COLORS2=['#c07aff','#3ec8ff','#3fe6d8','#6ef0a8','#b8f03c','#ffe24a','#ffb03a','#ff7a59','#ff8ad0','#e58cff','#f7dcae','#d3dae6','#f472b6','#22d3ee','#5ef0e0','#f0a8e8','#ffb020','#c8f1ff'];
+var COLORS=['#7b79ff','#0a7aff','#00a6c7','#00b386','#28c24f','#ffb000','#ff6a14','#ff2d55','#ff2d92','#a94ef0','#d9a86c','#7f8ba3','#9d6bff','#3b82ff','#14d39a','#8f7cf2','#ff5a36','#4fb3ff','#5f6878','#1c1c1e'];
+var COLOR_NAMES=['靛紫','电光蓝','青','翡翠','荧光绿','金','橙','霓虹红','洋红','紫晶','香槟金','银','极光','深海','薄荷','薰衣草','火焰','冰','石墨','墨黑'];
+var COLORS2=['#c07aff','#3ec8ff','#3fe6d8','#6ef0a8','#b8f03c','#ffe24a','#ffb03a','#ff7a59','#ff8ad0','#e58cff','#f7dcae','#d3dae6','#f472b6','#22d3ee','#5ef0e0','#f0a8e8','#ffb020','#c8f1ff','#a7afbd','#48484a'];
+/* 墨黑 (19) is for 杂事: on the dark theme it is drawn as a deep graphite so it still shows on the black page */
+var INK_COLORS=[19];
+try{if(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches){COLORS[19]='#55555b';COLORS2[19]='#7c7c82';}}catch(err){}
 /* every activity keeps its own colour: a colour taken twice is given to the later item as the free colour whose
    hue lies furthest from the colours in use (silver counts as its own family) */
 function hueOf(i){var h=COLORS[i].slice(1),r=parseInt(h.slice(0,2),16)/255,g=parseInt(h.slice(2,4),16)/255,b=parseInt(h.slice(4,6),16)/255,
@@ -409,18 +414,31 @@ function distinctColors(){
   items.forEach(function(x){if(x.gone)return;var c=x.color%COLORS.length;if(used[c]){x.color=pickColor(used);changed=true;c=x.color;}used[c]=1;});
   return changed;
 }
+/* 1.37: one family of colours per kind of activity, the same six as the calendar (本人 12-15 16:34 定：睡觉 grey, 学习 shades of
+   blue, 运动 red, 做饭吃饭 green, 杂事 black; 娱乐 then takes orange). Items of a known kind always wear a shade of their family; the first shade is the kind's own colour */
+var GROUP_FAM={'学习':[1,17,2,13],'睡觉':[11,18],'运动':[7,16,8],'做饭吃饭':[4,3,14],'娱乐':[6,5,10],'杂事':[19]};
+function famOf(g){return GROUP_FAM[g]||null;}
+function familyColors(){
+  var changed=false,used={};
+  items.forEach(function(x){if(!x.gone)used[x.color%COLORS.length]=(used[x.color%COLORS.length]||0)+1;});
+  items.forEach(function(x){
+    if(x.gone)return;var f=famOf(x.group),c=x.color%COLORS.length;if(!f||f.indexOf(c)>=0)return;
+    for(var i=0;i<f.length;i++)if(!used[f[i]]){used[c]--;x.color=f[i];used[f[i]]=1;changed=true;return;}
+  });
+  return changed;
+}
 function grad(i,deg){i=i%COLORS.length;return 'linear-gradient('+(deg||135)+'deg,'+COLORS[i]+','+COLORS2[i]+')';}
 function gradOf(id,deg){return grad(itemOf(id).color,deg);}
 var DEFAULT_ITEMS=[
-  {id:'course',name:'专业课',group:'学习',color:0},
-  {id:'kif',name:'实验室项目',group:'学习',color:1},
-  {id:'theory',name:'驾照',group:'学习',color:2},
-  {id:'side',name:'支线探索',group:'学习',color:3},
-  {id:'sleep',name:'睡觉',group:'睡觉',color:9},
-  {id:'gym',name:'运动',group:'运动',color:4},
-  {id:'life',name:'做饭吃饭',group:'做饭吃饭',color:6},
-  {id:'misc',name:'杂事',group:'杂事',color:11},
-  {id:'fun',name:'娱乐',group:'娱乐',color:8}
+  {id:'course',name:'专业课',group:'学习',color:1},
+  {id:'kif',name:'实验室项目',group:'学习',color:13},
+  {id:'theory',name:'驾照',group:'学习',color:17},
+  {id:'side',name:'支线探索',group:'学习',color:2},
+  {id:'sleep',name:'睡觉',group:'睡觉',color:11},
+  {id:'gym',name:'运动',group:'运动',color:7},
+  {id:'life',name:'做饭吃饭',group:'做饭吃饭',color:4},
+  {id:'misc',name:'杂事',group:'杂事',color:19},
+  {id:'fun',name:'娱乐',group:'娱乐',color:6}
 ];
 var OLD_IDS={ai:'misc',other:'misc',rest:'fun',drift:'fun'}; /* built-in items of version 1.0 that are gone */
 var items=DEFAULT_ITEMS.map(function(x){return Object.assign({},x);}), itemsU=0;
@@ -521,7 +539,7 @@ function loadLocal(){
     });
     fixRunning();
     var g=group(entries);Object.keys(g).forEach(function(k){savedSig[k]=JSON.stringify(g[k]);});
-    var recolored=distinctColors();if(recolored)itemsU=Date.now();
+    var recolored=distinctColors();if(familyColors())recolored=true;if(recolored)itemsU=Date.now();
     if(ver<DATA_V||recolored)writeLocal();
   }catch(err){
     /* never write over records that could not be read: keep the raw text under another key */
@@ -1125,6 +1143,7 @@ function saveItem(){
     return Object.assign({},x,{color:prev>=0?prev:pickColor(used)});
   });
   if(old)items=items.map(function(x){return x.id===it.id?it:x;});else items=items.concat([it]);
+  familyColors();
   storeItems(!old||old.name!==it.name||old.group!==it.group);
   closeSheet(function(){toast(old?'已保存':'已添加');});
 }
@@ -1148,7 +1167,9 @@ function itemSheet(){
   var dl=el('datalist',{id:'item-groups'});groups.forEach(function(g){dl.appendChild(el('option',{value:g}));});
   var sw=el('div',{class:'swatches',role:'radiogroup','aria-label':'颜色'}),cap=el('div',{class:'cap',id:'item-color',text:'颜色　'+COLOR_NAMES[f.color%COLORS.length]});
   var owner={};live().forEach(function(y){if(y.id!==f.id)owner[y.color%COLORS.length]=y.name;});
+  var fam=famOf((f.group||'').trim()||(f.name||'').trim());
   COLORS.forEach(function(c,i){
+    if(fam&&fam.indexOf(i)<0)return;
     sw.appendChild(el('button',{type:'button',role:'radio','aria-checked':f.color===i?'true':'false','aria-label':COLOR_NAMES[i]+(owner[i]?'（'+owner[i]+'在用）':''),title:COLOR_NAMES[i]+(owner[i]?'（'+owner[i]+'在用）':''),class:owner[i]?'used':null,style:'--c:'+c+';--g:'+grad(i),onclick:function(){f.color=i;cap.textContent='颜色　'+COLOR_NAMES[i]+(owner[i]?'　和「'+owner[i]+'」对调':'');sw.querySelectorAll('button').forEach(function(b,j){b.setAttribute('aria-checked',j===i?'true':'false');});}}));
   });
   var show=el('button',{class:'switch',id:'item-show',type:'button',role:'switch','aria-checked':f.hidden?'false':'true','aria-label':'在计时页显示',onclick:function(){f.hidden=!f.hidden;show.setAttribute('aria-checked',f.hidden?'false':'true');}});
@@ -1221,7 +1242,7 @@ function applyImport(){
   var byId={};entries.forEach(function(e){byId[e.id]=e;});
   importData.entries.forEach(function(e){byId[e.id]=e;});
   entries=Object.keys(byId).map(function(k){return byId[k];});fixRunning();
-  if(importData.items){items=importData.items;distinctColors();itemsU=Date.now();}
+  if(importData.items){items=importData.items;distinctColors();familyColors();itemsU=Date.now();}
   var n=importData.entries.length,url=importData.sync;importData=null;
   loadSync();if(url&&!sync.url){sync.url=url;sync.err='';saveSync();}
   persist();markSync(allDays());render();toast('已导入 '+n+' 条');
@@ -1316,7 +1337,7 @@ function tileBlocks(r,tot,pick){
   items.forEach(function(it){if(it.hidden||it.gone)return;if(!byG[it.group]){byG[it.group]=[];groups.push(it.group);}byG[it.group].push(it);});
   function tile(it){
     var on=r&&r.k===it.id;
-    return el('button',{class:'tile'+(on?' on':''),type:'button',style:'--c:'+COLORS[it.color%COLORS.length]+';--g:'+grad(it.color),'aria-pressed':on?'true':'false',onclick:function(){pick(it);}},
+    return el('button',{class:'tile'+(on?' on':'')+(INK_COLORS.indexOf(it.color%COLORS.length)>=0?' ink':''),type:'button',style:'--c:'+COLORS[it.color%COLORS.length]+';--g:'+grad(it.color),'aria-pressed':on?'true':'false',onclick:function(){pick(it);}},
       el('span',{class:'top'},el('i'),el('span',{text:it.name})),
       el('small',{text:tot.by[it.id]>=60000?durShort(tot.by[it.id]):''}));
   }
@@ -1529,7 +1550,7 @@ function groupsOf(by){
   return list.sort(function(x,y){return y.sum-x.sum;});
 }
 function groupIndex(g,fallback){for(var i=0;i<items.length;i++)if(items[i].group===g&&!items[i].gone)return items[i].color%COLORS.length;return itemOf(fallback).color%COLORS.length;}
-function groupColor(g,fallback){for(var i=0;i<items.length;i++)if(items[i].group===g&&!items[i].gone)return COLORS[items[i].color%COLORS.length];return colorOf(fallback);}
+function groupColor(g,fallback){if(famOf(g))return COLORS[famOf(g)[0]];for(var i=0;i<items.length;i++)if(items[i].group===g&&!items[i].gone)return COLORS[items[i].color%COLORS.length];return colorOf(fallback);}
 function viewStats(now){
   var exp=el('button',{class:'btn tb',id:'export-open',type:'button',text:'导出',onclick:function(){if(closing)return;shareText=null;exporting={mode:statMode,key:statKey};renderSheet();}});
   var gear=el('button',{class:'btn tb gear',id:'gear-open',type:'button','aria-label':'设置',onclick:function(){if(closing)return;view='setup';exportText=null;shareText=null;confirmSnap=-1;render();}},icon(ICONS.gear));
