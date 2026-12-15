@@ -629,6 +629,19 @@ with sync_playwright() as p:
     pg.locator('#nudge-go').click(); pg.wait_for_timeout(300)
     ok(entries(pg)[-1]['k']=='course' and pg.locator('#nudge').count()==0,'开始专业课 switches the timer and the reminder goes')
     ctx.close()
+    # 16e. (1.32) the night's sleep ending asks once for 起床精力 (the day's baseline); naps do not
+    ctx,pg=fresh(br); pg.goto(BASE); pg.wait_for_timeout(300)
+    nowms=pg.evaluate('Date.now()')
+    seed(pg,{'v':4,'items':None,'days':{pg.evaluate('t=>window.__tt.dkey(t)',nowms-8*60*M):{'u':1,'e':[{'id':'w1','k':'sleep','s':nowms-8*60*M,'e':None}]}}})
+    pg.goto(BASE); pg.wait_for_timeout(400); tile(pg,'杂事'); pg.wait_for_timeout(450)
+    ok(pg.locator('#checkin h3').inner_text()=='起床了' and pg.locator('#wake-q').count()==1 and pg.locator('#checkin .sl').count()==1,'8 hours of sleep ending: 起床了, one 精力 slider, says it is the baseline')
+    x,y=xy(pg,'精力',7); pg.mouse.click(x,y); pg.click('#checkin .btn.primary'); pg.wait_for_timeout(400)
+    ok({e['id']:e for e in entries(pg)}['w1'].get('en')==7,'saved as the sleep stretch 精力 (syncs to 精力止)',entries(pg))
+    ok('起床精力 7' in pg.locator('#day-head').inner_text(),'the date line shows 起床精力 7',pg.locator('#day-head').inner_text())
+    seed(pg,{'v':4,'items':None,'days':{pg.evaluate('t=>window.__tt.dkey(t)',nowms-60*M):{'u':1,'e':[{'id':'w2','k':'sleep','s':nowms-60*M,'e':None}]}}})
+    pg.goto(BASE); pg.wait_for_timeout(400); tile(pg,'杂事'); pg.wait_for_timeout(450)
+    ok(pg.locator('#checkin').count()==0,'a 1-hour nap asks nothing')
+    ctx.close()
     # 17. (1.23) 开始于: the new stretch can start 5/15/30 minutes or any minute earlier; 时长 in the edit panel
     ctx,pg=fresh(br); pg.goto(BASE); pg.wait_for_timeout(300)
     nowms=pg.evaluate('Date.now()'); M=60000
