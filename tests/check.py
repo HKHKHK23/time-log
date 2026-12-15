@@ -541,6 +541,10 @@ with sync_playwright() as p:
     # 1.23: one sentence to the AI behind the relay
     ok(pg.locator('#ai-bar input').count()==1 and pg.locator('#ai-go').count()==1,'a one-line box to ask the AI sits with 安排')
     bb=pg.locator('#ai-mic').bounding_box(); ok(bb['height']>=44 and bb['width']>=44,'its button is a real target',bb)
+    ib=pg.locator('#ai-mic svg').bounding_box(); ok(abs((ib['y']+ib['height']/2)-(bb['y']+bb['height']/2))<=1 and abs((ib['x']+ib['width']/2)-(bb['x']+bb['width']/2))<=1,'(1.36) the microphone sits in the middle of its circle',(ib,bb))
+    sp=pg.locator('#ai-bar .spark svg').bounding_box(); ok(sp and sp['width']>=20 and sp['height']>=20,'(1.36) the AI mark is a drawn spark, not a small glyph',sp)
+    bad=pg.evaluate('''()=>[...document.querySelectorAll('.btn.ib')].filter(b=>b.offsetParent).map(b=>{var r=b.getBoundingClientRect(),i=b.querySelector('svg').getBoundingClientRect();return Math.abs((i.top+i.height/2)-(r.top+r.height/2))}).filter(d=>d>1)''')
+    ok(bad==[],'(1.36) every icon button keeps its icon on the middle line',bad)
     pg.fill('#ai-text','我刚起床，后面往后挪'); pg.click('#ai-go'); pg.wait_for_timeout(900)
     ok(pstate.get('ai',{}).get('text')=='我刚起床，后面往后挪' and isinstance(pstate['ai'].get('now'),(int,float)),'the sentence is sent with the time',pstate.get('ai'))
     ok(pg.locator('#ai-go').get_attribute('aria-label')=='让 AI 调整安排' and pg.locator('#ai-go svg').count()==1,'the send button is ↑, named for screen readers')
