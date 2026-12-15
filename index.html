@@ -264,12 +264,24 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 .nowslot .txt{flex:1;min-width:0;align-self:stretch;display:flex;flex-direction:column;justify-content:center;text-align:left}
 .nowslot .what{font-size:1rem;font-weight:600;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .nowslot .acts{display:flex;gap:8px;margin-left:-6px}
-.lvrow{display:flex;align-items:center;gap:8px;padding:10px 12px}
-.lvrow.card{background:var(--surface);border-radius:18px}
-.lvrow .lvq{flex:none;font-size:0.8235rem;color:var(--mute);margin-right:2px}
-.lvrow .lvb{flex:1;min-height:40px;border-radius:12px;background:rgba(127,127,127,.14);font-weight:600;font-size:0.9412rem;white-space:nowrap}
-.lvrow .lvb[aria-pressed=true]{background:var(--ink);color:var(--bg)}
-.lvrow .lvb.skip{flex:none;padding:0 12px;background:none;color:var(--mute);font-weight:500}
+.pdate{font-size:0.9412rem;font-weight:600;color:var(--mute)}
+.nowslot.lead{padding:16px 14px 14px 18px;gap:14px}
+.nowslot.lead .what{font-size:1.4118rem;font-weight:700;white-space:normal}
+.recrow{display:flex;align-items:center;gap:10px;background:var(--surface);border-radius:14px;padding:8px 8px 8px 14px}
+.recrow i{width:9px;height:9px;border-radius:50%;flex:none;background:var(--mute)}
+.recrow .rtxt{flex:1;min-width:0}
+.recrow .rname{font-size:0.9412rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.recrow .rsince{font-size:0.7647rem;color:var(--mute)}
+.recrow .rclock{font-size:1.0588rem;font-variant-numeric:tabular-nums;font-weight:500}
+.recrow .rclock .sec{color:var(--mute)}
+.recrow.idle .rname,.recrow.idle .rclock{color:var(--mute)}
+.recrow .rsw{flex:none;min-height:36px;padding:0 14px;border-radius:999px;background:rgba(127,127,127,.14);font-weight:600}
+.pmore{justify-content:center;color:var(--mute);font-size:0.8824rem}
+.aiopen{display:block;margin:10px auto 0;background:none;color:var(--mute);font-size:0.8824rem;font-weight:500;padding:8px 12px;min-height:0}
+.pnote{font-size:0.8235rem;color:var(--mute);padding:4px 0}
+.nudge{display:flex;flex-direction:column;gap:8px;padding:12px 10px 10px 16px;border-radius:18px;background:var(--surface)}
+.nudge .ntxt{font-size:0.8824rem;line-height:1.4}
+.nudge .acts{margin-left:-6px}
 .nowslot .btn{flex:1;min-height:52px;min-width:88px;padding:0 18px}
 .btn.skip{color:var(--mute)}
 .nowslot .acts.col{flex-direction:column}
@@ -339,7 +351,7 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 (function(){var r=document.documentElement,f=parseFloat(getComputedStyle(r).fontSize)||17;if(f>24)r.style.fontSize='24px';else if(f<15)r.style.fontSize='15px';})();
 (function(){
 'use strict';
-var APP_VERSION='1.29 · 2026-12-14';
+var APP_VERSION='1.30 · 2026-12-15';
 var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=4;
 /* dark enough that white text on a filled tile stays readable */
 /* each activity colour is a pair: the first is used for marks in charts, the pair makes a gradient on the
@@ -434,7 +446,7 @@ function copyMood(from,to){
 /* an entry: k item id, s start, e end (null while running), n note,
    en energy at the end 1-10, en0 energy at the start, hp and hp0 the same for happiness */
 function plain(e){var o={id:e.id,k:e.k,s:e.s,e:e.e==null?null:e.e};if(e.n)o.n=e.n;if(e.lv)o.lv=e.lv;return copyMood(e,o);}
-/* lv: the one-tap energy level for the stretch, 1 低 2 中 3 高 (1.29) */
+/* lv: one-tap energy 1-3, asked only on 12-14 (1.29); kept on old records and still synced to 精力档 as an archive */
 function lvOf(v){v=Number(v);return v===1||v===2||v===3?v:0;}
 function group(list){var g={};list.forEach(function(e){var k=dkey(e.s);(g[k]=g[k]||[]).push(plain(e));});Object.keys(g).forEach(function(k){g[k].sort(function(a,b){return a.s-b.s;});});return g;}
 /* old: written before version 4, when there was one value per stretch on a scale of 1 to 5.
@@ -665,24 +677,15 @@ function flushPlan(){
 }
 /* how='done' (完成), 'skip' (跳过) or '' (撤销, back to not handled). Only a tap moves the day on: the stretch
    that is current is the first one in time order not yet 完成 or 跳过, whatever the clock says (1.24). */
-var lvAsk=null; /* after 完成 on the plan: ask energy for the stretch being recorded, once */
-function lvBar(now){
-  if(!lvAsk||now-lvAsk.t>3*60000)return null;
-  var e=entryOf(lvAsk.id);if(!e){lvAsk=null;return null;}
-  var bar=lvRow(e.lv||0,'lv-bar',function(v){e.lv=v;persist();lvAsk=null;render();toast('已记精力 '+v+' '+LV[v]);});
-  bar.classList.add('card');
-  bar.appendChild(el('button',{type:'button',class:'lvb skip',id:'lv-skip',text:'跳过',onclick:function(){lvAsk=null;render();}}));
-  return bar;
-}
 function markPlan(id,how){
   var r=null;plan.rows.forEach(function(x){if(x.id===id)r=x;});if(!r)return;
   r.done=how==='done';r.skip=how==='skip';plan.pending[id]={done:r.done,skip:r.skip,t:Date.now()};savePlan();
-  var rr=running();lvAsk=how==='done'&&askState&&rr?{id:rr.id,t:Date.now()}:null;
   render();
   if(how)toast((how==='done'?'已完成：':'已跳过：')+r.name,{label:'撤销',fn:function(){markPlan(id,'');}});
   flushPlan();
 }
 function handled(r){return r.done||r.skip;}
+function lastHandled(){var c=curRow(),l=null;plan.rows.forEach(function(r){if(handled(r)&&(!c||r.s<=c.s))l=r;});return l;}
 function curRow(){var c=null;plan.rows.forEach(function(r){if(!c&&!handled(r))c=r;});return c;}
 function slotWhen(r,now){
   return el('div',{class:'ptime'},el('b',{text:'当前'}),el('span',{text:hm(r.s)+(r.e?'–'+hm(r.e):'')}));
@@ -720,7 +723,7 @@ function overSlot(r,now){
   }else acts=el('div',{class:'acts col'},
     el('button',{class:'btn do',type:'button',id:'ov-more',disabled:ovBusy,text:'还在继续，延到 '+hm(ext),onclick:function(){planShift(r.id,ext,false,true,'已延到 '+hm(ext));}}),
     el('button',{class:'btn',type:'button',id:'ov-ended',disabled:ovBusy,text:'已结束于…',onclick:function(){ovEnd=hm(now);render();}}),
-    el('button',{class:'btn skip',type:'button',id:'ov-next',disabled:ovBusy,text:'切到下一段',onclick:function(){markPlan(r.id,'done');}}));
+    el('button',{class:'btn skip',type:'button',id:'ov-next',disabled:ovBusy,text:'切到下一段',onclick:function(){markPlan(r.id,'skip');}}));
   return el('section',{class:'nowslot',id:'now-slot'},
     el('button',{class:'txt',type:'button','aria-label':'这段安排：'+r.name,onclick:function(){openPlan(r.id);}},slotWhen(r,now),el('div',{class:'what',text:r.name})),
     el('div',{class:'ovq',text:ovBusy?'正在改安排…':'已超时 '+lateText(now-r.e)+'，现在怎样？'}),acts);
@@ -747,6 +750,30 @@ function soonSlot(r,now){
       el('button',{class:'btn do',type:'button',id:'pl-now',disabled:ovBusy,text:'现在开始','aria-label':'现在开始：'+r.name,onclick:function(){planPull(r.id,t);}}),
       el('button',{class:'btn skip',type:'button',text:'跳过','aria-label':'跳过：'+r.name,onclick:function(){markPlan(r.id,'skip');}})));
 }
+/* 1.30: a study stretch of the plan is 10 minutes in and the timer is not on a study item: say so once,
+   with a 5-minute way in taken from the stretch's 执行方案 */
+var NUDGE_KEY='tt.nudge';
+function nudged(){try{return JSON.parse(localStorage.getItem(NUDGE_KEY)||'{}')||{};}catch(x){return {};}}
+function setNudged(id){var o=nudged(),t=Date.now();o[id]=t;Object.keys(o).forEach(function(k){if(t-o[k]>2*864e5)delete o[k];});try{localStorage.setItem(NUDGE_KEY,JSON.stringify(o));}catch(x){}}
+function studyItemFor(name){
+  var hit=null;items.forEach(function(it){if(!hit&&!it.gone&&(it.group==='学习'||/支线/.test(it.name))&&name.indexOf(it.name)>=0)hit=it;});return hit;
+}
+function isStudySlot(r){return !!studyItemFor(r.name)||/学习|复习|课|实验|驾照|支线|论文|作业|讲义|刷题/.test(r.name);}
+function firstStep(r){
+  var line='';String(r.plan||'').split('\n').some(function(x){x=x.replace(/^[\s\-•·\d.、)）]+/,'').trim();if(x){line=x;return true;}return false;});
+  return line?line.slice(0,40):'打开要用的材料，先看 5 分钟';
+}
+function nudgeFor(r,now){
+  if(!r)return null;
+  if(now<r.s+10*60000||(r.e&&now>r.e)||nudged()[r.id]||!isStudySlot(r))return null;
+  var run=running();if(run&&asksMood(run.k))return null;
+  var it=studyItemFor(r.name);
+  return el('div',{class:'nudge',id:'nudge'},
+    el('div',{class:'ntxt',text:'到点 '+Math.floor((now-r.s)/60000)+' 分了，先做 5 分钟：'+firstStep(r)}),
+    el('div',{class:'acts'},
+      it?el('button',{class:'btn do',type:'button',id:'nudge-go',text:'开始'+it.name,onclick:function(){setNudged(r.id);startItem(it.id);}}):null,
+      el('button',{class:'btn skip',type:'button',id:'nudge-ok',text:'知道了',onclick:function(){setNudged(r.id);render();}})));
+}
 /* the line under the colour band: the current stretch (first one not yet 完成 or 跳过) with its two buttons */
 function nowSlot(now){
   if(!planOn())return null;
@@ -762,15 +789,22 @@ function nowSlot(now){
 /* the day's stretches, one line each: time, name, and 已做完 on the right when it is done */
 function planList(now){
   if(!planOn()||!plan.rows.length)return [];
-  var n=0,box=el('section',{class:'group',id:'plan-list'}),c=curRow();
+  var n=0,box=el('section',{class:'group',id:'plan-list'}),c=curRow(),shown=0,hidden=0;
   plan.rows.forEach(function(r){
     if(handled(r))n++;
+    /* folded: the next three not yet handled after the current one, which has its own card (and anything the AI just changed) */
+    var keep=planAll||(aiRes&&aiRes.ids[r.id])||(!handled(r)&&c&&r!==c&&r.s>=c.s&&shown<3);
+    if(!keep){hidden++;return;}
+    if(!handled(r))shown++;
     box.appendChild(el('button',{class:'row prow'+(handled(r)?' did':'')+(aiRes&&aiRes.ids[r.id]?' chg':''),type:'button',onclick:function(){openPlan(r.id);}},
       el('span',{class:'pwhen',text:hm(r.s)+(r.e?'–'+hm(r.e):'')}),
       el('span',{class:'what'},r===c?el('b',{class:'nowtag',text:'当前'}):null,r.name),
       el('span',{class:'val',text:r.done?'已完成':r.skip?'已跳过':''})));
   });
-  return [el('section',null,el('h2',null,'安排 ',el('span',{id:'plan-count',text:n+'/'+plan.rows.length})),aiBar(),box)];
+  var more=(hidden||planAll)?el('button',{class:'row pmore',type:'button',id:'plan-more',text:planAll?'收起':'全部 '+plan.rows.length+' 段',onclick:function(){planAll=!planAll;render();}}):null;
+  if(more)box.appendChild(more);
+  var ai=(aiOpen||aiBusy||aiRes||aiDraft)?aiBar():[el('button',{class:'btn aiopen',type:'button',id:'ai-open',text:'一句话调整安排',onclick:function(){aiOpen=true;render();var t=document.getElementById('ai-text');if(t)t.focus();}})];
+  return [el('section',null,el('h2',null,'接下来 ',el('span',{id:'plan-count',text:n+'/'+plan.rows.length})),box,ai)];
 }
 /* One sentence to the relay ("我刚起床，后面往后挪"); the relay asks an AI to move the rest of the day and answers
    {ok, reply, rows, undo}. Typing or the keyboard's dictation both work. Only the relay knows any AI: the page
@@ -840,9 +874,11 @@ function planSheet(){
     r.plan?el('h2',{text:'执行方案'}):null,
     r.plan?el('div',{class:'pbody',id:'plan-how',text:r.plan}):null,
     form?el('h2',{text:'实际记录'}):null,form,
-    el('div',{class:'pacts'},handled(r)?el('button',{class:'btn pdo',type:'button',text:'撤销'+(r.done?'完成':'跳过'),onclick:function(){var id=r.id;closeSheet(function(){markPlan(id,'');});}})
-      :[el('button',{class:'btn pdo do',type:'button',text:'完成',onclick:function(){var id=r.id;closeSheet(function(){markPlan(id,'done');});}}),
-        el('button',{class:'btn pdo skip',type:'button',text:'跳过',onclick:function(){var id=r.id;closeSheet(function(){markPlan(id,'skip');});}})]));
+    /* 1.30: linear. Only the current stretch can be done or skipped; only the last handled one can be undone */
+    el('div',{class:'pacts'},handled(r)?(r===lastHandled()?el('button',{class:'btn pdo',type:'button',text:'撤销'+(r.done?'完成':'跳过'),onclick:function(){var id=r.id;closeSheet(function(){markPlan(id,'');});}}):null)
+      :r===curRow()?[el('button',{class:'btn pdo do',type:'button',text:'完成',onclick:function(){var id=r.id;closeSheet(function(){markPlan(id,'done');});}}),
+        el('button',{class:'btn pdo skip',type:'button',text:'跳过',onclick:function(){var id=r.id;closeSheet(function(){markPlan(id,'skip');});}})]
+      :el('div',{class:'pnote',id:'plan-order',text:'按顺序来：先完成或跳过当前那段'})));
 }
 function shead(title,sub,left,right){
   return el('div',{class:'shead'},el('div',{class:'grab'}),
@@ -873,8 +909,10 @@ function lastLevel(id,s,f){
   return best&&s-best.e<=12*36e5?best[f]:0;
 }
 function carried(id,s){var en=lastLevel(id,s,'en'),hp=lastLevel(id,s,'hp');return {en:en,en0:en,hp:hp,hp0:hp};}
+function asksMood(k){var it=itemOf(k);return it.group==='学习'||/支线/.test(it.name);}
 function askAbout(e,next){
   if(!askState||!e||e.e==null||e.en||e.hp)return;
+  if(!asksMood(e.k))return; /* 1.30: only study (incl. 支线探索) asks 精力 / 开心 */
   checkin=Object.assign({id:e.id,t0:e.e,next:next||null,back:0,lv:e.lv||0},carried(e.id,e.s));
 }
 /* 开始于: the new stretch really began a little earlier. Moves the shared edge of the two stretches back,
@@ -1143,9 +1181,28 @@ function coverLine(sum,un){
     el('span',null,'已记录 ',el('b',{text:durText(sum)})),
     el('span',null,'未记录 ',el('b',{text:durText(un)})));
 }
+/* 1.30: with a plan, one thing leads the page: the current stretch. Recording shrinks to one line,
+   the item buttons fold behind 切换, the list shows the next 3, the one-sentence box folds away. */
+var showTiles=false, planAll=false, aiOpen=false;
+function recRow(r,now,idle){
+  var clock=el('span',{class:'rclock',id:'clock'});paintClock(clock,r?now-r.s:idle?now-idle:0);
+  return el('section',{class:'recrow'+(r?'':' idle'),id:'rec-row',style:r?'--c:'+colorOf(r.k):''},
+    el('i',{style:r?'background:'+gradOf(r.k):''}),
+    el('div',{class:'rtxt'},el('div',{class:'rname',text:r?itemOf(r.k).name:'没有在记录'}),el('div',{class:'rsince',text:r?hm(r.s)+' 开始':idle?'上一段 '+hm(idle)+' 结束':''})),
+    clock,
+    el('button',{class:'btn rsw',type:'button',id:'switch-toggle','aria-expanded':showTiles?'true':'false',text:showTiles?'收起':'切换',onclick:function(){showTiles=!showTiles;render();}}));
+}
 function viewNow(now){
   var r=running(),today=dkey(now),a=dayStart(today),z=dayEnd(today),tot=totalsFor(a,z,now),out=[];
   var idle=idleSince(now);
+  var lead=planOn()&&plan.rows.length>0;
+  if(lead){
+    out.push(el('div',{class:'pdate',text:dayLabel(today)}));
+    var slot0=nowSlot(now);if(slot0){slot0.classList.add('lead');out.push(slot0);}
+    else out.push(el('section',{class:'nowslot lead',id:'now-slot'},el('div',{class:'what',text:'今天的安排都处理完了'})));
+    var nd0=nudgeFor(curRow(),now);if(nd0)out.push(nd0);
+    out.push(recRow(r,now,idle));
+  }
   var hero=el('section',{class:'hero'+(r?' live':' idle'),style:r?'--c:'+colorOf(r.k):''});
   hero.appendChild(el('div',{class:'date',text:dayLabel(today)}));
   hero.appendChild(el('div',{class:'name'},r?el('i',{style:'background:'+gradOf(r.k)}):null,r?itemOf(r.k).name:'没有在记录'));
@@ -1154,14 +1211,15 @@ function viewNow(now){
   /* 1.28: no red. With a plan the card below already asks; without one, a single grey line. */
   if(r&&!(planOn()&&curRow())&&now-r.s>(r.k==='sleep'||/睡/.test(itemOf(r.k).name)?14:5)*36e5)
     hero.appendChild(el('div',{class:'hint',id:'long-hint',text:'已经 '+durText(now-r.s)+' 没切换'}));
-  out.push(hero);
-  out.push(ribbon(a,z,now));
-  var slot=nowSlot(now);if(slot)out.push(slot);
-  var lb=lvBar(now);if(lb)out.push(lb);
+  if(!lead){
+    out.push(hero);
+    out.push(ribbon(a,z,now));
+  }
   if(backupDue(now))out.push(el('section',{class:'group pad',id:'backup-due'},
     el('div',{text:lastBackup?'已经 '+Math.floor((now-lastBackup)/864e5)+' 天没有备份了':'用了一周多，还没有备份过'}),
     el('button',{class:'btn primary',type:'button',text:'现在备份',onclick:doBackup})));
   var groups=[],byG={};
+  if(lead&&!showTiles){planList(now).forEach(function(n){out.push(n);});return out;}
   items.forEach(function(it){if(it.hidden||it.gone)return;if(!byG[it.group]){byG[it.group]=[];groups.push(it.group);}byG[it.group].push(it);});
   function tile(it){
     var on=r&&r.k===it.id;
@@ -1432,8 +1490,8 @@ function viewSetup(){
   });
   card.appendChild(el('button',{class:'row add',id:'item-add',type:'button',onclick:function(){open(null);}},el('span',{class:'plus',text:'+'}),el('span',{class:'what',text:'新项目'})));
   out.push(el('section',null,el('h2',{text:'项目'}),card));
-  var sw=el('button',{class:'switch',id:'ask-switch',type:'button',role:'switch','aria-checked':askState?'true':'false','aria-label':'每段结束时记精力和开心',onclick:function(){askState=!askState;sw.setAttribute('aria-checked',askState?'true':'false');writeLocal();}});
-  out.push(el('section',null,el('h2',{text:'每段结束时'}),el('div',{class:'group'},el('div',{class:'row'},el('span',{class:'what',text:'问精力和开心'}),sw))));
+  var sw=el('button',{class:'switch',id:'ask-switch',type:'button',role:'switch','aria-checked':askState?'true':'false','aria-label':'学习类每段结束时记精力和开心',onclick:function(){askState=!askState;sw.setAttribute('aria-checked',askState?'true':'false');writeLocal();}});
+  out.push(el('section',null,el('h2',{text:'每段结束时'}),el('div',{class:'group'},el('div',{class:'row'},el('span',{class:'what',text:'学习类问精力和开心'}),sw))));
   var bdays=lastBackup?Math.floor((Date.now()-lastBackup)/864e5):-1;
   var ex=el('div',{class:'group'},
     el('button',{class:'row',id:'backup',type:'button',onclick:doBackup},el('span',{class:'what',text:'备份'}),el('span',{class:'val',id:'last-backup',text:bdays<0?'从未':bdays===0?'今天':bdays+' 天前'}),el('span',{class:'go',text:'›'}))
@@ -1568,17 +1626,9 @@ function checkinSheet(){
   if(!e||e.e==null){checkin=null;return null;}
   return el('div',{class:'sheet',id:'checkin',role:'dialog','aria-modal':'true','aria-labelledby':'sheet-title'},
     shead(itemOf(e.k).name+' 结束了',hm(e.s)+'–'+hm(e.e)+'，'+durText(e.e-e.s),tbBack('跳过'),tbGo('记下',saveCheckin)),
-    lvRow(c.lv,'c-lv',function(v){c.lv=v;saveCheckin();}),
     startedRow(c,e),
     rateRow('精力',c,'en',colorOf(e.k)),rateRow('开心',c,'hp',colorOf(e.k)),
     el('div',{class:'form'},el('div',{class:'frow'},el('input',{id:'c-note',class:'left',type:'text',value:e.n||'',maxlength:'200',placeholder:'备注','aria-label':'备注'}))));
-}
-/* 1.29: energy in one tap, 1 低 2 中 3 高 */
-var LV=['','低','中','高'];
-function lvRow(cur,id,pick){
-  var box=el('div',{class:'lvrow',role:'group','aria-label':'精力',id:id},el('span',{class:'lvq',text:'精力'}));
-  [1,2,3].forEach(function(v){box.appendChild(el('button',{type:'button',class:'lvb','data-lv':String(v),'aria-pressed':cur===v?'true':'false',text:v+' '+LV[v],onclick:function(){pick(v);}}));});
-  return box;
 }
 function startedRow(c,e){
   var n=c.next?entryOf(c.next):null;
