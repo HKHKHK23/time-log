@@ -279,6 +279,10 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 .pmore{justify-content:center;color:var(--mute);font-size:0.8824rem}
 .aiopen{display:block;margin:10px auto 0;background:none;color:var(--mute);font-size:0.8824rem;font-weight:500;padding:8px 12px;min-height:0}
 .pnote{font-size:0.8235rem;color:var(--mute);padding:4px 0}
+.sheet.full{height:100%;max-height:100%;max-width:none;border-radius:0;background:var(--bg);padding-top:calc(env(safe-area-inset-top) + 6px)}
+.sheet.full .grab{display:none}
+.pickbody{display:flex;flex-direction:column;gap:18px;padding-top:6px}
+.pickbody h2{margin:0 0 8px 4px}
 .nudge{display:flex;flex-direction:column;gap:8px;padding:12px 10px 10px 16px;border-radius:18px;background:var(--surface)}
 .nudge .ntxt{font-size:0.8824rem;line-height:1.4}
 .nudge .acts{margin-left:-6px}
@@ -351,7 +355,7 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 (function(){var r=document.documentElement,f=parseFloat(getComputedStyle(r).fontSize)||17;if(f>24)r.style.fontSize='24px';else if(f<15)r.style.fontSize='15px';})();
 (function(){
 'use strict';
-var APP_VERSION='1.30 · 2026-12-15';
+var APP_VERSION='1.31 · 2026-12-15';
 var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=4;
 /* dark enough that white text on a filled tile stays readable */
 /* each activity colour is a pair: the first is used for marks in charts, the pair makes a gradient on the
@@ -523,7 +527,7 @@ function syncFromStorage(){
   try{raw=localStorage.getItem(LS_KEY);}catch(err){return false;}
   if(raw===lastRaw)return false;
   if(raw==null){if(entries.length)writeLocal();return false;} /* storage emptied under an open page: put the records back */
-  resetState();loadLocal();planOpen=null;editing=null;checkin=null;exporting=null;syncEdit=false;itemEdit=null;snapView=false;importData=null;confirmDel=false;
+  resetState();loadLocal();pickOpen=false;planOpen=null;editing=null;checkin=null;exporting=null;syncEdit=false;itemEdit=null;snapView=false;importData=null;confirmDel=false;
   return true;
 }
 /* about once a day keep a copy of the records as they were when the page opened; the last two are kept */
@@ -1181,16 +1185,48 @@ function coverLine(sum,un){
     el('span',null,'已记录 ',el('b',{text:durText(sum)})),
     el('span',null,'未记录 ',el('b',{text:durText(un)})));
 }
+/* 1.31: 切换 opens its own page with every item; a tap starts it and closes the page */
+function pickSheet(){
+  var now=Date.now(),r=running(),today=dkey(now),tot=totalsFor(dayStart(today),dayEnd(today),now);
+  return el('div',{class:'sheet full',id:'pick',role:'dialog','aria-modal':'true','aria-labelledby':'sheet-title'},
+    shead('切换到',r?'正在记录：'+itemOf(r.k).name:'',tbBack('取消')),
+    el('div',{class:'pickbody'},tileBlocks(r,tot,function(it){closeSheet(function(){startItem(it.id);});})));
+}
+/* the item buttons, grouped by category; pick(it) is what a tap does */
+function tileBlocks(r,tot,pick){
+  var out=[];
+  var groups=[],byG={};
+  items.forEach(function(it){if(it.hidden||it.gone)return;if(!byG[it.group]){byG[it.group]=[];groups.push(it.group);}byG[it.group].push(it);});
+  function tile(it){
+    var on=r&&r.k===it.id;
+    return el('button',{class:'tile'+(on?' on':''),type:'button',style:'--c:'+COLORS[it.color%COLORS.length]+';--g:'+grad(it.color),'aria-pressed':on?'true':'false',onclick:function(){pick(it);}},
+      el('span',{class:'top'},el('i'),el('span',{text:it.name})),
+      el('small',{text:tot.by[it.id]>=60000?durShort(tot.by[it.id]):''}));
+  }
+  /* a category that holds one item of the same name gets no heading; neighbours like that share one grid */
+  var loose=null;
+  groups.forEach(function(g){
+    var list=byG[g];
+    if(list.length===1&&list[0].name===g){
+      if(!loose){loose=el('div',{class:'grid'});out.push(el('section',null,loose));}
+      loose.appendChild(tile(list[0]));return;
+    }
+    loose=null;
+    var grid=el('div',{class:'grid'});list.forEach(function(it){grid.appendChild(tile(it));});
+    out.push(el('section',null,el('h2',{text:g}),grid));
+  });
+  return out;
+}
 /* 1.30: with a plan, one thing leads the page: the current stretch. Recording shrinks to one line,
    the item buttons fold behind 切换, the list shows the next 3, the one-sentence box folds away. */
-var showTiles=false, planAll=false, aiOpen=false;
+var pickOpen=false, planAll=false, aiOpen=false;
 function recRow(r,now,idle){
   var clock=el('span',{class:'rclock',id:'clock'});paintClock(clock,r?now-r.s:idle?now-idle:0);
   return el('section',{class:'recrow'+(r?'':' idle'),id:'rec-row',style:r?'--c:'+colorOf(r.k):''},
     el('i',{style:r?'background:'+gradOf(r.k):''}),
     el('div',{class:'rtxt'},el('div',{class:'rname',text:r?itemOf(r.k).name:'没有在记录'}),el('div',{class:'rsince',text:r?hm(r.s)+' 开始':idle?'上一段 '+hm(idle)+' 结束':''})),
     clock,
-    el('button',{class:'btn rsw',type:'button',id:'switch-toggle','aria-expanded':showTiles?'true':'false',text:showTiles?'收起':'切换',onclick:function(){showTiles=!showTiles;render();}}));
+    el('button',{class:'btn rsw',type:'button',id:'switch-toggle','aria-haspopup':'dialog',text:'切换',onclick:function(){if(closing)return;pickOpen=true;renderSheet();}}));
 }
 function viewNow(now){
   var r=running(),today=dkey(now),a=dayStart(today),z=dayEnd(today),tot=totalsFor(a,z,now),out=[];
@@ -1218,27 +1254,7 @@ function viewNow(now){
   if(backupDue(now))out.push(el('section',{class:'group pad',id:'backup-due'},
     el('div',{text:lastBackup?'已经 '+Math.floor((now-lastBackup)/864e5)+' 天没有备份了':'用了一周多，还没有备份过'}),
     el('button',{class:'btn primary',type:'button',text:'现在备份',onclick:doBackup})));
-  var groups=[],byG={};
-  if(lead&&!showTiles){planList(now).forEach(function(n){out.push(n);});return out;}
-  items.forEach(function(it){if(it.hidden||it.gone)return;if(!byG[it.group]){byG[it.group]=[];groups.push(it.group);}byG[it.group].push(it);});
-  function tile(it){
-    var on=r&&r.k===it.id;
-    return el('button',{class:'tile'+(on?' on':''),type:'button',style:'--c:'+COLORS[it.color%COLORS.length]+';--g:'+grad(it.color),'aria-pressed':on?'true':'false',onclick:function(){startItem(it.id);}},
-      el('span',{class:'top'},el('i'),el('span',{text:it.name})),
-      el('small',{text:tot.by[it.id]>=60000?durShort(tot.by[it.id]):''}));
-  }
-  /* a category that holds one item of the same name gets no heading; neighbours like that share one grid */
-  var loose=null;
-  groups.forEach(function(g){
-    var list=byG[g];
-    if(list.length===1&&list[0].name===g){
-      if(!loose){loose=el('div',{class:'grid'});out.push(el('section',null,loose));}
-      loose.appendChild(tile(list[0]));return;
-    }
-    loose=null;
-    var grid=el('div',{class:'grid'});list.forEach(function(it){grid.appendChild(tile(it));});
-    out.push(el('section',null,el('h2',{text:g}),grid));
-  });
+  if(!lead)tileBlocks(r,tot,function(it){startItem(it.id);}).forEach(function(n){out.push(n);});
   planList(now).forEach(function(n){out.push(n);});
   return out;
 }
@@ -1683,7 +1699,7 @@ function dismiss(sheet){
   closeSheet();
 }
 function renderSheet(){
-  var o=document.getElementById('overlay'),card=editing?editSheet():checkin?checkinSheet():exporting?exportSheet():syncEdit?syncSheet():itemEdit?itemSheet():snapView?snapSheet():planOpen?planSheet():null;
+  var o=document.getElementById('overlay'),card=editing?editSheet():checkin?checkinSheet():exporting?exportSheet():syncEdit?syncSheet():itemEdit?itemSheet():snapView?snapSheet():planOpen?planSheet():pickOpen?pickSheet():null;
   if(!card){o.textContent='';sheetShown=false;return;}
   var first=!sheetShown;
   var sc=el('div',{class:'scrim'+(sheetShown?' still':''),onclick:function(ev){if(ev.target===sc)dismiss(card);}},card);
@@ -1714,7 +1730,7 @@ function pullToClose(sheet){
 function closeSheet(after){
   if(closing)return;
   var sc=document.querySelector('#overlay .scrim');
-  function done(){closing=false;openState=null;discardArmed=false;planOpen=null;editing=null;checkin=null;exporting=null;syncEdit=false;itemEdit=null;snapView=false;confirmSnap=-1;confirmDel=false;render();if(after)after();applyUpdate();}
+  function done(){closing=false;openState=null;discardArmed=false;planOpen=null;editing=null;checkin=null;exporting=null;syncEdit=false;itemEdit=null;snapView=false;pickOpen=false;confirmSnap=-1;confirmDel=false;render();if(after)after();applyUpdate();}
   if(!sc||reduced()){done();return;}
   closing=true;sc.classList.add('out');setTimeout(done,180);
 }
@@ -1726,7 +1742,7 @@ function render(){
   nodes.forEach(function(n){m.appendChild(n);});
   m.appendChild(el('div',{class:'status',id:'status'}));
   renderStatus();renderTabs();
-  if(!sheetShown||(!planOpen&&!editing&&!checkin&&!exporting&&!syncEdit&&!itemEdit&&!snapView))renderSheet();
+  if(!sheetShown||(!planOpen&&!editing&&!checkin&&!exporting&&!syncEdit&&!itemEdit&&!snapView&&!pickOpen))renderSheet();
   m.scrollTop=changed?0:top;
   if(changed){m.classList.remove('enter');void m.offsetWidth;m.classList.add('enter');lastView=view;}
   var r=running();document.title=r?itemOf(r.k).name+' · 时间记录':'时间记录';
@@ -1737,7 +1753,7 @@ function tick(){
   if(c)paintClock(c,r?now-r.s:idle?now-idle:0);
 }
 /* nothing is redrawn or reloaded under a sheet, the settings page, or a field that is being typed in or picked from */
-function quiet(){var f=document.activeElement;return !planOpen&&!editing&&!checkin&&!exporting&&!syncEdit&&!itemEdit&&!snapView&&view!=='setup'&&!(f&&/^(INPUT|SELECT|TEXTAREA)$/.test(f.tagName));}
+function quiet(){var f=document.activeElement;return !planOpen&&!editing&&!checkin&&!exporting&&!syncEdit&&!itemEdit&&!snapView&&!pickOpen&&view!=='setup'&&!(f&&/^(INPUT|SELECT|TEXTAREA)$/.test(f.tagName));}
 function homeScreen(){try{return navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;}catch(err){return false;}}
 /* a newer copy has been fetched: switch to it at a moment when nothing is being typed or edited */
 var updateReady=null;
