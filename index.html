@@ -356,7 +356,7 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 (function(){var r=document.documentElement,f=parseFloat(getComputedStyle(r).fontSize)||17;if(f>24)r.style.fontSize='24px';else if(f<15)r.style.fontSize='15px';})();
 (function(){
 'use strict';
-var APP_VERSION='1.32 · 2026-12-15';
+var APP_VERSION='1.33 · 2026-12-15';
 var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=4;
 /* dark enough that white text on a filled tile stays readable */
 /* each activity colour is a pair: the first is used for marks in charts, the pair makes a gradient on the
@@ -985,7 +985,19 @@ function saveEdit(){
   if(n)target.n=n;else delete target.n;
   copyMood(f,target);
   entries=entries.filter(function(o){return o.e==null||o.e>o.s;});
+  joinSame();
   persist();closeSheet(function(){toast('已保存');});
+}
+/* 1.33: two stretches of the same item that touch become one, so a night fixed by hand is one 睡觉, not three.
+   The later one is folded in only when it carries no note or levels of its own */
+function joinSame(){
+  sortEntries();var out=[];
+  entries.forEach(function(o){
+    var p=out[out.length-1];
+    if(p&&p.k===o.k&&p.e!=null&&Math.abs(p.e-o.s)<60000&&!o.n&&!o.en&&!o.hp&&!o.lv){p.e=o.e;return;}
+    out.push(o);
+  });
+  entries=out;
 }
 function deleteEdit(){
   var id=editing.id,gone=entries.filter(function(o){return o.id===id;})[0];
@@ -1301,13 +1313,14 @@ function viewLog(now){
     var s=Math.max(e.s,a),en=Math.min(endOf(e,now),z),full=endOf(e,now);
     gapRow(cursor,s);
     var it=itemOf(e.k);
-    /* a stretch that crosses 05:00 (a night's sleep) is listed whole, with its real start, end and length, on both days;
-       only the day totals and the ribbon cut it at 05:00 */
-    var what=el('span',{class:'what'},el('span',{text:it.name}),el('small',{class:'meta'},el('span',{text:hm(e.s)+'–'+(e.e==null?'现在':hm(full))}),e.en?el('span',{text:'精力 '+level(e,'en')}):null,e.hp?el('span',{text:'开心 '+level(e,'hp')}):null));
+      /* 1.33: a stretch belongs to the day it starts on (05:00 to 05:00) and is listed whole there.
+       On the next day only its tail is listed, marked 接前一天, with the length that counts for this day */
+    var cont=e.s<a;
+    var what=el('span',{class:'what'},el('span',{text:it.name+(cont?'（接前一天）':'')}),el('small',{class:'meta'},el('span',{text:cont?'前一天 '+hm(e.s)+' 开始，到 '+(e.e==null?'现在':hm(full)):hm(e.s)+'–'+(e.e==null?'现在':hm(full))}),!cont&&e.en?el('span',{text:'精力 '+level(e,'en')}):null,!cont&&e.hp?el('span',{text:'开心 '+level(e,'hp')}):null));
     if(e.n)what.appendChild(el('small',{text:e.n}));
     list.appendChild(el('button',{class:'row entry',type:'button',onclick:function(){openEdit(e);}},
       el('span',{class:'bar',style:'background:'+gradOf(e.k,180)}),what,
-      el('span',{class:'len',text:durShort(full-e.s)})));
+      el('span',{class:'len',text:durShort(cont?en-s:full-e.s)})));
     cursor=Math.max(cursor,en);
   });
   if(b>cursor)gapRow(cursor,b);
@@ -1786,6 +1799,17 @@ setInterval(function(){if(quiet())render();if(planOn()&&Date.now()-plan.at>3e5)f
 window.addEventListener('storage',function(ev){if((ev.key===LS_KEY||ev.key===null)&&syncFromStorage()){sheetShown=false;render();}});
 document.addEventListener('touchstart',function(){},{passive:true});
 window.addEventListener('online',function(){scheduleSync(500);fetchPlan();});
+/* 1.33: one-time repair of the night of 12-14 (杂事 left running, then split by hand into three 睡觉).
+   Applied only while those records still hold exactly what they held at 11:11 on 12-15 */
+(function(){
+  var KEY='tt.fix1214';try{if(localStorage.getItem(KEY))return;}catch(err){return;}
+  function at(d,h,m){return new Date(2026,11,d,h,m).getTime();}
+  function mn(x){return x==null?null:Math.floor(x/6e4)*6e4;}
+  var z=entryOf('mxnx2jrw6mq3d'),a=entryOf('mxoloh2vnt8t0'),b=entryOf('mxolpg9z0dhw8'),c=entryOf('mxolnfvvvd8e8'),r=entryOf('mxolosguu8rqm');
+  var ok=!!(z&&a&&b&&c&&r)&&mn(z.e)===at(15,1,0)&&mn(a.s)===at(15,1,0)&&mn(a.e)===at(15,7,9)&&mn(b.s)===at(15,7,9)&&mn(b.e)===at(15,11,9)&&mn(c.s)===at(15,11,9)&&mn(c.e)===at(15,11,10)&&mn(r.s)===at(15,11,10);
+  if(ok){a.e=at(15,10,49);r.s=at(15,10,49);entries=entries.filter(function(o){return o!==b&&o!==c;});persist();render();}
+  try{localStorage.setItem(KEY,ok?'done':'skip');}catch(err){}
+})();
 scheduleSync(2000);
 document.addEventListener('visibilitychange',function(){
   if(document.hidden){loadSync();if(Object.keys(sync.pending).length)runSync();return;}
