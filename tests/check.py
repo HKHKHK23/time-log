@@ -331,8 +331,9 @@ with sync_playwright() as p:
     gosetup(pg)
     ok(pg.locator('#items .row.item').count()==9 and pg.locator('main input').count()==1,'items listed as rows, no inline fields',pg.locator('main input').count())
     pg.locator('#items .row.item',has_text='驾照').click(); pg.wait_for_timeout(450)
-    pg.fill('#item-name','驾照理论'); pg.locator('#item .swatches button').nth(5).click(); pg.click('#item .btn.primary'); pg.wait_for_timeout(450)
-    it=[x for x in pg.evaluate('window.__tt.items()') if x['id']=='theory'][0]; ok(it['name']=='驾照理论' and it['color']==5 and it['group']=='学习','edit item saved',it)
+    pg.fill('#item-name','驾照理论'); ok(pg.locator('#item .swatches button').count()==4,'(1.37) a 学习 item is offered only the blue shades',pg.locator('#item .swatches button').count())
+    pg.locator('#item .swatches button').nth(0).click(); pg.click('#item .btn.primary'); pg.wait_for_timeout(450)
+    it=[x for x in pg.evaluate('window.__tt.items()') if x['id']=='theory'][0]; ok(it['name']=='驾照理论' and it['color']==1 and it['group']=='学习','edit item saved',it)
     pg.click('#item-add'); pg.wait_for_timeout(450); pg.click('#item .btn.primary'); ok('名字' in pg.locator('#item-err').inner_text(),'empty name refused')
     pg.fill('#item-name','阅读'); pg.click('#item .btn.primary'); pg.wait_for_timeout(450)
     ok(pg.locator('#items .row.item',has_text='阅读').count()==1,'new item added')
@@ -370,18 +371,20 @@ with sync_playwright() as p:
     pg.click('.tabs button:nth-child(1)')
     ok('：' in (pg.locator('.ribbon').first.get_attribute('aria-label') or ''),'ribbon has a spoken summary',pg.locator('.ribbon').first.get_attribute('aria-label'))
     ok(not pg._errs,'no errors (13)',pg._errs); ctx.close()
-    # ---------- 14 colours: no two items share one; picking a taken colour swaps ----------
-    ctx,pg=fresh(br); its=[{'id':'course','name':'专业课','group':'学习','color':1},{'id':'life','name':'做饭吃饭','group':'做饭吃饭','color':10},{'id':'misc','name':'杂事','group':'杂事','color':10},{'id':'gym','name':'运动','group':'运动','color':7}]
+    # ---------- 14 colours: one family per kind (1.37: 睡觉 grey, 学习 blue, 运动 red, 做饭吃饭 green, 娱乐 orange, 杂事 black); no two items share one ----------
+    ctx,pg=fresh(br); its=[{'id':'course','name':'专业课','group':'学习','color':1},{'id':'kif','name':'实验室项目','group':'学习','color':9},{'id':'misc','name':'杂事','group':'杂事','color':9},
+      {'id':'sleep','name':'睡觉','group':'睡觉','color':11},{'id':'life','name':'做饭吃饭','group':'做饭吃饭','color':3},{'id':'gym','name':'运动','group':'运动','color':4},{'id':'x','name':'自定','group':'自定','color':12}]
     seed(pg,{'v':4,'items':its,'itemsU':5,'days':{}})
-    cs=[x['color'] for x in pg.evaluate('window.__tt.items()')]
-    ok(len(set(cs))==len(cs) and cs[1]==10,'duplicate colours split on load, first keeps its colour',cs)
-    ok(json.loads(pg.evaluate("localStorage.getItem('tt.v1')"))['items'][2]['color']==cs[2],'the fix is saved')
-    gosetup(pg); pg.locator('#items .row.item',has_text='运动').click(); pg.wait_for_timeout(450)
-    ok(pg.locator('#item .swatches button.used').count()==3,'colours in use are marked',pg.locator('#item .swatches button.used').count())
-    pg.locator('#item .swatches button').nth(1).click(); ok('对调' in pg.locator('#item-color').inner_text(),'says it will swap')
-    pg.click('#item .btn.primary'); pg.wait_for_timeout(450)
     m={x['id']:x['color'] for x in pg.evaluate('window.__tt.items()')}
-    ok(m['gym']==1 and m['course']==7,'picking a taken colour swaps the two',m)
+    ok(len(set(m.values()))==len(m),'no two items share a colour',m)
+    ok(m['kif'] in (13,17,2) and m['misc']==19 and m['sleep']==11 and m['gym']==7 and m['life']==3 and m['course']==1 and m['x']==12,'(1.37) every item wears its kind\'s family; others untouched',m)
+    ok(json.loads(pg.evaluate("localStorage.getItem('tt.v1')"))['items'][1]['color']==m['kif'],'the fix is saved')
+    gosetup(pg); pg.locator('#items .row.item',has_text='专业课').click(); pg.wait_for_timeout(450)
+    ok(pg.locator('#item .swatches button.used').count()==1,'the other blue in use is marked',pg.locator('#item .swatches button.used').count())
+    k=[13,17,2].index(m['kif']); order=sorted([1,13,17,2]); pg.locator('#item .swatches button').nth(order.index(m['kif'])).click(); ok('对调' in pg.locator('#item-color').inner_text(),'says it will swap')
+    pg.click('#item .btn.primary'); pg.wait_for_timeout(450)
+    m2={x['id']:x['color'] for x in pg.evaluate('window.__tt.items()')}
+    ok(m2['course']==m['kif'] and m2['kif']==1,'picking a taken shade swaps the two',m2)
     ok(not pg._errs,'no errors (14)',pg._errs); ctx.close()
     # ---------- 15 overnight: a stretch across 05:00 is listed whole on the day it began, as 接前一天 (its tail) on the next, and its end can be moved past 05:00 ----------
     ctx,pg=fresh(br); n0=int(time.mktime((2026,12,5,11,47,0,0,0,0))*1000); pg.clock.install(time=n0/1000)
