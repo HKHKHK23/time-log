@@ -565,12 +565,17 @@ with sync_playwright() as p:
     pg.locator('#ai-undo').click(); pg.wait_for_timeout(900)
     ok(pstate.get('undo')==1 and pg.locator('#ai-res').count()==0,'撤销 asks the relay to undo',pstate.get('undo'))
     # 1.40: the sunrise button = 我起床了, the relay redoes the day by the Notion rules and answers with the morning summary
+    pg.evaluate('window.__tt.wake(true)'); pg.wait_for_timeout(150)  # 1.41: the button is a morning thing; shown here whatever the hour
     wb=pg.locator('#ai-wake').bounding_box(); ok(wb and wb['height']>=44 and pg.locator('#ai-wake svg').count()==1,'(1.40) a sunrise button sits in the AI box',wb)
     pg.locator('#ai-wake').click(); pg.wait_for_timeout(900)
     ok(isinstance((pstate.get('wake') or {}).get('now'),(int,float)),'(1.40) it asks the relay to redo the day, with the time',pstate.get('wake'))
     rp=pg.locator('#ai-reply'); ok(rp.count()==1 and rp.evaluate("e=>getComputedStyle(e).whiteSpace")=='pre-line' and '档位正常' in rp.inner_text(),'(1.40) the morning summary shows line by line')
     ok(pg.locator('#ai-undo').count()==1,'(1.40) and the whole redo can be undone')
-    pg.locator('#ai-ok').click(); pg.wait_for_timeout(300)
+    pg.evaluate('window.__tt.wake(null)'); pg.wait_for_timeout(150)
+    ok(pg.locator('#ai-wake').count()==0 and pg.evaluate("localStorage.getItem('tt.wake')===window.__tt.dkey(Date.now())"),'(1.41) once the day is redone the sunrise button is gone for the day')
+    pg.locator('#ai-undo').click(); pg.wait_for_timeout(900)
+    ok(pg.evaluate("localStorage.getItem('tt.wake')")is None,'(1.41) undoing the redo lets it come back')
+    pg.evaluate("localStorage.setItem('tt.wake',window.__tt.dkey(Date.now()))"); pg.evaluate('window.__tt.wake(null)'); pg.wait_for_timeout(150)
     # 1.35: the microphone records, the relay turns it into words, the words land in the box (not sent)
     pg.evaluate('''navigator.mediaDevices.getUserMedia=async()=>{const ac=new AudioContext(),o=ac.createOscillator(),g=ac.createGain(),d=ac.createMediaStreamDestination();g.gain.value=.3;o.connect(g);g.connect(d);o.start();return d.stream;}''')
     na=pstate.get('ai'); pg.locator('#ai-mic').click(); pg.wait_for_timeout(500)
@@ -586,6 +591,34 @@ with sync_playwright() as p:
     prow(pg,'晚饭').click(); pg.wait_for_timeout(450)
     ok(pg.evaluate('document.documentElement.scrollWidth<=320 && document.querySelector("#plan-sheet").scrollWidth<=document.querySelector("#plan-sheet").clientWidth'),'panel fits 320 px')
     ok(not [e for e in pg._errs if 'ERR_FAILED' not in e and 'Failed to load resource' not in e],'no errors (16)',pg._errs); ctx.close()
+    # 16a. (1.41) the sunrise button shows in the morning only: 05:00-12:00, or on a late morning around the end of the night's sleep
+    def wk(hh,mm,sleep=None,done=False):
+        ctx,pg=fresh(br); pg.route('https://relay.test/**',prelay); pstate['mode']='plan'
+        lt=time.localtime(); t=time.mktime((lt[0],lt[1],lt[2],hh,mm,0,0,0,-1)); pg.clock.install(time=t)
+        pg.goto(BASE); pg.evaluate("localStorage.setItem('tt.sync',JSON.stringify({url:'https://relay.test/x?k=1',pending:{},last:0,err:''}))")
+        if sleep: pg.evaluate('([k,v])=>localStorage.setItem(k,v)',['tt.v1',json.dumps({'v':4,'items':None,'days':{'d':{'u':1,'e':[{'id':'sl1','k':'sleep','s':int((t+sleep[0]*60)*1000),'e':None if sleep[1] is None else int((t+sleep[1]*60)*1000)}]}}})])
+        if done: pg.evaluate("localStorage.setItem('tt.wake',window.__tt.dkey(Date.now()))")
+        pg.goto(BASE); pg.wait_for_timeout(1900)
+        r=(pg.locator('#ai-text').count(),pg.locator('#ai-wake').count(),pg.locator('#ai-mic').count()); ctx.close(); return r
+    ok(wk(9,0)==(1,1,1),'(1.41) 09:00: the sunrise button is there',wk(9,0))
+    ok(wk(13,0)==(1,0,1),'(1.41) 13:00: it is gone, the box and the microphone stay',wk(13,0))
+    ok(wk(4,0)==(1,0,1),'(1.41) 04:00, before the day starts: gone')
+    ok(wk(13,0,(-520,-40))==(1,1,1),'(1.41) 13:00 on a late morning (a long sleep ended 40 minutes ago): there')
+    ok(wk(13,0,(-520,None))==(1,1,1),'(1.41) 13:00 with the night\'s sleep still running: there')
+    ok(wk(15,0,(-700,-240))==(1,0,1),'(1.41) 15:00, sleep ended four hours ago: gone')
+    ok(wk(13,0,(-60,-40))==(1,0,1),'(1.41) a short nap does not bring it back')
+    ok(wk(9,0,None,True)==(1,0,1),'(1.41) 09:00 but the day was already redone: gone')
+    # 16a2. (1.41) the backup reminder keeps quiet while the records reach Notion
+    def bk(days):
+        ctx,pg=fresh(br); pg.route('https://relay.test/**',prelay); pstate['mode']='old'
+        now=int(time.time()*1000); pg.goto(BASE)
+        pg.evaluate('([k,v])=>localStorage.setItem(k,v)',['tt.v1',json.dumps({'v':4,'items':None,'days':{'d':{'u':1,'e':[{'id':'bk1','k':'course','s':now-9*86400000,'e':now-9*86400000+3600000}]}}})])
+        if days is not None: pg.evaluate('([k,v])=>localStorage.setItem(k,v)',['tt.sync',json.dumps({'url':'https://relay.test/x?k=1','pending':{},'last':now-days*86400000,'err':''})])
+        pg.goto(BASE); pg.wait_for_timeout(900)
+        n=pg.locator('#backup-due').count(); ctx.close(); pstate['mode']='plan'; return n
+    ok(bk(None)==1,'(1.41) no sync and no backup for over a week: the reminder shows')
+    ok(bk(0)==0,'(1.41) synced to Notion today: no reminder')
+    ok(bk(8)==1,'(1.41) the last sync was 8 days ago: the reminder is back')
     # 16b. (1.26) a stretch 15+ minutes past its end asks once, three ways, with no AI; a long record inside the plan is not warned about
     ROWS2=[{'id':'d'*32,'name':'RNA会议','plan':'','start':iso(-540),'end':iso(-20),'done':False,'level':'固定'},
            {'id':'e'*32,'name':'交流酒会','plan':'','start':iso(10),'end':iso(70),'done':False}]

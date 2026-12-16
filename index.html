@@ -385,7 +385,7 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 (function(){var r=document.documentElement,f=parseFloat(getComputedStyle(r).fontSize)||17;if(f>24)r.style.fontSize='24px';else if(f<15)r.style.fontSize='15px';})();
 (function(){
 'use strict';
-var APP_VERSION='1.40 · 2026-12-16';
+var APP_VERSION='1.41 · 2026-12-16';
 var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=4;
 /* dark enough that white text on a filled tile stays readable */
 /* each activity colour is a pair: the first is used for marks in charts, the pair makes a gradient on the
@@ -598,6 +598,8 @@ function restoreSnap(i){
 }
 function backupDue(now){
   if(!entries.length)return false;
+  /* 1.41: while the records reach Notion (last sync within a week) that is the backup, and the reminder keeps quiet */
+  if(sync.url&&sync.last&&now-sync.last<=7*864e5)return false;
   var first=entries[0].s;entries.forEach(function(e){if(e.s<first)first=e.s;});
   return now-(lastBackup||first)>7*864e5;
 }
@@ -876,6 +878,17 @@ function planList(now){
    {ok, reply, rows, undo}. Typing or the keyboard's dictation both work. Only the relay knows any AI: the page
    just sends the sentence, shows the answer and offers to undo it. */
 var aiBusy=false, aiDraft='', aiRes=null;
+/* 1.41: the sunrise button belongs to the morning. It shows from the start of the day (05:00) until noon, and on a late
+   morning while the night's sleep (3 hours or more) is still running or ended within the last 2 hours.
+   Once the day has been redone it is gone until tomorrow; undoing that redo brings it back. */
+var WAKE_STORE='tt.wake', wakeForce=null;
+function wakeDone(now){try{return localStorage.getItem(WAKE_STORE)===dkey(now);}catch(err){return false;}}
+function wakeShow(now){
+  if(wakeForce!=null)return !!wakeForce;
+  if(wakeDone(now))return false;
+  var h=new Date(now).getHours();if(h>=DAY_HOUR&&h<12)return true;
+  return entries.some(function(e){return isSleep(e.k)&&(e.e==null?now-e.s>=3*36e5:(e.e-e.s>=3*36e5&&now>=e.e&&now-e.e<=2*36e5));});
+}
 function aiBar(){
   /* 1.35: say it or type it. Empty box: a microphone; text in the box: ↑ (or the keyboard's 发送) */
   if(mic.on)return [el('div',{class:'aibar',id:'ai-bar'},el('span',{class:'recdot','aria-hidden':'true'}),
@@ -886,7 +899,7 @@ function aiBar(){
   inp.addEventListener('input',function(){aiDraft=inp.value;});
   var go=el('button',{class:'btn aib',type:'submit',id:'ai-go','aria-label':'让 AI 调整安排',title:'调整',disabled:busy},icon(ICONS.up));
   return [el('form',{class:'aibar',id:'ai-bar',onsubmit:function(ev){ev.preventDefault();aiSend(inp.value);}},el('span',{class:'spark','aria-hidden':'true'},icon(ICONS.spark)),inp,
-    el('button',{class:'btn aib',type:'button',id:'ai-wake','aria-label':'我起床了：AI 按规则重排今天',title:'我起床了',disabled:busy,onclick:function(){aiSend('',false,true);}},icon(ICONS.sun)),
+    wakeShow(Date.now())?el('button',{class:'btn aib',type:'button',id:'ai-wake','aria-label':'我起床了：AI 按规则重排今天',title:'我起床了',disabled:busy,onclick:function(){aiSend('',false,true);}},icon(ICONS.sun)):null,
     micOk()?el('button',{class:'btn aib',type:'button',id:'ai-mic','aria-label':'说一句',title:'说一句',disabled:busy,onclick:micStart},icon(ICONS.mic)):null,go),
     aiBusy?el('div',{class:'aiwait',id:'ai-wait',text:aiBusy==='wake'?'AI 正在按规则重排今天，约半分钟到一分钟':'AI 正在按你这句话调整，通常几秒'}):null,
     aiRes?aiCard():null];
@@ -981,14 +994,16 @@ function aiSend(text,undo,wake){
   if(navigator.onLine===false){toast('没有网络，连上后再说');return;}
   var a=document.activeElement;if(a&&a.blur)a.blur();
   var before=plan.rows.map(function(r){return {id:r.id,name:r.name,s:r.s,e:r.e};});
+  var wasWake=!!(aiRes&&aiRes.wake);
   aiBusy=wake?'wake':true;if(undo||wake)aiRes=null;render();
   planCall(sync.url,undo?{op:'undo'}:wake?{op:'wake',now:Date.now()}:{op:'ai',text:text,now:Date.now()}).then(function(res){
     aiBusy=false;
     if(!res||!res.ok){render();toast(res&&res.reply?res.reply:'没调整成'+(res&&res.why?'（'+res.why+'）':''));return;}
     aiApply(res);
-    if(undo){aiRes=null;render();toast('已撤销这次调整');return;}
+    if(undo){if(wasWake){try{localStorage.removeItem(WAKE_STORE);}catch(err){}}aiRes=null;render();toast('已撤销这次调整');return;}
     var d=aiDiff(before,plan.rows);
-    if(!wake)aiDraft='';aiRes={reply:String(res.reply||'已调整').slice(0,1200),undo:!!res.undo,changes:d.changes,ids:d.ids};render();
+    if(wake){try{localStorage.setItem(WAKE_STORE,dkey(Date.now()));}catch(err){}}
+    if(!wake)aiDraft='';aiRes={reply:String(res.reply||'已调整').slice(0,1200),undo:!!res.undo,wake:!!wake,changes:d.changes,ids:d.ids};render();
   }).catch(function(){aiBusy=false;render();toast('没连上，稍后再试');});
 }
 /* the panel of one stretch: the whole plan, what was really recorded in that time (from this phone's records), and one big button */
@@ -1972,7 +1987,7 @@ if('serviceWorker' in navigator){try{
   navigator.serviceWorker.register('sw.js');
 }catch(err){}}
 if(navigator.storage&&navigator.storage.persist){try{navigator.storage.persist().then(function(){},function(){});}catch(err){}}
-if(/[?&]tt_test=1/.test(location.search))window.__tt={entries:function(){return entries.map(plain);},items:function(){return items;},dkey:dkey,dayStart:dayStart,dayEnd:dayEnd,addDays:addDays};
+if(/[?&]tt_test=1/.test(location.search))window.__tt={entries:function(){return entries.map(plain);},items:function(){return items;},dkey:dkey,dayStart:dayStart,dayEnd:dayEnd,addDays:addDays,wake:function(v){wakeForce=v;render();}};
 })();
 </script>
 </body>
