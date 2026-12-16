@@ -428,6 +428,9 @@ with sync_playwright() as p:
         if q['op']=='ai':
             pstate['ai']=q
             return route.fulfill(status=200,content_type='application/json',headers=HDR,body=json.dumps({'ok':True,'reply':'晚饭挪到 30 分钟后。','undo':True,'rows':[dict(r,start=iso(60),end=iso(120)) if r['name']=='晚饭' else r for r in ROWS]}))
+        if q['op']=='wake':
+            pstate['wake']=q
+            return route.fulfill(status=200,content_type='application/json',headers=HDR,body=json.dumps({'ok':True,'reply':'昨天：做完 2/2。\n档位正常。\n要你做的：无','undo':True,'rows':[dict(r,start=iso(60),end=iso(120)) if r['name']=='晚饭' else r for r in ROWS]}))
         if q['op']=='undo':
             pstate['undo']=pstate.get('undo',0)+1
             return route.fulfill(status=200,content_type='application/json',headers=HDR,body=json.dumps({'ok':True,'rows':ROWS}))
@@ -561,6 +564,13 @@ with sync_playwright() as p:
     ok(pg.locator('#ai-res').count()==1,'Enter sends too')
     pg.locator('#ai-undo').click(); pg.wait_for_timeout(900)
     ok(pstate.get('undo')==1 and pg.locator('#ai-res').count()==0,'撤销 asks the relay to undo',pstate.get('undo'))
+    # 1.40: the sunrise button = 我起床了, the relay redoes the day by the Notion rules and answers with the morning summary
+    wb=pg.locator('#ai-wake').bounding_box(); ok(wb and wb['height']>=44 and pg.locator('#ai-wake svg').count()==1,'(1.40) a sunrise button sits in the AI box',wb)
+    pg.locator('#ai-wake').click(); pg.wait_for_timeout(900)
+    ok(isinstance((pstate.get('wake') or {}).get('now'),(int,float)),'(1.40) it asks the relay to redo the day, with the time',pstate.get('wake'))
+    rp=pg.locator('#ai-reply'); ok(rp.count()==1 and rp.evaluate("e=>getComputedStyle(e).whiteSpace")=='pre-line' and '档位正常' in rp.inner_text(),'(1.40) the morning summary shows line by line')
+    ok(pg.locator('#ai-undo').count()==1,'(1.40) and the whole redo can be undone')
+    pg.locator('#ai-ok').click(); pg.wait_for_timeout(300)
     # 1.35: the microphone records, the relay turns it into words, the words land in the box (not sent)
     pg.evaluate('''navigator.mediaDevices.getUserMedia=async()=>{const ac=new AudioContext(),o=ac.createOscillator(),g=ac.createGain(),d=ac.createMediaStreamDestination();g.gain.value=.3;o.connect(g);g.connect(d);o.start();return d.stream;}''')
     na=pstate.get('ai'); pg.locator('#ai-mic').click(); pg.wait_for_timeout(500)
