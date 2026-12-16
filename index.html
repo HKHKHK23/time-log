@@ -385,7 +385,7 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 (function(){var r=document.documentElement,f=parseFloat(getComputedStyle(r).fontSize)||17;if(f>24)r.style.fontSize='24px';else if(f<15)r.style.fontSize='15px';})();
 (function(){
 'use strict';
-var APP_VERSION='1.41 · 2026-12-16';
+var APP_VERSION='1.42 · 2026-12-16';
 var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=4;
 /* dark enough that white text on a filled tile stays readable */
 /* each activity colour is a pair: the first is used for marks in charts, the pair makes a gradient on the
@@ -750,14 +750,14 @@ var OVER=15*60000, ovBusy=false, ovEnd=null;
 function lateText(ms){var m=Math.round(ms/60000);return m>=60?Math.floor(m/60)+' 小时'+(m%60?' '+m%60+' 分':''):m+' 分';}
 /* 1.28: 还在继续 extends to within 30 minutes of the tap (rounded down to 5 minutes), never further */
 function extTo(now){var q=5*60000;return Math.floor((now+30*60000)/q)*q;}
-function planShift(id,end,done,shift,msg){
+function planShift(id,end,done,shift,msg,after){
   loadSync();if(ovBusy||!sync.url)return;
   if(navigator.onLine===false){toast('没有网络，连上后再说');return;}
   ovBusy=true;render();
   planCall(sync.url,{op:'shift',id:id,end:end,done:!!done,shift:!!shift}).then(function(res){
     ovBusy=false;ovEnd=null;
     if(!res||!res.ok){render();toast('没改成'+(res&&res.why?'（'+res.why+'）':''));return;}
-    aiApply(res);render();toast(msg+(res.moved?'，后面 '+res.moved+' 段已顺延':'')+(res.dropped?'，'+res.dropped+' 段放不下已跳过':''),undoAct(res));
+    aiApply(res);render();if(after){after();return;}toast(msg+(res.moved?'，后面 '+res.moved+' 段已顺延':'')+(res.dropped?'，'+res.dropped+' 段放不下已跳过':''),undoAct(res));
   }).catch(function(){ovBusy=false;render();toast('没连上，稍后再试');});
 }
 function overSlot(r,now){
@@ -815,7 +815,8 @@ function soonSlot(r,now){
     ovBusy?el('div',{class:'ovq',text:'正在改安排…'}):null,
     el('div',{class:'acts'},
       /* 1.38: ▶ starts this stretch now: the timer switches to its item (the stretch before ends) and the plan moves up */
-      ib('do','pl-now','play','现在开始'+(it?'，计时切到'+it.name:''),function(){if(it&&!(run&&run.k===it.id))startItem(it.id);planPull(r.id,t);},it?it.name:null),
+      /* 1.42: the button names the stretch (▶ 开始回程), not the item it will time — the item only goes in the screen-reader label */
+      ib('do','pl-now','play','现在开始'+r.name+(it&&!(run&&run.k===it.id)?'，计时切到'+it.name:''),function(){if(it&&!(run&&run.k===it.id))startItem(it.id);planPull(r.id,t);},'开始'+r.name),
       ib('skip',null,'skip','跳过',function(){markPlan(r.id,'skip');})));
 }
 /* 1.30: a study stretch of the plan is 10 minutes in and the timer is not on a study item: say so once,
@@ -851,8 +852,35 @@ function nowSlot(now){
   return el('section',{class:'nowslot',id:'now-slot'},
     el('button',{class:'txt',type:'button','aria-label':'这段安排：'+r.name,onclick:function(){openPlan(r.id);}},slotWhen(r,now),el('div',{class:'what',text:r.name})),
     el('div',{class:'acts'},
-      ib('do',null,'ok','完成',function(){markPlan(r.id,'done');}),
+      ib('do','pl-done','ok','完成',function(){finishNow(r);}),
       ib('skip',null,'skip','跳过',function(){markPlan(r.id,'skip');})));
+}
+/* 1.42: ✓ before the stretch's planned end = it ended now. The stretches after it move up to now (the server
+   leaves fixed ones, bedtime and the travel just before a fixed one where they are), so 下一段 is never shown
+   at its old, stale time. If the timer was on another item during this stretch, offer to put it right. */
+function finishNow(r){
+  loadSync();
+  var now=Date.now(),t=Math.floor(now/60000)*60000,run=running(),it=itemForSlot(r.name);
+  var fix=it&&run&&run.k!==it.id&&run.s<(r.e||now)&&Math.max(run.s,r.s)<now-60000?it:null;
+  var early=!!(sync.url&&r.e&&t>r.s&&t<r.e-60000);
+  markPlan(r.id,'done');
+  if(early)planShift(r.id,t,true,true,'已记为 '+hm(t)+' 结束',fix?function(){offerFix(r,fix);}:null);
+  else if(fix)offerFix(r,fix);
+}
+function offerFix(r,it){
+  var run=running();if(!run)return;
+  toast('这段计时记的是「'+itemOf(run.k).name+'」',{label:'改成'+it.name,fn:function(){fixRun(r,it);}});
+}
+/* the running record's part inside the stretch becomes the stretch's item and ends now; the timer goes on
+   with the item of the stretch that is now current (or the old item if none fits) */
+function fixRun(r,it){
+  var now=Date.now(),run=running();if(!run)return;
+  var from=Math.max(run.s,r.s),keep=run.k;if(from>=now)return;
+  if(from>run.s){run.e=from;entries.push({id:uid(),k:it.id,s:from,e:now});}else{run.k=it.id;run.e=now;}
+  var nx=curRow(),nit=nx?itemForSlot(nx.name):null;
+  entries.push({id:uid(),k:nit?nit.id:keep,s:now,e:null});
+  persist();render();
+  toast(hm(from)+' 起改成「'+it.name+'」'+(nit?'，现在记「'+nit.name+'」':''));
 }
 /* the day's stretches, one line each: time, name, and 已做完 on the right when it is done */
 function planList(now){

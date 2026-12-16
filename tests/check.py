@@ -428,6 +428,8 @@ with sync_playwright() as p:
         if q['op']=='ai':
             pstate['ai']=q
             return route.fulfill(status=200,content_type='application/json',headers=HDR,body=json.dumps({'ok':True,'reply':'晚饭挪到 30 分钟后。','undo':True,'rows':[dict(r,start=iso(60),end=iso(120)) if r['name']=='晚饭' else r for r in ROWS]}))
+        if q['op']=='shift':
+            pstate.setdefault('shift',[]).append(q); return route.fulfill(status=200,content_type='application/json',headers=HDR,body=json.dumps({'ok':True,'moved':0,'undo':True}))
         if q['op']=='wake':
             pstate['wake']=q
             return route.fulfill(status=200,content_type='application/json',headers=HDR,body=json.dumps({'ok':True,'reply':'昨天：做完 2/2。\n档位正常。\n要你做的：无','undo':True,'rows':[dict(r,start=iso(60),end=iso(120)) if r['name']=='晚饭' else r for r in ROWS]}))
@@ -471,9 +473,10 @@ with sync_playwright() as p:
     ok(psets()==[{'op':'set','id':'b'*32,'done':True,'skip':False}],'marking done is sent to the relay',psets())
     ok('晚饭' in pg.locator('#now-slot').inner_text() and '专业课 1' not in pg.locator('#now-slot').inner_text(),'then the next stretch becomes current, before its time',pg.locator('#now-slot').inner_text())
     ok(pg.locator('#toast button').count()==1 and pstore(pg)['pending']=={},'undo is offered and nothing is left waiting')
+    ok(len(pstate.get('shift',[]))==1 and pstate['shift'][0]['id']=='b'*32 and pstate['shift'][0]['shift'],'(1.42) done half way through: the stretch ends now and the rest is asked to move up',pstate.get('shift'))
     tb=pg.locator('#toast button').bounding_box(); tt=pg.locator('#toast').bounding_box(); ok(tb['height']<=40 and tb['width']>=44 and tt['height']<=48,'the undo message stays on one line',(tb,tt))
     pg.locator('#toast button').click(); pg.wait_for_timeout(700)
-    ok(psets()[-1]=={'op':'set','id':'b'*32,'done':False,'skip':False} and '专业课 1' in pg.locator('#now-slot').inner_text(),'undo puts it back',psets())
+    ok(pstate.get('undo')==1 and '专业课 1' in pg.locator('#now-slot').inner_text(),'(1.42) undo asks the relay to put times and the done mark back',(pstate.get('undo'),pg.locator('#now-slot').inner_text()))
     # 1.24 跳过: same as 完成 for moving on, but kept apart and shown as 已跳过
     pg.locator('#now-slot .btn.skip').click(); pg.wait_for_timeout(700)
     ok(psets()[-1]=={'op':'set','id':'b'*32,'done':False,'skip':True},'skip is sent to the relay',psets()[-1])
@@ -563,7 +566,7 @@ with sync_playwright() as p:
     pg.fill('#ai-text','再试一次'); pg.press('#ai-text','Enter'); pg.wait_for_timeout(900)
     ok(pg.locator('#ai-res').count()==1,'Enter sends too')
     pg.locator('#ai-undo').click(); pg.wait_for_timeout(900)
-    ok(pstate.get('undo')==1 and pg.locator('#ai-res').count()==0,'撤销 asks the relay to undo',pstate.get('undo'))
+    ok(pstate.get('undo')==2 and pg.locator('#ai-res').count()==0,'撤销 asks the relay to undo',pstate.get('undo'))
     # 1.40: the sunrise button = 我起床了, the relay redoes the day by the Notion rules and answers with the morning summary
     pg.evaluate('window.__tt.wake(true)'); pg.wait_for_timeout(150)  # 1.41: the button is a morning thing; shown here whatever the hour
     wb=pg.locator('#ai-wake').bounding_box(); ok(wb and wb['height']>=44 and pg.locator('#ai-wake svg').count()==1,'(1.40) a sunrise button sits in the AI box',wb)
@@ -659,7 +662,7 @@ with sync_playwright() as p:
     pg.locator('#ov-next').click(); pg.wait_for_timeout(700)
     ok(len(sh)==2 and '交流酒会' in pg.locator('#now-slot').inner_text(),'切到下一段 marks it done and moves on without touching times')
     # 1.28: the next stretch is still 10 minutes away -> 下一段 + 现在开始 pulls it to now
-    ok('下一段' in pg.locator('#now-slot .ptime').inner_text() and pg.locator('#pl-now').get_attribute('aria-label')=='现在开始，计时切到杂事' and pg.locator('#pl-now .ibt').inner_text()=='杂事','a stretch that has not started yet says 下一段 and offers ▶ 杂事',pg.locator('#now-slot').inner_text())
+    ok('下一段' in pg.locator('#now-slot .ptime').inner_text() and pg.locator('#pl-now').get_attribute('aria-label')=='现在开始交流酒会，计时切到杂事' and pg.locator('#pl-now .ibt').inner_text()=='开始交流酒会','(1.42) a stretch that has not started yet says 下一段 and offers ▶ 开始交流酒会 (its own name, not the item)',pg.locator('#now-slot').inner_text())
     pg.locator('#pl-now').click(); pg.wait_for_timeout(700)
     run=[x for x in entries(pg) if x['e'] is None]; ok(len(run)==1 and run[0]['k']=='misc' and abs(run[0]['s']-nowms)<2*M,'▶ also starts timing 杂事 now (1.38)',run)
     if pg.locator('#checkin').count(): pg.locator('#checkin .tb').first.click(); pg.wait_for_timeout(450)
@@ -672,6 +675,37 @@ with sync_playwright() as p:
     pg.set_viewport_size({'width':320,'height':640}); pg.goto(BASE); pg.wait_for_timeout(1900)
     ok(pg.evaluate('document.documentElement.scrollWidth<=320'),'the three-way card fits 320 px')
     ok(not [e for e in pg._errs if 'ERR_FAILED' not in e and 'Failed to load resource' not in e],'no errors (16b)',pg._errs)
+    ctx.close()
+    # 16b2. (1.42) ✓ before the planned end: it ends now, the rest moves up; the timer was on 杂事 during 实验室 -> offer to put it right
+    ROWS3=[{'id':'f'*32,'name':'实验室演讲','plan':'','start':iso(-80),'end':iso(100),'done':False,'level':'固定'},
+           {'id':'a1'*16,'name':'回程','plan':'','start':iso(100),'end':iso(115),'done':False}]
+    sh3=[]
+    def prelay3(route):
+        b=json.loads(route.request.post_data or '{}')
+        if 'plan' not in b: return route.fulfill(status=200,content_type='application/json',headers=HDR,body='{"ok":true}')
+        q=b['plan']
+        if q['op']=='shift':
+            sh3.append(q); e=datetime.datetime.fromtimestamp(q['end']/1000,datetime.timezone.utc).isoformat()
+            return route.fulfill(status=200,content_type='application/json',headers=HDR,body=json.dumps({'ok':True,'moved':1,'undo':True,'rows':[dict(ROWS3[0],end=e,done=True),dict(ROWS3[1],start=e,end=iso(15))]}))
+        if q['op']=='set': sh3.append(q); return route.fulfill(status=200,content_type='application/json',headers=HDR,body=json.dumps({'ok':True,'done':q['done']}))
+        return route.fulfill(status=200,content_type='application/json',headers=HDR,body=json.dumps({'ok':True,'rows':ROWS3}))
+    ctx,pg=fresh(br); pg.route('https://relay.test/**',prelay3); pg.goto(BASE); pg.wait_for_timeout(300)
+    t0=int(time.time()*1000)
+    pg.evaluate('([k,v])=>localStorage.setItem(k,v)',['tt.v1',json.dumps({'v':4,'items':None,'days':{'d':{'u':1,'e':[{'id':'r130','k':'misc','s':t0-130*60000,'e':None}]}}})])
+    pg.evaluate("localStorage.setItem('tt.sync',JSON.stringify({url:'https://relay.test/x?k=1',pending:{},last:0,err:''}))")
+    pg.goto(BASE); pg.wait_for_timeout(1900)
+    ok(pg.locator('#pl-done').count()==1 and '实验室演讲' in pg.locator('#now-slot').inner_text(),'(1.42) 实验室演讲 is current with ✓')
+    pg.locator('#pl-done').click(); pg.wait_for_timeout(900)
+    s3=[q for q in sh3 if q['op']=='shift']
+    ok(len(s3)==1 and s3[0]['done'] and s3[0]['shift'] and abs(s3[0]['end']-t0)<2*60000,'(1.42) ✓ 80 minutes into a 3-hour stretch ends it now and moves the rest up',sh3)
+    ok('回程' in pg.locator('#now-slot').inner_text() and '当前' in pg.locator('#now-slot .ptime').inner_text(),'(1.42) the next stretch shows from now, not at its old time',pg.locator('#now-slot').inner_text())
+    tb=pg.locator('#toast button'); ok(tb.count()==1 and tb.inner_text()=='改成实验室项目' and '杂事' in pg.locator('#toast').inner_text(),'(1.42) the timer was on 杂事: the toast offers 改成实验室项目',pg.locator('#toast').inner_text() if pg.locator('#toast').count() else '')
+    if tb.count(): tb.click(); pg.wait_for_timeout(500)
+    es=sorted(entries(pg),key=lambda x:x['s']); lab=[x for x in es if x['k']=='kif']
+    ok(len(es)==3 and es[0]['k']=='misc' and abs(es[0]['e']-(t0-80*60000))<2*60000 and len(lab)==1 and abs(lab[0]['s']-(t0-80*60000))<2*60000 and abs(lab[0]['e']-t0)<2*60000 and es[2]['e'] is None,'(1.42) 杂事 keeps the part before the stretch, the rest becomes 实验室项目, timing goes on',es)
+    ok(not [e for e in pg._errs if 'ERR_FAILED' not in e and 'Failed to load resource' not in e],'no errors (16b2)',pg._errs); ctx.close()
+    ctx,pg=fresh(br); pg.route('https://relay.test/**',prelay2); pg.goto(BASE); pg.wait_for_timeout(300)
+    pg.evaluate("localStorage.setItem('tt.sync',JSON.stringify({url:'https://relay.test/x?k=1',pending:{},last:0,err:''}))")
     # 1.27: within 15 minutes after its end nothing says late
     ROWS2[0]['end']=iso(-5); pg.goto(BASE); pg.wait_for_timeout(1900)
     ok('超时' not in pg.locator('#now-slot').inner_text() and pg.locator('#ov-more').count()==0 and pg.locator('#now-slot .btn.do').get_attribute('aria-label')=='完成','5 minutes past its end: no 超时 anywhere, just 完成 / 跳过',pg.locator('#now-slot').inner_text())
