@@ -277,8 +277,8 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 .aibar .aib svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .aibar #ai-go{background:var(--ink);color:var(--surface)}
 .aibar:has(input:placeholder-shown) #ai-go{display:none}
-.aibar:not(:has(input:placeholder-shown)) #ai-mic{display:none}
-.aibar #ai-mic{background:var(--fill);color:var(--ink)}
+.aibar:not(:has(input:placeholder-shown)) #ai-mic,.aibar:not(:has(input:placeholder-shown)) #ai-wake{display:none}
+.aibar #ai-mic,.aibar #ai-wake{background:var(--fill);color:var(--ink)}
 .aibar #ai-stop{background:#e5484d;color:#fff}
 .aibar #ai-stop svg{fill:currentColor}
 .aibar .recdot{flex:none;width:10px;height:10px;border-radius:50%;background:#e5484d;animation:recp 1.2s ease-in-out infinite}
@@ -341,7 +341,7 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 .aibar input:focus{outline:0}
 .aiwait{font-size:0.8235rem;color:var(--mute);margin:-4px 4px 10px}
 .aires{background:var(--surface);border-radius:18px;padding:14px 16px;margin:0 0 10px}
-.aires .airep{overflow-wrap:anywhere}
+.aires .airep{overflow-wrap:anywhere;white-space:pre-line}
 .aires ul{margin:8px 0 0;padding:0;list-style:none;font-size:0.8824rem;color:var(--mute)}
 .aires li{padding:2px 0;overflow-wrap:anywhere}
 .aires .acts{display:flex;gap:8px;margin-top:10px}
@@ -385,7 +385,7 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 (function(){var r=document.documentElement,f=parseFloat(getComputedStyle(r).fontSize)||17;if(f>24)r.style.fontSize='24px';else if(f<15)r.style.fontSize='15px';})();
 (function(){
 'use strict';
-var APP_VERSION='1.39 · 2026-12-16';
+var APP_VERSION='1.40 · 2026-12-16';
 var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=4;
 /* dark enough that white text on a filled tile stays readable */
 /* each activity colour is a pair: the first is used for marks in charts, the pair makes a gradient on the
@@ -886,8 +886,9 @@ function aiBar(){
   inp.addEventListener('input',function(){aiDraft=inp.value;});
   var go=el('button',{class:'btn aib',type:'submit',id:'ai-go','aria-label':'让 AI 调整安排',title:'调整',disabled:busy},icon(ICONS.up));
   return [el('form',{class:'aibar',id:'ai-bar',onsubmit:function(ev){ev.preventDefault();aiSend(inp.value);}},el('span',{class:'spark','aria-hidden':'true'},icon(ICONS.spark)),inp,
+    el('button',{class:'btn aib',type:'button',id:'ai-wake','aria-label':'我起床了：AI 按规则重排今天',title:'我起床了',disabled:busy,onclick:function(){aiSend('',false,true);}},icon(ICONS.sun)),
     micOk()?el('button',{class:'btn aib',type:'button',id:'ai-mic','aria-label':'说一句',title:'说一句',disabled:busy,onclick:micStart},icon(ICONS.mic)):null,go),
-    aiBusy?el('div',{class:'aiwait',id:'ai-wait',text:'AI 正在按你这句话调整，通常几秒'}):null,
+    aiBusy?el('div',{class:'aiwait',id:'ai-wait',text:aiBusy==='wake'?'AI 正在按规则重排今天，约半分钟到一分钟':'AI 正在按你这句话调整，通常几秒'}):null,
     aiRes?aiCard():null];
 }
 /* 1.35 voice: record with the phone's microphone, turn it into 16 kHz mono WAV here, and let the relay
@@ -972,20 +973,22 @@ function aiApply(res){
     plan.at=Date.now();savePlan();
   }
 }
-function aiSend(text,undo){
+function aiSend(text,undo,wake){
+  /* 1.40 wake: the relay reads the Notion rules, today's data and to-dos, lets Gemini Pro (high thinking) redo
+     the whole day and answers with the morning summary; 撤销 works the same */
   text=String(text||'').trim();loadSync();
-  if(aiBusy||!sync.url||(!undo&&!text))return;
+  if(aiBusy||!sync.url||(!undo&&!wake&&!text))return;
   if(navigator.onLine===false){toast('没有网络，连上后再说');return;}
   var a=document.activeElement;if(a&&a.blur)a.blur();
   var before=plan.rows.map(function(r){return {id:r.id,name:r.name,s:r.s,e:r.e};});
-  aiBusy=true;if(undo)aiRes=null;render();
-  planCall(sync.url,undo?{op:'undo'}:{op:'ai',text:text,now:Date.now()}).then(function(res){
+  aiBusy=wake?'wake':true;if(undo||wake)aiRes=null;render();
+  planCall(sync.url,undo?{op:'undo'}:wake?{op:'wake',now:Date.now()}:{op:'ai',text:text,now:Date.now()}).then(function(res){
     aiBusy=false;
     if(!res||!res.ok){render();toast(res&&res.reply?res.reply:'没调整成'+(res&&res.why?'（'+res.why+'）':''));return;}
     aiApply(res);
     if(undo){aiRes=null;render();toast('已撤销这次调整');return;}
     var d=aiDiff(before,plan.rows);
-    aiDraft='';aiRes={reply:String(res.reply||'已调整').slice(0,1200),undo:!!res.undo,changes:d.changes,ids:d.ids};render();
+    if(!wake)aiDraft='';aiRes={reply:String(res.reply||'已调整').slice(0,1200),undo:!!res.undo,changes:d.changes,ids:d.ids};render();
   }).catch(function(){aiBusy=false;render();toast('没连上，稍后再试');});
 }
 /* the panel of one stretch: the whole plan, what was really recorded in that time (from this phone's records), and one big button */
@@ -1292,6 +1295,7 @@ var ICONS={
   skip:'M6 6.5l8 5.5-8 5.5zM18 6v12',
   swap:'M4 8h14l-3.5-3.5M20 16H6l3.5 3.5',
   spark:'M11 4.5Q12 12 19.5 13Q12 14 11 21.5Q10 14 2.5 13Q10 12 11 4.5ZM19 1.5Q19.4 4.1 22 4.5Q19.4 4.9 19 7.5Q18.6 4.9 16 4.5Q18.6 4.1 19 1.5Z',
+  sun:'M3 18.5h18M6.5 18.5a5.5 5.5 0 0 1 11 0M12 6.5v3M5.6 9.6l2 2M18.4 9.6l-2 2M3.5 14.5h2M18.5 14.5h2',
   mic:'M12 3.5a2.8 2.8 0 0 0-2.8 2.8v5.4a2.8 2.8 0 0 0 5.6 0V6.3A2.8 2.8 0 0 0 12 3.5M6 11.5a6 6 0 0 0 12 0M12 17.5v3',
   up:'M12 19V5.5M6.5 11L12 5.5l5.5 5.5',
   stop:'M7.5 7.5h9v9h-9z',
