@@ -385,7 +385,7 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 (function(){var r=document.documentElement,f=parseFloat(getComputedStyle(r).fontSize)||17;if(f>24)r.style.fontSize='24px';else if(f<15)r.style.fontSize='15px';})();
 (function(){
 'use strict';
-var APP_VERSION='1.38 · 2026-12-15';
+var APP_VERSION='1.39 · 2026-12-16';
 var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=4;
 /* dark enough that white text on a filled tile stays readable */
 /* each activity colour is a pair: the first is used for marks in charts, the pair makes a gradient on the
@@ -771,8 +771,9 @@ function overSlot(r,now){
         planShift(r.id,t,true,true,'已记为 '+hm(t)+' 结束');}})),
       el('button',{class:'btn skip',type:'button',text:'取消',onclick:function(){ovEnd=null;render();}}));
   }else acts=el('div',{class:'acts col'},
-    ib('do','ov-more','plus','还在继续，延到 '+hm(ext),function(){planShift(r.id,ext,false,true,'已延到 '+hm(ext));},hm(ext)),
-    ib('soft','ov-ended','stop','已结束于…',function(){ovEnd=hm(now);render();},'结束于…'),
+    /* 1.39: no more 延时 — one tap ends it now (后面顺延，可撤销); 结束于… only if it ended earlier */
+    ib('do','ov-end','stop','现在结束',function(){var t=Math.floor(Date.now()/60000)*60000;planShift(r.id,t,true,true,'已记为 '+hm(t)+' 结束');},'结束'),
+    ib('soft','ov-ended','now','已结束于…',function(){ovEnd=hm(now);render();},'结束于…'),
     ib('skip','ov-next','skip','切到下一段',function(){markPlan(r.id,'skip');}));
   if(ovBusy)[].forEach.call(acts.querySelectorAll('button'),function(b){b.disabled=true;});
   return el('section',{class:'nowslot',id:'now-slot'},
