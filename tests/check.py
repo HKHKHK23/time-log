@@ -29,8 +29,9 @@ def rv(pg,label): return pg.locator(f'#overlay .rate:has(.sl[aria-label="{label}
 def openx(pg): pg.click('#export-open'); pg.wait_for_timeout(450)
 def gosetup(pg): pg.click('.tabs button:nth-child(3)'); pg.click('#gear-open'); pg.wait_for_timeout(120)
 def tile(pg,name): pg.locator('.tile',has_text=name).first.click()
-def fresh(br,**kw):
+def fresh(br,wake=False,**kw):
     ctx=br.new_context(viewport={'width':390,'height':844},device_scale_factor=2,locale='zh-CN',timezone_id='Europe/London',service_workers='block',**kw)
+    if not wake: ctx.add_init_script("try{localStorage.setItem('tt.wakeask','off')}catch(e){}")  # 1.43 起床精力 question off except in its own test
     pg=ctx.new_page(); errs=[]
     pg.on('pageerror',lambda e:errs.append(str(e))); pg.on('console',lambda m: errs.append(m.text) if m.type=='error' else None)
     pg._errs=errs
@@ -244,7 +245,7 @@ with sync_playwright() as p:
         for i in range(14):
             s=t0+d*86400000+i*5400000; lst.append({'id':'e%d'%n,'k':ks[n%9],'s':s,'e':s+5400000,'en0':1+n%10,'en':1+(n*7)%10,'hp0':1+(n*3)%10,'hp':1+(n*5)%10,'n':'备注备注备注'}); n+=1
         big['days'].setdefault(day,{'u':1,'e':[]})['e']+=lst
-    ctx=br.new_context(viewport={'width':320,'height':568},device_scale_factor=2,locale='zh-CN',timezone_id='Europe/London',service_workers='block',color_scheme='dark'); pg=ctx.new_page(); errs=[]; pg.on('pageerror',lambda e:errs.append(str(e)))
+    ctx=br.new_context(viewport={'width':320,'height':568},device_scale_factor=2,locale='zh-CN',timezone_id='Europe/London',service_workers='block',color_scheme='dark'); ctx.add_init_script("try{localStorage.setItem('tt.wakeask','off')}catch(e){}"); pg=ctx.new_page(); errs=[]; pg.on('pageerror',lambda e:errs.append(str(e)))
     pg.clock.install(time=(base+13000000)/1000); seed(pg,big)
     t=time.time(); pg.goto(BASE); load=time.time()-t
     ok(len(entries(pg))==5600,'5600 entries load',len(entries(pg)))
@@ -704,6 +705,39 @@ with sync_playwright() as p:
     es=sorted(entries(pg),key=lambda x:x['s']); lab=[x for x in es if x['k']=='kif']
     ok(len(es)==3 and es[0]['k']=='misc' and abs(es[0]['e']-(t0-80*60000))<2*60000 and len(lab)==1 and abs(lab[0]['s']-(t0-80*60000))<2*60000 and abs(lab[0]['e']-t0)<2*60000 and es[2]['e'] is None,'(1.42) 杂事 keeps the part before the stretch, the rest becomes 实验室项目, timing goes on',es)
     ok(not [e for e in pg._errs if 'ERR_FAILED' not in e and 'Failed to load resource' not in e],'no errors (16b2)',pg._errs); ctx.close()
+    # 16b3. (1.43) ✓ moves the timer to the next stretch's item; ✓ on 上床 starts 睡觉
+    def run4(rows,run_k,run_min):
+        box={'rows':rows}
+        def prelay4(route):
+            b=json.loads(route.request.post_data or '{}')
+            if 'plan' not in b: return route.fulfill(status=200,content_type='application/json',headers=HDR,body='{"ok":true}')
+            q=b['plan']
+            if q['op']=='shift':
+                e=datetime.datetime.fromtimestamp(q['end']/1000,datetime.timezone.utc).isoformat()
+                box['rows']=[dict(r,end=e,done=True) if r['id']==q['id'] else r for r in box['rows']]
+                return route.fulfill(status=200,content_type='application/json',headers=HDR,body=json.dumps({'ok':True,'moved':0,'undo':True,'rows':box['rows']}))
+            if q['op']=='set': return route.fulfill(status=200,content_type='application/json',headers=HDR,body=json.dumps({'ok':True,'done':q['done']}))
+            return route.fulfill(status=200,content_type='application/json',headers=HDR,body=json.dumps({'ok':True,'rows':box['rows']}))
+        ctx,pg=fresh(br); pg.route('https://relay.test/**',prelay4); pg.goto(BASE); pg.wait_for_timeout(300)
+        t0=int(time.time()*1000)
+        pg.evaluate('([k,v])=>localStorage.setItem(k,v)',['tt.v1',json.dumps({'v':4,'items':None,'days':{'d':{'u':1,'e':[{'id':'rr','k':run_k,'s':t0-run_min*60000,'e':None}]}}})])
+        pg.evaluate("localStorage.setItem('tt.sync',JSON.stringify({url:'https://relay.test/x?k=1',pending:{},last:0,err:''}))")
+        pg.goto(BASE); pg.wait_for_timeout(1900)
+        pg.locator('#pl-done').click(); pg.wait_for_timeout(900)
+        return ctx,pg,t0
+    ctx,pg,t0=run4([{'id':'f'*32,'name':'实验室演讲','plan':'','start':iso(-180),'end':iso(-1),'done':False,'level':'固定'},
+                    {'id':'a1'*16,'name':'晚饭','plan':'','start':iso(0),'end':iso(60),'done':False}],'misc',200)
+    es=sorted(entries(pg),key=lambda x:x['s'])
+    ok(len(es)==2 and es[0]['k']=='misc' and es[0]['e'] is not None and es[1]['k']=='life' and es[1]['e'] is None,'(1.43) ✓ on time: the timer moves to 做饭吃饭 for 晚饭',es)
+    tb=pg.locator('#toast button'); ok(tb.count()==1 and tb.inner_text()=='改成实验室项目','(1.43) and offers to fix the wrong 杂事 part')
+    if tb.count(): tb.click(); pg.wait_for_timeout(500)
+    es=sorted(entries(pg),key=lambda x:x['s'])
+    ok([x['k'] for x in es]==['misc','kif','life'] and abs(es[1]['s']-(t0-180*60000))<2*60000 and es[2]['e'] is None,'(1.43) fixed: 杂事 before, 实验室 during, 做饭吃饭 running',es)
+    ok(not [e for e in pg._errs if 'ERR_FAILED' not in e and 'Failed to load resource' not in e],'no errors (16b3)',pg._errs); ctx.close()
+    ctx,pg,t0=run4([{'id':'c'*32,'name':'收尾上床','plan':'','start':iso(-30),'end':iso(30),'done':False}],'misc',40)
+    es=sorted(entries(pg),key=lambda x:x['s'])
+    ok(len(es)==2 and es[1]['k']=='sleep' and es[1]['e'] is None,'(1.43) ✓ on 收尾上床 starts 睡觉',es)
+    ctx.close()
     ctx,pg=fresh(br); pg.route('https://relay.test/**',prelay2); pg.goto(BASE); pg.wait_for_timeout(300)
     pg.evaluate("localStorage.setItem('tt.sync',JSON.stringify({url:'https://relay.test/x?k=1',pending:{},last:0,err:''}))")
     # 1.27: within 15 minutes after its end nothing says late
@@ -805,6 +839,32 @@ with sync_playwright() as p:
     pg.click('#overlay .btn.primary'); pg.wait_for_timeout(450)
     e=entries(pg); ok(len(e)==1 and e[0]['e'] is not None and e[0]['e']-e[0]['s']==90*60000 and e[0].get('n')=='改了备注','running stretch ended at start+90 min',e)
     ok(not pg._errs,'no errors (18)',pg._errs); ctx.close()
+    # ---------- 19 (1.43) one-time repair of 12-15 night and 12-16 ----------
+    ctx,pg=fresh(br); pg.goto(BASE)
+    T=pg.evaluate('()=>{const f=(d,h,m)=>new Date(2026,11,d,h,m).getTime();return {c0:f(15,19,30),z:f(16,10,16),a0:f(16,14,7),a1:f(16,17,11),b1:f(16,20,27)}}')
+    seedE=[{'id':'mxp3k4lqncayb','k':'life','s':T['c0'],'e':T['z']},{'id':'mxpz6i9d330nz','k':'sleep','s':T['z'],'e':T['z']},
+           {'id':'mxq7gc3tmaqyp','k':'misc','s':T['a0'],'e':T['a1']},{'id':'mxqe09yjqiw58','k':'life','s':T['a1'],'e':T['b1']}]
+    pg.evaluate("([e])=>{localStorage.removeItem('tt.fix1216');localStorage.setItem('tt.v1',JSON.stringify({v:4,items:null,days:{'2026-12-15':{e:e,u:1}}}))}",[seedE])
+    pg.goto(BASE); pg.wait_for_timeout(600)
+    hmk=pg.evaluate("()=>window.__tt.entries().sort((a,b)=>a.s-b.s).map(x=>{const f=t=>{const d=new Date(t);return d.getDate()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};return x.k+' '+f(x.s)+'-'+f(x.e)})")
+    want=['life 15 19:30-15 22:06','side 15 22:06-15 23:07','misc 15 23:07-16 01:26','sleep 16 01:26-16 10:03','misc 16 10:03-16 10:16',
+          'misc 16 14:07-16 15:00','kif 16 15:00-16 16:19','misc 16 16:19-16 17:11','life 16 17:11-16 18:30','side 16 18:30-16 20:16','misc 16 20:16-16 20:27']
+    ok(hmk==want,'(1.43) 12-15 night and 12-16 records are put right',hmk)
+    ok(pg.evaluate("localStorage.getItem('tt.fix1216')")=='1215,1216','repair runs once')
+    pg.reload(); pg.wait_for_timeout(400); ok(len(entries(pg))==11,'and not again on reload',len(entries(pg)))
+    ctx.close()
+    ctx,pg=fresh(br); pg.goto(BASE); pg.wait_for_timeout(300)
+    ok(pg.evaluate("localStorage.getItem('tt.fix1216')")=='skip','repair does nothing when the records are not there'); ctx.close()
+    # ---------- 20 (1.43) 起床精力: asked on the first open after 05:00 ----------
+    ctx,pg=fresh(br,wake=True); pg.clock.install(time=datetime.datetime(2026,12,17,9,30,tzinfo=datetime.timezone.utc))
+    pg.goto(BASE); n0=pg.evaluate('Date.now()')
+    pg.evaluate("([n])=>{localStorage.setItem('tt.v1',JSON.stringify({v:4,items:null,days:{'2026-12-16':{e:[{id:'sl',k:'sleep',s:n-8*3600000,e:null}],u:1}}}))}",[n0])
+    pg.goto(BASE); pg.clock.run_for(1500); pg.wait_for_timeout(300)
+    ok(pg.locator('#wake-q').count()==1,'(1.43) sleep still running at 09:30: 起床了 asks 精力')
+    pg.mouse.click(*xy(pg,'精力',7)); pg.wait_for_timeout(100); pg.locator('#overlay button:has-text("记下")').first.click(); pg.clock.run_for(800); pg.wait_for_timeout(300)
+    e=entries(pg); ok(len(e)==1 and e[0]['e'] is not None and e[0].get('en'),'(1.43) 记下 ends the sleep now and keeps 精力',e)
+    pg.reload(); pg.clock.run_for(1500); pg.wait_for_timeout(300); ok(pg.locator('#wake-q').count()==0,'(1.43) only once a day')
+    ok(not pg._errs,'no errors (20)',pg._errs); ctx.close()
     br.close()
 print('passed',passed,'failed',len(fails)); [print(' -',f) for f in fails]
 sys.exit(1 if fails else 0)

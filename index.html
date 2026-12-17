@@ -385,7 +385,7 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 (function(){var r=document.documentElement,f=parseFloat(getComputedStyle(r).fontSize)||17;if(f>24)r.style.fontSize='24px';else if(f<15)r.style.fontSize='15px';})();
 (function(){
 'use strict';
-var APP_VERSION='1.42 · 2026-12-16';
+var APP_VERSION='1.43 · 2026-12-17';
 var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=4;
 /* dark enough that white text on a filled tile stays readable */
 /* each activity colour is a pair: the first is used for marks in charts, the pair makes a gradient on the
@@ -757,7 +757,7 @@ function planShift(id,end,done,shift,msg,after){
   planCall(sync.url,{op:'shift',id:id,end:end,done:!!done,shift:!!shift}).then(function(res){
     ovBusy=false;ovEnd=null;
     if(!res||!res.ok){render();toast('没改成'+(res&&res.why?'（'+res.why+'）':''));return;}
-    aiApply(res);render();if(after){after();return;}toast(msg+(res.moved?'，后面 '+res.moved+' 段已顺延':'')+(res.dropped?'，'+res.dropped+' 段放不下已跳过':''),undoAct(res));
+    aiApply(res);render();if(after&&after())return;toast(msg+(res.moved?'，后面 '+res.moved+' 段已顺延':'')+(res.dropped?'，'+res.dropped+' 段放不下已跳过':''),undoAct(res));
   }).catch(function(){ovBusy=false;render();toast('没连上，稍后再试');});
 }
 function overSlot(r,now){
@@ -864,12 +864,35 @@ function finishNow(r){
   var fix=it&&run&&run.k!==it.id&&run.s<(r.e||now)&&Math.max(run.s,r.s)<now-60000?it:null;
   var early=!!(sync.url&&r.e&&t>r.s&&t<r.e-60000);
   markPlan(r.id,'done');
-  if(early)planShift(r.id,t,true,true,'已记为 '+hm(t)+' 结束',fix?function(){offerFix(r,fix);}:null);
-  else if(fix)offerFix(r,fix);
+  if(early)planShift(r.id,t,true,true,'已记为 '+hm(t)+' 结束',function(){return switchNext(r,fix);});
+  else switchNext(r,fix);
 }
-function offerFix(r,it){
-  var run=running();if(!run)return;
-  toast('这段计时记的是「'+itemOf(run.k).name+'」',{label:'改成'+it.name,fn:function(){fixRun(r,it);}});
+/* 1.43: ✓ also moves the timer to the item of the stretch that comes next (if it starts within 20 minutes),
+   and ✓ on the bedtime stretch starts 睡觉. Then, if the timer was on the wrong item during the finished stretch,
+   offer to fix that part */
+function switchNext(r,fix){
+  var now=Date.now(),run=running(),nx=curRow(),nit=null;
+  if(nx&&nx.s<=now+20*60000)nit=itemForSlot(nx.name);
+  else if(!nx&&/上床|睡觉/.test(r.name))nit=items.filter(function(o){return o.id==='sleep'&&!o.gone;})[0]||null;
+  var ended=null;
+  if(nit&&!(run&&run.k===nit.id)){
+    if(run){run.e=now;ended=run;}
+    var nid=uid();entries.push({id:nid,k:nit.id,s:now,e:null});
+    persist();if(!fix&&ended)askAbout(ended,nid);render();
+  }
+  if(fix){offerFix(r,fix,ended?ended.id:null,nit);return true;}
+  return false;
+}
+function offerFix(r,it,endedId,nit){
+  var ent=endedId?entryOf(endedId):running();if(!ent)return;
+  toast('这段计时记的是「'+itemOf(ent.k).name+'」'+(nit?'，现在记「'+nit.name+'」':''),{label:'改成'+it.name,fn:function(){if(endedId)fixEnded(endedId,r,it);else fixRun(r,it);}});
+}
+/* an already ended record: its part inside the stretch becomes the stretch's item */
+function fixEnded(id,r,it){
+  var ent=entryOf(id);if(!ent||ent.e==null)return;
+  var from=Math.max(ent.s,r.s),end=ent.e;if(from>=end)return;
+  if(from>ent.s){ent.e=from;entries.push({id:uid(),k:it.id,s:from,e:end});}else ent.k=it.id;
+  persist();render();toast(hm(from)+'–'+hm(end)+' 改成「'+it.name+'」');
 }
 /* the running record's part inside the stretch becomes the stretch's item and ends now; the timer goes on
    with the item of the stretch that is now current (or the old item if none fits) */
@@ -1180,6 +1203,7 @@ function deleteEdit(){
 function saveCheckin(){
   var c=checkin,t=entryOf(c.id),box=document.getElementById('c-note'),n=box?box.value.trim().slice(0,200):'';
   if(t){
+    if(c.endNow&&t.e==null)t.e=Math.max(t.s,Math.floor(Date.now()/60000)*60000);
     MOOD.forEach(function(f){if(c[f]){t[f]=c[f];if(c[f+'0'])t[f+'0']=c[f+'0'];else delete t[f+'0'];}});
     if(n)t.n=n;else delete t.n;
     if(c.lv)t.lv=c.lv;
@@ -1850,9 +1874,9 @@ function editSheet(){
 }
 function checkinSheet(){
   var c=checkin,e=entryOf(c.id);
-  if(!e||e.e==null){checkin=null;return null;}
+  if(!e||(e.e==null&&!c.endNow)){checkin=null;return null;}
   if(c.wake)return el('div',{class:'sheet',id:'checkin',role:'dialog','aria-modal':'true','aria-labelledby':'sheet-title'},
-    shead('起床了',itemOf(e.k).name+' '+hm(e.s)+'–'+hm(e.e)+'，'+durText(e.e-e.s),tbBack('跳过'),tbGo('记下',saveCheckin)),
+    shead('起床了',itemOf(e.k).name+' '+hm(e.s)+'–'+hm(e.e==null?c.t0:e.e)+'，'+durText((e.e==null?c.t0:e.e)-e.s),tbBack('跳过'),tbGo('记下',saveCheckin)),
     el('div',{class:'wakeq',id:'wake-q',text:'现在的精力打几分？这是今天的基线，也就是今天最好的状态。'}),
     rateRow('精力',c,'en',colorOf(e.k)),
     startedRow(c,e));
@@ -2002,13 +2026,49 @@ window.addEventListener('online',function(){scheduleSync(500);fetchPlan();});
   if(ok){a.e=at(15,10,49);r.s=at(15,10,49);entries=entries.filter(function(o){return o!==b&&o!==c;});persist();render();}
   try{localStorage.setItem(KEY,ok?'done':'skip');}catch(err){}
 })();
-scheduleSync(2000);
+/* 1.43: 起床精力 is asked once a day, the first time the App is opened after 05:00 (until 14:00), if today has none yet:
+   on the sleep that is still running (记下 ends it now) or on the night's sleep that already ended */
+function wakeAsk(){
+  var now=Date.now(),h=new Date(now).getHours(),day=dkey(now);
+  if(h<5||h>=14||editing||checkin||sheetShown||wakeLevel(now))return;
+  try{var w=localStorage.getItem('tt.wakeask');if(w===day||w==='off')return;}catch(err){return;}
+  var run=running(),a=dayStart(day),e=null,endNow=false;
+  if(run&&isSleep(run.k)&&now-run.s>=3*36e5){e=run;endNow=true;}
+  else entries.forEach(function(o){if(o.e!=null&&o.e>=a&&o.e<=now&&isSleep(o.k)&&o.e-o.s>=3*36e5&&!o.en)e=o;});
+  if(!e)return;
+  try{localStorage.setItem('tt.wakeask',day);}catch(err){}
+  checkin={id:e.id,t0:endNow?now:e.e,next:null,back:0,wake:true,endNow:endNow,en:0,en0:0,hp:0,hp0:0};renderSheet();
+}
+/* 1.43: one-time repair of 12-15/12-16 (本人 asked AI to fix it; times from 每日安排 ✓, WHOOP and his messages).
+   Each part is applied only while its records still hold what they held at 23:50 on 12-16 */
+(function(){
+  var KEY='tt.fix1216';try{if(localStorage.getItem(KEY))return;}catch(err){return;}
+  function at(d,h,m){return new Date(2026,11,d,h,m).getTime();}
+  function mn(x){return x==null?null:Math.floor(x/6e4)*6e4;}
+  function has(id){return items.some(function(o){return o.id===id;});}
+  var did=[],add=function(k,s,e){entries.push({id:uid(),k:k,s:s,e:e});};
+  /* night of 12-15: 做饭吃饭 ran from 19:30 to 10:16 next day; 支线 22:06–23:07, awake till WHOOP sleep 01:26–10:03 */
+  var c=entryOf('mxp3k4lqncayb'),z=entryOf('mxpz6i9d330nz');
+  if(c&&z&&has('side')&&c.k==='life'&&mn(c.s)===at(15,19,30)&&mn(c.e)===at(16,10,16)&&z.k==='sleep'&&mn(z.s)===at(16,10,16)&&mn(z.e)===at(16,10,16)){
+    c.e=at(15,22,6);add('side',at(15,22,6),at(15,23,7));add('misc',at(15,23,7),at(16,1,26));
+    z.s=at(16,1,26);z.e=at(16,10,3);add('misc',at(16,10,3),at(16,10,16));did.push('1215');
+  }
+  /* 12-16: 杂事 ran through the lab talk (15:00, ✓ at 16:19); 做饭吃饭 ran through 支线 18:30–20:16 and the walk to the court */
+  var a=entryOf('mxq7gc3tmaqyp'),b=entryOf('mxqe09yjqiw58');
+  if(a&&b&&has('kif')&&has('side')&&a.k==='misc'&&mn(a.s)===at(16,14,7)&&mn(a.e)===at(16,17,11)&&b.k==='life'&&mn(b.s)===at(16,17,11)&&mn(b.e)===at(16,20,27)){
+    var e1=a.e,e2=b.e;a.e=at(16,15,0);b.e=at(16,18,30);
+    add('kif',at(16,15,0),at(16,16,19));add('misc',at(16,16,19),e1);add('side',at(16,18,30),at(16,20,16));add('misc',at(16,20,16),e2);did.push('1216');
+  }
+  if(did.length){persist();render();}
+  try{localStorage.setItem(KEY,did.length?did.join(','):'skip');}catch(err){}
+})();
+scheduleSync(2000);setTimeout(wakeAsk,800);
 document.addEventListener('visibilitychange',function(){
   if(document.hidden){loadSync();if(Object.keys(sync.pending).length)runSync();return;}
   scheduleSync(1000);fetchPlan();
   var changed=syncFromStorage();snapshot();
   if(changed){sheetShown=false;render();}else if(quiet())render();
-  applyUpdate();
+  applyUpdate();wakeAsk();
 });
 if('serviceWorker' in navigator){try{
   navigator.serviceWorker.addEventListener('message',function(ev){var d=ev.data;if(d&&d.type==='tt-updated'&&d.id&&!seenUpdate(d.id)){updateReady=d.id;applyUpdate();}});
