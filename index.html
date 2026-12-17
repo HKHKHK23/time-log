@@ -385,7 +385,7 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 (function(){var r=document.documentElement,f=parseFloat(getComputedStyle(r).fontSize)||17;if(f>24)r.style.fontSize='24px';else if(f<15)r.style.fontSize='15px';})();
 (function(){
 'use strict';
-var APP_VERSION='1.43 · 2026-12-17';
+var APP_VERSION='1.44 · 2026-12-17';
 var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=4;
 /* dark enough that white text on a filled tile stays readable */
 /* each activity colour is a pair: the first is used for marks in charts, the pair makes a gradient on the
@@ -1772,16 +1772,17 @@ function haptic(){
     var f=document.activeElement;if(f&&f.parentNode===haptEl)f.blur();
   }catch(err){}
 }
-function rateRow(label,obj,key,color){
+/* single: one number (起床精力 is a level, not a change) — no start marker, no span */
+function rateRow(label,obj,key,color,single){
   var k0=key+'0',N=10,mode=null,i;
   var val=el('button',{class:'rv',type:'button','aria-label':'清除'+label}),span=el('span',{class:'span'}),from=el('span',{class:'from'}),knob=el('b');
   var track=el('div',{class:'sl',role:'slider',tabindex:'0',style:color?'--c:'+color:'','aria-label':label,'aria-valuemin':'0','aria-valuemax':String(N)},el('span',{class:'rail'}),span);
   for(i=0;i<N;i++)track.appendChild(el('span',{class:'dot',style:'left:'+(i/(N-1)*100).toFixed(3)+'%'}));
-  track.appendChild(from);track.appendChild(knob);
+  if(!single)track.appendChild(from);track.appendChild(knob);
   function pos(v){return (v-1)/(N-1)*100;}
   var live=null; /* where the finger is, between levels, while dragging */
   function paint(){
-    var b=obj[key]||0,a=b?(obj[k0]||0):0,
+    var b=obj[key]||0,a=b&&!single?(obj[k0]||0):0,
         pa=pos(live&&live.a!=null?live.a:(a||b||1)),pb=pos(live&&live.b!=null?live.b:(b||1));
     val.textContent='';
     if(!b)val.textContent='–';
@@ -1807,7 +1808,8 @@ function rateRow(label,obj,key,color){
     try{track.setPointerCapture(ev.pointerId);}catch(err){}
     var v=at(ev),b=obj[key]||0,a=obj[k0]||0;
     downV=v;downX=ev.clientX;
-    if(!b){obj[k0]=v;obj[key]=v;haptic();grab('new');}
+    if(single){obj[k0]=0;set(key,v);live={b:exact(ev)};grab('b');}
+    else if(!b){obj[k0]=v;obj[key]=v;haptic();grab('new');}
     else if(near(ev,b))grab('b');
     else if(a&&near(ev,a))grab('a');
     else mode='pending';
@@ -1833,7 +1835,7 @@ function rateRow(label,obj,key,color){
     var up=ev.key==='ArrowRight'||ev.key==='ArrowUp',dn=ev.key==='ArrowLeft'||ev.key==='ArrowDown',b=obj[key]||0;
     if(!up&&!dn)return;
     if(!b){if(up){obj[key]=1;obj[k0]=1;}}
-    else if(ev.shiftKey)obj[k0]=Math.min(N,Math.max(1,(obj[k0]||b)+(up?1:-1)));
+    else if(ev.shiftKey&&!single)obj[k0]=Math.min(N,Math.max(1,(obj[k0]||b)+(up?1:-1)));
     else{b=Math.min(N,b+(up?1:-1));obj[key]=b;if(b<1)obj[k0]=0;}
     paint();ev.preventDefault();
   });
@@ -1867,7 +1869,7 @@ function editSheet(){
   return el('div',{class:'sheet',role:'dialog','aria-modal':'true','aria-labelledby':'sheet-title'},
     shead(f.id?'修改这一段':'补录一段',null,tbBack(),tbGo(f.id?'保存':'添加',saveEdit)),
     el('div',{class:'form'},frow('项目',sel,'f-item'),frow('开始',st,'f-start'),du?frow('时长',du,'f-dur',el('span',{class:'unit',text:'分'})):null,en?frow('结束',en,'f-end'):endRow),
-    f.live?null:rateRow('精力',f,'en',colorOf(f.k)),f.live?null:rateRow('开心',f,'hp',colorOf(f.k)),
+    f.live?null:rateRow('精力',f,'en',colorOf(f.k),isSleep(f.k)),f.live?null:rateRow('开心',f,'hp',colorOf(f.k)),
     el('div',{class:'form'},el('div',{class:'frow'},el('input',{id:'f-note',class:'left',type:'text',value:f.n||'',maxlength:'200',placeholder:'备注','aria-label':'备注'}))),
     el('div',{class:'err',id:'f-err',role:'alert'}),
     del);
@@ -1878,7 +1880,7 @@ function checkinSheet(){
   if(c.wake)return el('div',{class:'sheet',id:'checkin',role:'dialog','aria-modal':'true','aria-labelledby':'sheet-title'},
     shead('起床了',itemOf(e.k).name+' '+hm(e.s)+'–'+hm(e.e==null?c.t0:e.e)+'，'+durText((e.e==null?c.t0:e.e)-e.s),tbBack('跳过'),tbGo('记下',saveCheckin)),
     el('div',{class:'wakeq',id:'wake-q',text:'现在的精力打几分？这是今天的基线，也就是今天最好的状态。'}),
-    rateRow('精力',c,'en',colorOf(e.k)),
+    rateRow('精力',c,'en',colorOf(e.k),true),
     startedRow(c,e));
   return el('div',{class:'sheet',id:'checkin',role:'dialog','aria-modal':'true','aria-labelledby':'sheet-title'},
     shead(itemOf(e.k).name+' 结束了',hm(e.s)+'–'+hm(e.e)+'，'+durText(e.e-e.s),tbBack('跳过'),tbGo('记下',saveCheckin)),
@@ -2039,6 +2041,13 @@ function wakeAsk(){
   try{localStorage.setItem('tt.wakeask',day);}catch(err){}
   checkin={id:e.id,t0:endNow?now:e.e,next:null,back:0,wake:true,endNow:endNow,en:0,en0:0,hp:0,hp0:0};renderSheet();
 }
+/* 1.44: 起床精力 is one number. A night's sleep saved with a start level (the old two-ended slider) keeps only 精力止, the level shown last */
+(function(){
+  var KEY='tt.fix1217';try{if(localStorage.getItem(KEY))return;}catch(err){return;}
+  var n=0;entries.forEach(function(e){if(isSleep(e.k)&&e.en0){delete e.en0;n++;}});
+  if(n){persist();render();}
+  try{localStorage.setItem(KEY,'done');}catch(err){}
+})();
 /* 1.43: one-time repair of 12-15/12-16 (本人 asked AI to fix it; times from 每日安排 ✓, WHOOP and his messages).
    Each part is applied only while its records still hold what they held at 23:50 on 12-16 */
 (function(){
