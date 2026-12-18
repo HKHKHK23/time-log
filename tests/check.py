@@ -501,7 +501,7 @@ with sync_playwright() as p:
     ok(pstate.get('undo')==1 and '专业课 1' in pg.locator('#now-slot').inner_text(),'(1.42) undo asks the relay to put times and the done mark back',(pstate.get('undo'),pg.locator('#now-slot').inner_text()))
     # 1.24 跳过: same as 完成 for moving on, but kept apart and shown as 已跳过
     pg.locator('#now-slot .btn.skip').click(); pg.wait_for_timeout(700)
-    ok(psets()[-1]=={'op':'set','id':'b'*32,'done':False,'skip':True},'skip is sent to the relay',psets()[-1])
+    ok(psets()[-1]=={'op':'set','id':'b'*32,'done':False,'skip':True,'by':'手动'},'skip is sent to the relay',psets()[-1])
     ok('晚饭' in pg.locator('#now-slot').inner_text() and prow(pg,'专业课 1').locator('.val').inner_text()=='已跳过' and pg.locator('#plan-count').inner_text()=='2/3','skipped: next is current, the row says 已跳过, the count moves',pg.locator('#plan-list').inner_text())
     ok('已跳过' in pg.locator('#toast').inner_text(),'toast says 已跳过')
     pg.locator('#toast button').click(); pg.wait_for_timeout(700)
@@ -919,6 +919,34 @@ with sync_playwright() as p:
     e=entries(pg); ok(len(e)==1 and e[0]['e'] is not None and e[0].get('en'),'(1.43) 记下 ends the sleep now and keeps 精力',e)
     pg.reload(); pg.clock.run_for(1500); pg.wait_for_timeout(300); ok(pg.locator('#wake-q').count()==0,'(1.43) only once a day')
     ok(not pg._errs,'no errors (20)',pg._errs); ctx.close()
+    # ---------- 21 (1.47) two skips in a row: offer 重排; 跳过 by hand vs by the server kept apart ----------
+    R21=[{'id':'1'*32,'name':'驾照 W3','plan':'','start':iso(-100),'end':iso(-60),'done':False,'skip':True},
+         {'id':'2'*32,'name':'商量方案','plan':'','start':iso(-60),'end':iso(5),'done':False,'skip':False},
+         {'id':'3'*32,'name':'午饭','plan':'','start':iso(5),'end':iso(30),'done':False,'skip':False},
+         {'id':'4'*32,'name':'专业课 2','plan':'','start':iso(30),'end':iso(80),'done':False,'skip':False}]
+    q21={'sets':[],'ai':None}
+    def prelay21(route):
+        b=json.loads(route.request.post_data or '{}');q=b.get('plan')
+        if not q: return route.fulfill(status=200,content_type='application/json',headers=HDR,body='{"ok":true}')
+        if q['op']=='list': return route.fulfill(status=200,content_type='application/json',headers=HDR,body=json.dumps({'ok':True,'rows':R21}))
+        if q['op']=='set': q21['sets'].append(q); return route.fulfill(status=200,content_type='application/json',headers=HDR,body=json.dumps({'ok':True}))
+        if q['op']=='ai': q21['ai']=q; return route.fulfill(status=200,content_type='application/json',headers=HDR,body=json.dumps({'ok':True,'reply':'已重排','undo':True,'rows':R21}))
+        if q['op']=='shift': return route.fulfill(status=200,content_type='application/json',headers=HDR,body=json.dumps({'ok':True,'moved':0}))
+        return route.fulfill(status=200,content_type='application/json',headers=HDR,body='{"ok":true}')
+    ctx,pg=fresh(br); pg.route('https://relay.test/**',prelay21); pg.goto(BASE)
+    pg.evaluate("localStorage.setItem('tt.sync',JSON.stringify({url:'https://relay.test/x?k=1',pending:{},last:Date.now(),err:''}))")
+    pg.goto(BASE); pg.wait_for_timeout(1900)
+    ok(pg.locator('#replan').count()==0 and '商量方案' in pg.locator('#now-slot').inner_text(),'(1.47) one skip (by the server) is no reason to offer 重排')
+    pg.locator('#now-slot .btn[aria-label="跳过"]').click(); pg.wait_for_timeout(500)
+    ok(q21['sets'] and q21['sets'][-1].get('by')=='手动' and q21['sets'][-1]['skip'],'(1.47) a 跳过 tapped here goes out as 手动',q21['sets'])
+    ok(pg.locator('#replan').count()==1 and '手动 1、自动 1' in pg.locator('#replan').inner_text(),'(1.47) two skips in a row: 重排 is offered, hand and server skips counted apart',pg.locator('#replan').inner_text() if pg.locator('#replan').count() else '')
+    pg.locator('#plan-more').click() if pg.locator('#plan-more').count() else None; pg.wait_for_timeout(200)
+    ok('已跳过' in pg.locator('#plan-list').inner_text() and '自动跳过' in pg.locator('#plan-list').inner_text(),'(1.47) the list says which skips were by hand',pg.locator('#plan-list').inner_text())
+    pg.locator('#replan-go').click(); pg.wait_for_timeout(600)
+    ok(q21['ai'] and '驾照 W3' in q21['ai']['text'] and '商量方案' in q21['ai']['text'] and '出门' in q21['ai']['text'],'(1.47) 重排 asks the AI to redo the rest from now, naming the skipped stretches',q21['ai'])
+    ok(pg.locator('#replan').count()==0,'(1.47) and the offer goes away')
+    pg.reload(); pg.wait_for_timeout(1900); ok(pg.locator('#replan').count()==0,'(1.47) not offered again for the same current stretch')
+    ok(not [e for e in pg._errs if 'favicon' not in e],'no errors (21)',pg._errs); ctx.close()
     br.close()
 print('passed',passed,'failed',len(fails)); [print(' -',f) for f in fails]
 sys.exit(1 if fails else 0)

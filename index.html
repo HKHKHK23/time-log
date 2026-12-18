@@ -388,7 +388,7 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 (function(){var r=document.documentElement,f=parseFloat(getComputedStyle(r).fontSize)||17;if(f>24)r.style.fontSize='24px';else if(f<15)r.style.fontSize='15px';})();
 (function(){
 'use strict';
-var APP_VERSION='1.46 · 2026-12-18';
+var APP_VERSION='1.47 · 2026-12-18';
 var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=4;
 /* dark enough that white text on a filled tile stays readable */
 /* each activity colour is a pair: the first is used for marks in charts, the pair makes a gradient on the
@@ -723,7 +723,8 @@ function flushPlan(){
   if(planFlushing||!sync.url||navigator.onLine===false)return;
   var ids=Object.keys(plan.pending);if(!ids.length)return;
   var id=ids[0],p=plan.pending[id];planFlushing=true;
-  planCall(sync.url,{op:'set',id:id,done:!!p.done,skip:!!p.skip}).then(function(res){
+  var q={op:'set',id:id,done:!!p.done,skip:!!p.skip};if(p.by)q.by=p.by;
+  planCall(sync.url,q).then(function(res){
     planFlushing=false;
     if(!res||!res.ok)return;
     if(plan.pending[id]&&plan.pending[id].t===p.t){delete plan.pending[id];savePlan();}
@@ -732,9 +733,16 @@ function flushPlan(){
 }
 /* how='done' (完成), 'skip' (跳过) or '' (撤销, back to not handled). Only a tap moves the day on: the stretch
    that is current is the first one in time order not yet 完成 or 跳过, whatever the clock says (1.24). */
+/* 1.47: a 跳过 tapped here is 手动; a stretch the server skipped (no room after a 顺延) is 自动. Kept apart on
+   this phone (tt.skiphand) and sent with the set so the relay can write 跳过方式 in Notion */
+var SKIP_HAND='tt.skiphand';
+function skipHand(){try{return JSON.parse(localStorage.getItem(SKIP_HAND)||'{}')||{};}catch(x){return {};}}
+function setSkipHand(id,on){var o=skipHand(),t=Date.now();if(on)o[id]=t;else delete o[id];Object.keys(o).forEach(function(k){if(t-o[k]>3*864e5)delete o[k];});try{localStorage.setItem(SKIP_HAND,JSON.stringify(o));}catch(x){}}
+function skipHow(r){return r.skip?(skipHand()[r.id]?'手动':'自动'):'';}
 function markPlan(id,how){
   var r=null;plan.rows.forEach(function(x){if(x.id===id)r=x;});if(!r)return;
-  r.done=how==='done';r.skip=how==='skip';plan.pending[id]={done:r.done,skip:r.skip,t:Date.now()};savePlan();
+  setSkipHand(id,how==='skip');
+  r.done=how==='done';r.skip=how==='skip';plan.pending[id]={done:r.done,skip:r.skip,by:how==='skip'?'手动':'',t:Date.now()};savePlan();
   render();
   if(how)toast((how==='done'?'已完成：':'已跳过：')+r.name,{label:'撤销',fn:function(){markPlan(id,'');}});
   flushPlan();
@@ -846,6 +854,28 @@ function nudgeFor(r,now){
       it?ib('do','nudge-go','play','开始'+it.name,function(){setNudged(r.id);startItem(it.id);},it.name):null,
       ib('skip','nudge-ok','x','知道了',function(){setNudged(r.id);render();})));
 }
+/* 1.47: two or more stretches in a row just before the current one were skipped (by hand or by the server):
+   the day no longer matches the plan, so offer one tap to redo the rest of it from now (AI 调整, can be undone) */
+var REPLAN_KEY='tt.replan';
+function skippedRun(){
+  var c=curRow(),run=[];if(!c)return run;
+  for(var i=plan.rows.indexOf(c)-1;i>=0;i--){var r=plan.rows[i];if(r.skip)run.unshift(r);else break;}
+  return run;
+}
+function replanCard(now){
+  if(!planOn()||aiBusy)return null;
+  var c=curRow(),run=skippedRun();if(!c||run.length<2)return null;
+  try{if(localStorage.getItem(REPLAN_KEY)===c.id)return null;}catch(x){}
+  var hand=run.filter(function(r){return skipHow(r)==='手动';}).length;
+  var why='前面 '+run.length+' 段跳过了（手动 '+hand+'、自动 '+(run.length-hand)+'）';
+  var shut=function(){try{localStorage.setItem(REPLAN_KEY,c.id);}catch(x){}};
+  return el('div',{class:'nudge',id:'replan'},
+    el('div',{class:'ntxt',text:why+'，安排和实际对不上了'}),
+    el('div',{class:'acts'},
+      ib('do','replan-go','spark','重排后面的安排',function(){shut();
+        aiSend('前面这几段没做：'+run.map(function(r){return r.name;}).join('、')+'。按现在 '+hm(Date.now())+' 重排之后的安排：固定安排和它前面的出门、路程不动，必做优先，放不下的可丢先去掉，上床时间不变。');},'重排'),
+      ib('skip','replan-no','x','不用',function(){shut();render();})));
+}
 /* the line under the colour band: the current stretch (first one not yet 完成 or 跳过) with its two buttons */
 function nowSlot(now){
   if(!planOn())return null;
@@ -921,7 +951,7 @@ function planList(now){
     box.appendChild(el('button',{class:'row prow'+(handled(r)?' did':'')+(aiRes&&aiRes.ids[r.id]?' chg':''),type:'button',onclick:function(){openPlan(r.id);}},
       el('span',{class:'pwhen',text:hm(r.s)+(r.e?'–'+hm(r.e):'')}),
       el('span',{class:'what'},r===c?el('b',{class:'nowtag',text:'当前'}):null,r.name),
-      el('span',{class:'val',text:r.done?'已完成':r.skip?'已跳过':''})));
+      el('span',{class:'val',text:r.done?'已完成':r.skip?(skipHow(r)==='自动'?'自动跳过':'已跳过'):''})));
   });
   var more=(hidden||planAll)?el('button',{class:'row pmore',type:'button',id:'plan-more',text:planAll?'收起':'全部 '+plan.rows.length+' 段',onclick:function(){planAll=!planAll;render();}}):null;
   if(more)box.appendChild(more);
@@ -1502,6 +1532,7 @@ function viewNow(now){
     var slot0=nowSlot(now);if(slot0){slot0.classList.add('lead');out.push(slot0);}
     else out.push(el('section',{class:'nowslot lead',id:'now-slot'},el('div',{class:'what',text:'今天的安排都处理完了'})));
     var nd0=nudgeFor(curRow(),now);if(nd0)out.push(nd0);
+    var rp0=replanCard(now);if(rp0)out.push(rp0);
     out.push(recRow(r,now,idle));
   }
   var hero=el('section',{class:'hero'+(r?' live':' idle'),style:r?'--c:'+colorOf(r.k):''});
