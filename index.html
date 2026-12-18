@@ -213,10 +213,12 @@ button.row:active{background:var(--fill)}
 .inp{background:var(--fill);border:0;border-radius:12px;padding:11px 14px;min-height:46px;font-size:1rem;font-weight:400;color:var(--ink);width:100%;min-width:0}
 .inp:focus-visible{outline:none;box-shadow:inset 0 0 0 1.5px var(--ink)}
 .rate{display:flex;flex-direction:column;gap:2px}
-.rate .rh{display:flex;justify-content:space-between;align-items:baseline}
+.rate .rh{display:flex;justify-content:space-between;align-items:center}
 .rate .rh span{font-size:0.8824rem;font-weight:600}
 .rate .rv{font-size:1.2941rem;font-weight:600;font-variant-numeric:tabular-nums;min-width:44px;text-align:right;white-space:nowrap;color:var(--mute);transition:color .15s}
 .rate .rv.on{color:var(--ink)}
+.rate .rv{display:inline-flex;align-items:center;justify-content:flex-end;gap:6px;min-height:44px;background:none;border:0;padding:0;cursor:pointer}
+.rate .rv svg{width:16px;height:16px;fill:none;stroke:var(--mute);stroke-width:2.4;stroke-linecap:round;flex:none}
 .rate .rv u{text-decoration:none;font-weight:400;color:var(--mute);margin:0 .3em}
 /* the span between where a stretch began and where it ended; it deepens towards the end */
 .sl{position:relative;height:44px;margin:0 14px;touch-action:none;cursor:pointer;border-radius:22px}
@@ -385,7 +387,7 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 (function(){var r=document.documentElement,f=parseFloat(getComputedStyle(r).fontSize)||17;if(f>24)r.style.fontSize='24px';else if(f<15)r.style.fontSize='15px';})();
 (function(){
 'use strict';
-var APP_VERSION='1.44 · 2026-12-17';
+var APP_VERSION='1.45 · 2026-12-18';
 var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=4;
 /* dark enough that white text on a filled tile stays readable */
 /* each activity colour is a pair: the first is used for marks in charts, the pair makes a gradient on the
@@ -1784,10 +1786,11 @@ function rateRow(label,obj,key,color,single){
   function paint(){
     var b=obj[key]||0,a=b&&!single?(obj[k0]||0):0,
         pa=pos(live&&live.a!=null?live.a:(a||b||1)),pb=pos(live&&live.b!=null?live.b:(b||1));
-    val.textContent='';
-    if(!b)val.textContent='–';
-    else if(!a||a===b)val.textContent=String(b);
-    else{val.appendChild(document.createTextNode(String(a)));val.appendChild(el('u',{text:'→'}));val.appendChild(document.createTextNode(String(b)));}
+    val.textContent='';var t=el('span');val.appendChild(t);
+    if(!b)t.textContent='–';
+    else if(!a||a===b)t.textContent=String(b);
+    else{t.appendChild(document.createTextNode(String(a)));t.appendChild(el('u',{text:'→'}));t.appendChild(document.createTextNode(String(b)));}
+    if(b)val.appendChild(icon(ICONS.x)); /* 1.45: a visible way to clear it */
     val.classList.toggle('on',!!b);
     track.setAttribute('aria-valuenow',String(b));
     if(b)track.setAttribute('aria-valuetext',a?a+' 到 '+b:String(b));else track.removeAttribute('aria-valuetext');
@@ -1800,7 +1803,7 @@ function rateRow(label,obj,key,color,single){
   function near(ev,v){var r=track.getBoundingClientRect();return Math.abs(ev.clientX-r.left-r.width*(v-1)/(N-1))<=22;}
   /* press on the end knob: move the end. Press on the start marker: move the start.
      Press anywhere else and drag: a new span from there. Press anywhere else and let go: the end moves there. */
-  var downV=0,downX=0,frame=0;
+  var downV=0,downX=0,frame=0,tapOff=false; /* 1.45: tap the chosen point again (no drag) = not chosen */
   function grab(m){mode=m;track.classList.add('drag');track.classList.toggle('grab-a',m==='a');track.classList.toggle('grab-b',m!=='a');}
   function settle(){live=null;track.classList.remove('drag','grab-a','grab-b');paint();}
   function set(k,v){if(obj[k]!==v){obj[k]=v;haptic();}}
@@ -1808,7 +1811,9 @@ function rateRow(label,obj,key,color,single){
     try{track.setPointerCapture(ev.pointerId);}catch(err){}
     var v=at(ev),b=obj[key]||0,a=obj[k0]||0;
     downV=v;downX=ev.clientX;
-    if(single){obj[k0]=0;set(key,v);live={b:exact(ev)};grab('b');}
+    tapOff=!!b&&near(ev,b)&&(single||!a||a===b);
+    if(tapOff){grab('b');}
+    else if(single){obj[k0]=0;set(key,v);live={b:exact(ev)};grab('b');}
     else if(!b){obj[k0]=v;obj[key]=v;haptic();grab('new');}
     else if(near(ev,b))grab('b');
     else if(a&&near(ev,a))grab('a');
@@ -1818,6 +1823,7 @@ function rateRow(label,obj,key,color,single){
   track.addEventListener('pointermove',function(ev){
     if(!mode||!(ev.buttons||ev.pointerType==='touch'))return;
     try{if(!track.hasPointerCapture(ev.pointerId))return;}catch(err){}
+    if(tapOff){if(Math.abs(ev.clientX-downX)<6)return;tapOff=false;}
     var x=exact(ev);
     if(mode==='pending'){if(Math.abs(ev.clientX-downX)<6)return;set(k0,downV);grab('new');}
     if(mode==='a'){live={a:x};set(k0,Math.round(x));}
@@ -1827,9 +1833,10 @@ function rateRow(label,obj,key,color,single){
   function lift(){
     if(frame){cancelAnimationFrame(frame);frame=0;}
     if(mode==='pending'){set(key,downV);}
+    if(tapOff){tapOff=false;obj[key]=0;obj[k0]=0;haptic();}
     mode=null;settle();
   }
-  track.addEventListener('pointerup',lift);track.addEventListener('pointercancel',function(){if(frame){cancelAnimationFrame(frame);frame=0;}mode=null;settle();});
+  track.addEventListener('pointerup',lift);track.addEventListener('pointercancel',function(){tapOff=false;if(frame){cancelAnimationFrame(frame);frame=0;}mode=null;settle();});
   /* arrow keys move the end; with Shift they move the start */
   track.addEventListener('keydown',function(ev){
     var up=ev.key==='ArrowRight'||ev.key==='ArrowUp',dn=ev.key==='ArrowLeft'||ev.key==='ArrowDown',b=obj[key]||0;
@@ -1839,12 +1846,18 @@ function rateRow(label,obj,key,color,single){
     else{b=Math.min(N,b+(up?1:-1));obj[key]=b;if(b<1)obj[k0]=0;}
     paint();ev.preventDefault();
   });
-  val.addEventListener('click',function(){obj[key]=0;obj[k0]=0;paint();});
+  val.addEventListener('click',function(){if(obj[key])haptic();obj[key]=0;obj[k0]=0;paint();});
   paint();
   return el('div',{class:'rate'},el('div',{class:'rh'},el('span',{text:label}),val),track);
 }
 function editSheet(){
   var f=editing,sel=el('select',{id:'f-item'});
+  /* 1.45: 精力/开心 only for study; switching the item redraws the sheet, keeping what was typed */
+  sel.addEventListener('change',function(){
+    var was=asksMood(f.k)+'/'+isSleep(f.k);f.k=sel.value;if(asksMood(f.k)+'/'+isSleep(f.k)===was)return;
+    var a=fromInput(st.value);if(!isNaN(a))f.s=a;if(en){var b=fromInput(en.value);if(!isNaN(b))f.e=b;}
+    var nb=document.getElementById('f-note');if(nb)f.n=nb.value;renderSheet();
+  });
   items.forEach(function(it){if((it.hidden||it.gone)&&it.id!==f.k)return;var op=el('option',{value:it.id,text:it.group===it.name?it.name:it.group+' / '+it.name});if(it.id===f.k)op.selected=true;sel.appendChild(op);});
   var st=el('input',{id:'f-start',type:'datetime-local',step:'60',value:toInput(f.s)});
   var en=f.live?null:el('input',{id:'f-end',type:'datetime-local',step:'60',value:f.e!=null?toInput(f.e):toInput(Date.now())});
@@ -1869,7 +1882,8 @@ function editSheet(){
   return el('div',{class:'sheet',role:'dialog','aria-modal':'true','aria-labelledby':'sheet-title'},
     shead(f.id?'修改这一段':'补录一段',null,tbBack(),tbGo(f.id?'保存':'添加',saveEdit)),
     el('div',{class:'form'},frow('项目',sel,'f-item'),frow('开始',st,'f-start'),du?frow('时长',du,'f-dur',el('span',{class:'unit',text:'分'})):null,en?frow('结束',en,'f-end'):endRow),
-    f.live?null:rateRow('精力',f,'en',colorOf(f.k),isSleep(f.k)),f.live?null:rateRow('开心',f,'hp',colorOf(f.k)),
+    f.live?null:asksMood(f.k)?rateRow('精力',f,'en',colorOf(f.k)):isSleep(f.k)?rateRow('起床精力',f,'en',colorOf(f.k),true):null,
+    f.live||!asksMood(f.k)?null:rateRow('开心',f,'hp',colorOf(f.k)),
     el('div',{class:'form'},el('div',{class:'frow'},el('input',{id:'f-note',class:'left',type:'text',value:f.n||'',maxlength:'200',placeholder:'备注','aria-label':'备注'}))),
     el('div',{class:'err',id:'f-err',role:'alert'}),
     del);
