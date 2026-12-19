@@ -388,7 +388,7 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 (function(){var r=document.documentElement,f=parseFloat(getComputedStyle(r).fontSize)||17;if(f>24)r.style.fontSize='24px';else if(f<15)r.style.fontSize='15px';})();
 (function(){
 'use strict';
-var APP_VERSION='1.47 · 2026-12-18';
+var APP_VERSION='1.48 · 2026-12-19';
 var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=4;
 /* dark enough that white text on a filled tile stays readable */
 /* each activity colour is a pair: the first is used for marks in charts, the pair makes a gradient on the
@@ -705,11 +705,11 @@ function planRow(r){
 }
 function fetchPlan(){
   loadSync();
-  if(!sync.url||planBusy||navigator.onLine===false)return;
+  if(!sync.url||planBusy||planQueued()||navigator.onLine===false)return;
   planBusy=true;var url=sync.url;
   planCall(url,{op:'list'}).then(function(res){
     planBusy=false;loadSync();
-    if(sync.url!==url||!res||!res.ok||!Array.isArray(res.rows))return;
+    if(sync.url!==url||!res||!res.ok||!Array.isArray(res.rows)||planQueued())return;
     var was=planOn();
     plan.rows=res.rows.map(planRow).filter(function(r){return r.id;}).sort(function(a,b){return a.s-b.s;});
     plan.rows.forEach(function(r){var p=plan.pending[r.id];if(p){r.done=!!p.done;r.skip=!!p.skip;}});
@@ -757,19 +757,63 @@ function openPlan(id){if(closing)return;planOpen=id;renderSheet();}
 /* 1.26: once the current stretch is 15 minutes past its end, the card asks once, three ways, without any AI:
    still going (move its end to a little after now and push the later stretches), ended at a time you give
    (done, later stretches pushed by the overrun), or move on (done, later stretches keep their times). */
-var OVER=15*60000, ovBusy=false, ovEnd=null;
+var OVER=15*60000, ovEnd=null;
 function lateText(ms){var m=Math.round(ms/60000);return m>=60?Math.floor(m/60)+' 小时'+(m%60?' '+m%60+' 分':''):m+' 分';}
 /* 1.28: 还在继续 extends to within 30 minutes of the tap (rounded down to 5 minutes), never further */
 function extTo(now){var q=5*60000;return Math.floor((now+30*60000)/q)*q;}
+/* 1.48: no more waiting on the old 'busy' line — a tap changes the plan on this phone at once (this stretch done or started;
+   after an overrun the later ones are pushed by the same amount up to bedtime) and the server call runs behind, one at a time in tap order, so two
+   missed stretches can be ended back to back. The server's answer then replaces the local guess (it also keeps
+   fixed stretches and their travel in place and skips what no longer fits). */
+var planQ=[],planQRun=false;
+function planQueued(){return planQRun||planQ.length>0;}
+function planEnqueue(fn){planQ.push(fn);runPlanQ();}
+function runPlanQ(){
+  if(planQRun||!planQ.length)return;
+  planQRun=true;var fn=planQ.shift(),pr=null;
+  try{pr=fn();}catch(x){pr=null;}
+  var fin=function(){planQRun=false;runPlanQ();};
+  if(pr&&pr.then)pr.then(fin,fin);else fin();
+}
+function isBed(r){return /上床|睡觉/.test(r.name);}
+/* push the not-yet-handled stretches after r by d ms, stopping at bedtime (the server does the exact version) */
+function moveAfter(r,d){
+  if(!d)return;var i=plan.rows.indexOf(r);if(i<0)return;
+  for(var j=i+1;j<plan.rows.length;j++){var x=plan.rows[j];if(handled(x))continue;if(isBed(x))break;x.s+=d;if(x.e)x.e+=d;}
+}
+/* a queued answer was computed before any later tap: keep the 完成/跳过 marks made on this phone since */
+function planMerge(res){
+  var mine={};plan.rows.forEach(function(r){if(handled(r))mine[r.id]={done:r.done,skip:r.skip};});
+  aiApply(res);
+  plan.rows.forEach(function(r){var m=mine[r.id];if(m&&!handled(r)){r.done=m.done;r.skip=m.skip;}});
+  savePlan();
+}
+function planReply(res,msg,quiet){
+  if(!res||!res.ok){toast('后面的安排没顺延成'+(res&&res.why?'（'+res.why+'）':''));return false;}
+  render();
+  if(!quiet)toast(msg+(res.moved?'，后面 '+res.moved+' 段已顺延':'')+(res.dropped?'，'+res.dropped+' 段放不下已跳过':''),undoAct(res));
+  return true;
+}
 function planShift(id,end,done,shift,msg,after){
-  loadSync();if(ovBusy||!sync.url)return;
+  loadSync();if(!sync.url)return;
   if(navigator.onLine===false){toast('没有网络，连上后再说');return;}
-  ovBusy=true;render();
-  planCall(sync.url,{op:'shift',id:id,end:end,done:!!done,shift:!!shift}).then(function(res){
-    ovBusy=false;ovEnd=null;
-    if(!res||!res.ok){render();toast('没改成'+(res&&res.why?'（'+res.why+'）':''));return;}
-    aiApply(res);render();if(after&&after())return;toast(msg+(res.moved?'，后面 '+res.moved+' 段已顺延':'')+(res.dropped?'，'+res.dropped+' 段放不下已跳过':''),undoAct(res));
-  }).catch(function(){ovBusy=false;render();toast('没连上，稍后再试');});
+  var r=null;plan.rows.forEach(function(x){if(x.id===id)r=x;});
+  if(r){
+    /* only an overrun is guessed here; moving stretches up is left to the server, which knows the fixed ones */
+    if(shift&&r.e&&end>r.e)moveAfter(r,end-r.e);
+    r.e=end;
+    if(done){r.done=true;r.skip=false;}
+    savePlan();
+  }
+  ovEnd=null;render();
+  var url=sync.url;
+  /* after (✓: the timer follows to the next stretch) waits for the server's times, but nothing on screen waits */
+  planEnqueue(function(){
+    return planCall(url,{op:'shift',id:id,end:end,done:!!done,shift:!!shift}).then(function(res){
+      if(res&&res.ok)planMerge(res);
+      planReply(res,msg,after?!!after():false);
+    }).catch(function(){if(after)after();toast('没连上，后面的安排没顺延');});
+  });
 }
 function overSlot(r,now){
   var ext=extTo(now),acts;
@@ -777,7 +821,7 @@ function overSlot(r,now){
     var inp=el('input',{type:'time',id:'ov-time',value:ovEnd,'aria-label':'实际结束时间'});
     inp.addEventListener('input',function(){ovEnd=inp.value;});
     acts=el('div',{class:'acts col'},el('div',{class:'ovend'},inp,
-      el('button',{class:'btn do',type:'button',id:'ov-ok',text:'确定',disabled:ovBusy,onclick:function(){
+      el('button',{class:'btn do',type:'button',id:'ov-ok',text:'确定',onclick:function(){
         var m=/^(\d\d):(\d\d)$/.exec(ovEnd||'');if(!m)return;
         var d=new Date(now);d.setHours(+m[1],+m[2],0,0);var t=d.getTime();if(t>now+6e4)t-=864e5;
         if(t<=r.s){toast('结束时间要晚于 '+hm(r.s));return;}
@@ -788,10 +832,9 @@ function overSlot(r,now){
     ib('do','ov-end','stop','现在结束',function(){var t=Math.floor(Date.now()/60000)*60000;planShift(r.id,t,true,true,'已记为 '+hm(t)+' 结束');},'结束'),
     ib('soft','ov-ended','now','已结束于…',function(){ovEnd=hm(now);render();},'结束于…'),
     ib('skip','ov-next','skip','切到下一段',function(){markPlan(r.id,'skip');}));
-  if(ovBusy)[].forEach.call(acts.querySelectorAll('button'),function(b){b.disabled=true;});
   return el('section',{class:'nowslot',id:'now-slot'},
     el('button',{class:'txt',type:'button','aria-label':'这段安排：'+r.name,onclick:function(){openPlan(r.id);}},slotWhen(r,now),el('div',{class:'what',text:r.name})),
-    el('div',{class:'ovq',text:ovBusy?'正在改安排…':'已超时 '+lateText(now-r.e)+'，现在怎样？'}),acts);
+    el('div',{class:'ovq',text:'已超时 '+lateText(now-r.e)+'，现在怎样？'}),acts);
 }
 /* 1.28: the current stretch has not started yet (earlier ones all handled): offer to start it now,
    which pulls it and the stretches after it (up to the next fixed one or bedtime) forward to now */
@@ -809,21 +852,24 @@ function itemForSlot(name){
   return hit;
 }
 function planPull(id,start){
-  loadSync();if(ovBusy||!sync.url)return;
+  loadSync();if(!sync.url)return;
   if(navigator.onLine===false){toast('没有网络，连上后再说');return;}
-  ovBusy=true;render();
-  planCall(sync.url,{op:'pull',id:id,start:start}).then(function(res){
-    ovBusy=false;
-    if(!res||!res.ok){render();toast('没改成'+(res&&res.why?'（'+res.why+'）':''));return;}
-    aiApply(res);render();toast('已从 '+hm(start)+' 开始'+(res.moved>1?'，后面 '+(res.moved-1)+' 段已提前':''),undoAct(res));
-  }).catch(function(){ovBusy=false;render();toast('没连上，稍后再试');});
+  var r=null;plan.rows.forEach(function(x){if(x.id===id)r=x;});
+  if(r){var d=start-r.s;r.s=start;if(r.e)r.e+=d;savePlan();}
+  render();
+  var url=sync.url;
+  planEnqueue(function(){
+    return planCall(url,{op:'pull',id:id,start:start}).then(function(res){
+      if(!res||!res.ok){toast('后面的安排没提前成'+(res&&res.why?'（'+res.why+'）':''));return;}
+      planMerge(res);render();toast('已从 '+hm(start)+' 开始'+(res.moved>1?'，后面 '+(res.moved-1)+' 段已提前':''),undoAct(res));
+    }).catch(function(){toast('没连上，后面的安排没提前');});
+  });
 }
 function soonSlot(r,now){
   var t=Math.floor(now/60000)*60000,it=itemForSlot(r.name),run=running();
   return el('section',{class:'nowslot',id:'now-slot'},
     el('button',{class:'txt',type:'button','aria-label':'下一段安排：'+r.name,onclick:function(){openPlan(r.id);}},
       el('div',{class:'ptime'},el('b',{text:'下一段'}),el('span',{text:hm(r.s)+(r.e?'–'+hm(r.e):'')})),el('div',{class:'what',text:r.name})),
-    ovBusy?el('div',{class:'ovq',text:'正在改安排…'}):null,
     el('div',{class:'acts'},
       /* 1.38: ▶ starts this stretch now: the timer switches to its item (the stretch before ends) and the plan moves up */
       /* 1.42: the button names the stretch (▶ 开始回程), not the item it will time — the item only goes in the screen-reader label */

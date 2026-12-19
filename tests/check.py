@@ -947,6 +947,38 @@ with sync_playwright() as p:
     ok(pg.locator('#replan').count()==0,'(1.47) and the offer goes away')
     pg.reload(); pg.wait_for_timeout(1900); ok(pg.locator('#replan').count()==0,'(1.47) not offered again for the same current stretch')
     ok(not [e for e in pg._errs if 'favicon' not in e],'no errors (21)',pg._errs); ctx.close()
+    # 22. (1.48) nothing waits on the server: ■ on an overrun stretch moves on at once, a second tap is queued behind the first
+    R22=[{'id':'1'*32,'name':'起床晨间','plan':'','start':iso(-180),'end':iso(-135),'done':False},
+         {'id':'2'*32,'name':'周末杂事','plan':'','start':iso(-135),'end':iso(-90),'done':False},
+         {'id':'3'*32,'name':'散步采购','plan':'','start':iso(-90),'end':iso(-30),'done':False},
+         {'id':'4'*32,'name':'上床','plan':'','start':iso(400),'end':iso(410),'done':False}]
+    held=[]; got22=[]
+    def prelay22(route):
+        b=json.loads(route.request.post_data or '{}')
+        if 'plan' not in b: return route.fulfill(status=200,content_type='application/json',headers=HDR,body='{"ok":true}')
+        q=b['plan']
+        if q['op'] in ('shift','pull'): got22.append(q); held.append(route); return
+        if q['op']=='set': got22.append(q); return route.fulfill(status=200,content_type='application/json',headers=HDR,body=json.dumps({'ok':True}))
+        return route.fulfill(status=200,content_type='application/json',headers=HDR,body=json.dumps({'ok':True,'rows':R22}))
+    ctx,pg=fresh(br); pg.route('https://relay.test/**',prelay22); pg.goto(BASE); pg.wait_for_timeout(300)
+    pg.evaluate("localStorage.setItem('tt.sync',JSON.stringify({url:'https://relay.test/x?k=1',pending:{},last:0,err:''}))")
+    pg.goto(BASE); pg.wait_for_timeout(1900)
+    ok(pg.locator('#ov-end').count()==1 and '起床晨间' in pg.locator('#now-slot').inner_text(),'(1.48) an overrun stretch offers ■')
+    pg.locator('#ov-end').click(); pg.wait_for_timeout(300)
+    txt=pg.locator('#now-slot').inner_text()
+    ok('正在改安排' not in pg.content() and '周末杂事' in txt and pg.locator('#now-slot button[disabled]').count()==0,'(1.48) server still busy, yet the card has moved on to the next stretch with live buttons',txt)
+    ok(pg.locator('#ov-end').count()==0,'(1.48) the next stretch is pushed to now on this phone, so it is not shown as overrun',txt)
+    pg.locator('#pl-done').click(); pg.wait_for_timeout(300)
+    sh22=[q for q in got22 if q['op']=='shift']
+    ok(len(sh22)==1 and sh22[0]['id']=='1'*32 and '散步采购' in pg.locator('#now-slot').inner_text(),'(1.48) a second tap goes through at once; its server call waits behind the first',(sh22,pg.locator('#now-slot').inner_text()))
+    e=datetime.datetime.fromtimestamp(sh22[0]['end']/1000,datetime.timezone.utc).isoformat()
+    held.pop(0).fulfill(status=200,content_type='application/json',headers=HDR,body=json.dumps({'ok':True,'moved':2,'undo':True,'rows':[dict(R22[0],end=e,done=True),dict(R22[1],start=e,end=iso(45)),dict(R22[2],start=iso(45),end=iso(105)),R22[3]]}))
+    pg.wait_for_timeout(600)
+    sh22=[q for q in got22 if q['op']=='shift']
+    ok('散步采购' in pg.locator('#now-slot').inner_text(),'(1.48) the first answer (made before the second tap) does not bring back the stretch ticked since',pg.locator('#now-slot').inner_text())
+    for r in held: r.fulfill(status=200,content_type='application/json',headers=HDR,body=json.dumps({'ok':False,'why':'test'}))
+    pg.wait_for_timeout(300)
+    ok(not [e for e in pg._errs if 'favicon' not in e],'no errors (22)',pg._errs); ctx.close()
     br.close()
 print('passed',passed,'failed',len(fails)); [print(' -',f) for f in fails]
 sys.exit(1 if fails else 0)
