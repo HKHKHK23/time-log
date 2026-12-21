@@ -446,6 +446,7 @@ with sync_playwright() as p:
         q=b['plan']
         if q['op']=='ai' and q.get('audio'):
             pstate['stt']=q
+            if pstate.get('sttdown'): return route.fulfill(status=200,content_type='application/json',headers=HDR,body=json.dumps({'ok':False,'why':'Gemini 402'}))
             return route.fulfill(status=200,content_type='application/json',headers=HDR,body=json.dumps({'ok':True,'text':'晚饭推迟半小时'}))
         if q['op']=='ai':
             pstate['ai']=q
@@ -602,6 +603,7 @@ with sync_playwright() as p:
     ok(pg.evaluate("localStorage.getItem('tt.wake')")is None,'(1.41) undoing the redo lets it come back')
     pg.evaluate("localStorage.setItem('tt.wake',window.__tt.dkey(Date.now()))"); pg.evaluate('window.__tt.wake(null)'); pg.wait_for_timeout(150)
     # 1.35: the microphone records, the relay turns it into words, the words land in the box (not sent)
+    pg.evaluate('window.webkitSpeechRecognition=undefined;window.SpeechRecognition=undefined')  # the recording path, as on a phone without speech recognition
     pg.evaluate('''navigator.mediaDevices.getUserMedia=async()=>{const ac=new AudioContext(),o=ac.createOscillator(),g=ac.createGain(),d=ac.createMediaStreamDestination();g.gain.value=.3;o.connect(g);g.connect(d);o.start();return d.stream;}''')
     na=pstate.get('ai'); pg.locator('#ai-mic').click(); pg.wait_for_timeout(500)
     ok(pg.locator('#ai-stop').count()==1 and '正在听' in pg.locator('#ai-rect').inner_text(),'(1.35) the microphone shows 正在听 and a stop button')
@@ -610,6 +612,20 @@ with sync_playwright() as p:
     ok(st.get('mime')=='audio/wav' and len(st.get('audio',''))>20000,'it sends a WAV to the relay',{k:(v if k!='audio' else len(v)) for k,v in st.items()})
     ok(pg.locator('#ai-text').input_value()=='晚饭推迟半小时' and pstate.get('ai') is na,'the words land in the box and nothing is sent until ↑',pg.locator('#ai-text').input_value())
     pg.fill('#ai-text','')
+    # 1.49: a relay that cannot transcribe leaves the box for the keyboard's own microphone
+    pstate['sttdown']=True; pg.locator('#ai-mic').click(); pg.wait_for_timeout(900); pg.locator('#ai-stop').click(); pg.wait_for_timeout(2500); pstate['sttdown']=False
+    ok(pg.locator('#ai-stop').count()==0 and not pg.locator('#ai-text').is_disabled() and pg.locator('#ai-text').input_value()=='' and '键盘上的' in pg.content(),'(1.49) transcription down: the box is free again and the toast points to the keyboard microphone')
+    # 1.49: the phone's own speech recognition comes first, and nothing goes to the relay
+    pg.evaluate('''window.webkitSpeechRecognition=function(){var r=this;r.start=function(){setTimeout(function(){var a=[{transcript:'午饭提前十分钟'}];a.isFinal=true;r.onresult({results:[a]});},200);setTimeout(function(){r.onend();},450);};r.stop=function(){};}''')
+    ns=len(psent); pg.wait_for_timeout(3000); ns=len(psent); na=pstate.get('ai'); pg.locator('#ai-mic').click(); pg.wait_for_timeout(100)
+    ok(pg.locator('#ai-stop').count()==1,'(1.49) speech recognition shows the stop button while it listens')
+    pg.wait_for_timeout(900)
+    ok(pg.locator('#ai-text').input_value()=='午饭提前十分钟' and not [b for b in psent[ns:] if b.get('plan',{}).get('audio')] and pstate.get('ai') is na,'(1.49) the phone recognises the words itself; they land in the box, nothing sent',pg.locator('#ai-text').input_value())
+    pg.fill('#ai-text','')
+    pg.evaluate('''window.webkitSpeechRecognition=function(){var r=this;r.start=function(){setTimeout(function(){r.onerror({error:'service-not-allowed'});r.onend();},200);};r.stop=function(){};}''')
+    pg.locator('#ai-mic').click(); pg.wait_for_timeout(700)
+    ok(pg.locator('#ai-stop').count()==0 and pg.locator('#ai-text').input_value()=='','(1.49) recognition refused: back to the box with a pointer to the keyboard microphone')
+    pg.evaluate('window.webkitSpeechRecognition=undefined')
     ok(len(entries(pg))==3,'asking the AI never changes the time records')
     pg.set_viewport_size({'width':320,'height':640}); pg.wait_for_timeout(200)
     ok(pg.evaluate('document.documentElement.scrollWidth<=320'),'today page with the list fits 320 px')

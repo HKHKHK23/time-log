@@ -388,7 +388,7 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 (function(){var r=document.documentElement,f=parseFloat(getComputedStyle(r).fontSize)||17;if(f>24)r.style.fontSize='24px';else if(f<15)r.style.fontSize='15px';})();
 (function(){
 'use strict';
-var APP_VERSION='1.48 · 2026-12-19';
+var APP_VERSION='1.49 · 2026-12-21';
 var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=4;
 /* dark enough that white text on a filled tile stays readable */
 /* each activity colour is a pair: the first is used for marks in charts, the pair makes a gradient on the
@@ -1037,11 +1037,34 @@ function aiBar(){
 /* 1.35 voice: record with the phone's microphone, turn it into 16 kHz mono WAV here, and let the relay
    transcribe it (Gemini, or OpenAI's gpt-4o-transcribe when the relay has that key). The words land in the box
    to be read before ↑, never sent on their own. At most 60 seconds. */
-var mic={on:false,busy:false,t0:0,mr:null,stream:null,chunks:[],tick:null};
-function micOk(){loadSync();return !!(sync.url&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.MediaRecorder);}
+var mic={on:false,busy:false,t0:0,mr:null,stream:null,chunks:[],tick:null,sr:null};
+/* 1.49: the phone's own speech recognition first (iPhone: Apple's dictation, no Gemini, no cost); recording + relay only where that is
+   missing. Whatever fails, the box is left ready for the keyboard's own 🎤. */
+function srCls(){return window.SpeechRecognition||window.webkitSpeechRecognition||null;}
+function kbHint(why){mic.on=false;mic.busy=false;mic.sr=null;render();toast((why?why+'。':'')+'点输入框，再点键盘上的 🎤 说');}
+function micOk(){loadSync();return !!(srCls()||(sync.url&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.MediaRecorder));}
+function srStart(){
+  var R=srCls(),r,said='',bad='';
+  try{r=new R();}catch(err){return false;}
+  r.lang='zh-CN';r.interimResults=true;r.continuous=false;try{r.maxAlternatives=1;}catch(err){}
+  r.onresult=function(ev){var f='',t='',i;for(i=0;i<ev.results.length;i++){if(ev.results[i].isFinal)f+=ev.results[i][0].transcript;else t+=ev.results[i][0].transcript;}
+    said=f||t;var n=document.getElementById('ai-rect');if(n)n.textContent=said||('正在听 '+recClock());};
+  r.onerror=function(ev){bad=(ev&&ev.error)||'error';};
+  r.onend=function(){clearInterval(mic.tick);var tx=String(said||'').trim();
+    if(tx){mic.on=false;mic.busy=false;mic.sr=null;aiDraft=(aiDraft?aiDraft.replace(/\s+$/,'')+' ':'')+tx;render();
+      var t=document.getElementById('ai-text');if(t){t.focus();try{t.setSelectionRange(t.value.length,t.value.length);}catch(err){}}return;}
+    if(bad==='no-speech'||(!bad&&Date.now()-mic.t0<60000)){mic.on=false;mic.sr=null;render();toast('没听到声音');return;}
+    kbHint(bad==='not-allowed'||bad==='service-not-allowed'?'没拿到语音识别权限':'这次没识别出来');};
+  mic.on=true;mic.t0=Date.now();mic.sr=r;
+  try{r.start();}catch(err){mic.on=false;mic.sr=null;return false;}
+  mic.tick=setInterval(function(){if(Date.now()-mic.t0>=60000)micStop();},250);
+  render();return true;
+}
 function recClock(){var s=Math.max(0,Math.floor((Date.now()-mic.t0)/1000));return Math.floor(s/60)+':'+pad(s%60);}
 function micStart(){
   if(mic.on||mic.busy||aiBusy)return;
+  if(srCls()&&srStart())return;
+  if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.MediaRecorder))return kbHint('');
   navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
     var mr;try{mr=new MediaRecorder(stream);}catch(err){stream.getTracks().forEach(function(x){x.stop();});toast('这台设备不能录音');return;}
     mic.on=true;mic.t0=Date.now();mic.mr=mr;mic.stream=stream;mic.chunks=[];
@@ -1054,6 +1077,7 @@ function micStart(){
 }
 function micStop(){
   if(!mic.on)return;
+  if(mic.sr){try{mic.sr.stop();}catch(err){kbHint('');}return;}
   clearInterval(mic.tick);mic.on=false;mic.busy=true;render();
   try{mic.mr.stop();}catch(err){mic.busy=false;render();}
 }
@@ -1082,12 +1106,12 @@ function micSend(blob){
     if(w.sec<0.4||w.rms<0.004)return done('没听到声音');
     loadSync();if(!sync.url)return done('');
     return planCall(sync.url,{op:'ai',audio:b64(w.bytes),mime:'audio/wav'}).then(function(res){
-      if(!res||!res.ok)return done('没转成文字'+(res&&res.why?'（'+res.why+'）':''));
+      if(!res||!res.ok)return kbHint('语音转文字服务暂时用不了');
       var tx=String(res.text||'').trim();if(!tx)return done('没听清，再说一次');
       aiDraft=(aiDraft?aiDraft.replace(/\s+$/,'')+' ':'')+tx;mic.busy=false;render();
       var t=document.getElementById('ai-text');if(t){t.focus();try{t.setSelectionRange(t.value.length,t.value.length);}catch(err){}}
     });
-  }).catch(function(){done('没转成文字，稍后再试');});
+  }).catch(function(){kbHint('语音转文字服务暂时用不了');});
 }
 /* the answer stays on the page (no panel to close): what the AI said, which stretches changed, 撤销 and 好 */
 function aiCard(){
