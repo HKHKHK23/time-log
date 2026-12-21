@@ -388,7 +388,7 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 (function(){var r=document.documentElement,f=parseFloat(getComputedStyle(r).fontSize)||17;if(f>24)r.style.fontSize='24px';else if(f<15)r.style.fontSize='15px';})();
 (function(){
 'use strict';
-var APP_VERSION='1.49 · 2026-12-21';
+var APP_VERSION='1.50 · 2026-12-21';
 var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=4;
 /* dark enough that white text on a filled tile stays readable */
 /* each activity colour is a pair: the first is used for marks in charts, the pair makes a gradient on the
@@ -1029,7 +1029,7 @@ function aiBar(){
   inp.addEventListener('input',function(){aiDraft=inp.value;});
   var go=el('button',{class:'btn aib',type:'submit',id:'ai-go','aria-label':'让 AI 调整安排',title:'调整',disabled:busy},icon(ICONS.up));
   return [el('form',{class:'aibar',id:'ai-bar',onsubmit:function(ev){ev.preventDefault();aiSend(inp.value);}},el('span',{class:'spark','aria-hidden':'true'},icon(ICONS.spark)),inp,
-    wakeShow(Date.now())?el('button',{class:'btn aib',type:'button',id:'ai-wake','aria-label':'我起床了：AI 按规则重排今天',title:'我起床了',disabled:busy,onclick:function(){aiSend('',false,true);}},icon(ICONS.sun)):null,
+    false&&wakeShow(Date.now())?el('button',{class:'btn aib',type:'button',id:'ai-wake','aria-label':'我起床了：AI 按规则重排今天',title:'我起床了',disabled:busy,onclick:function(){aiSend('',false,true);}},icon(ICONS.sun)):null,
     micOk()?el('button',{class:'btn aib',type:'button',id:'ai-mic','aria-label':'说一句',title:'说一句',disabled:busy,onclick:micStart},icon(ICONS.mic)):null,go),
     aiBusy?el('div',{class:'aiwait',id:'ai-wait',text:aiBusy==='wake'?'AI 正在按规则重排今天，约半分钟到一分钟':'AI 正在按你这句话调整，通常几秒'}):null,
     aiRes?aiCard():null];

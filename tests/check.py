@@ -590,18 +590,9 @@ with sync_playwright() as p:
     ok(pg.locator('#ai-res').count()==1,'Enter sends too')
     pg.locator('#ai-undo').click(); pg.wait_for_timeout(900)
     ok(pstate.get('undo')==2 and pg.locator('#ai-res').count()==0,'撤销 asks the relay to undo',pstate.get('undo'))
-    # 1.40: the sunrise button = 我起床了, the relay redoes the day by the Notion rules and answers with the morning summary
-    pg.evaluate('window.__tt.wake(true)'); pg.wait_for_timeout(150)  # 1.41: the button is a morning thing; shown here whatever the hour
-    wb=pg.locator('#ai-wake').bounding_box(); ok(wb and wb['height']>=44 and pg.locator('#ai-wake svg').count()==1,'(1.40) a sunrise button sits in the AI box',wb)
-    pg.locator('#ai-wake').click(); pg.wait_for_timeout(900)
-    ok(isinstance((pstate.get('wake') or {}).get('now'),(int,float)),'(1.40) it asks the relay to redo the day, with the time',pstate.get('wake'))
-    rp=pg.locator('#ai-reply'); ok(rp.count()==1 and rp.evaluate("e=>getComputedStyle(e).whiteSpace")=='pre-line' and '档位正常' in rp.inner_text(),'(1.40) the morning summary shows line by line')
-    ok(pg.locator('#ai-undo').count()==1,'(1.40) and the whole redo can be undone')
-    pg.evaluate('window.__tt.wake(null)'); pg.wait_for_timeout(150)
-    ok(pg.locator('#ai-wake').count()==0 and pg.evaluate("localStorage.getItem('tt.wake')===window.__tt.dkey(Date.now())"),'(1.41) once the day is redone the sunrise button is gone for the day')
-    pg.locator('#ai-undo').click(); pg.wait_for_timeout(900)
-    ok(pg.evaluate("localStorage.getItem('tt.wake')")is None,'(1.41) undoing the redo lets it come back')
-    pg.evaluate("localStorage.setItem('tt.wake',window.__tt.dkey(Date.now()))"); pg.evaluate('window.__tt.wake(null)'); pg.wait_for_timeout(150)
+    # 1.50: the sunrise (我起床了) button is gone for good; wake-up replanning is done by Claude in chat
+    pg.evaluate('window.__tt.wake(true)'); pg.wait_for_timeout(150)
+    ok(pg.locator('#ai-wake').count()==0,'(1.50) no sunrise button, even when the wake flag is on')
     # 1.35: the microphone records, the relay turns it into words, the words land in the box (not sent)
     pg.evaluate('window.webkitSpeechRecognition=undefined;window.SpeechRecognition=undefined')  # the recording path, as on a phone without speech recognition
     pg.evaluate('''navigator.mediaDevices.getUserMedia=async()=>{const ac=new AudioContext(),o=ac.createOscillator(),g=ac.createGain(),d=ac.createMediaStreamDestination();g.gain.value=.3;o.connect(g);g.connect(d);o.start();return d.stream;}''')
@@ -641,11 +632,11 @@ with sync_playwright() as p:
         if done: pg.evaluate("localStorage.setItem('tt.wake',window.__tt.dkey(Date.now()))")
         pg.goto(BASE); pg.wait_for_timeout(1900)
         r=(pg.locator('#ai-text').count(),pg.locator('#ai-wake').count(),pg.locator('#ai-mic').count()); ctx.close(); return r
-    ok(wk(9,0)==(1,1,1),'(1.41) 09:00: the sunrise button is there',wk(9,0))
+    ok(wk(9,0)==(1,0,1),'(1.50) 09:00: no sunrise button, the box and the microphone stay',wk(9,0))
     ok(wk(13,0)==(1,0,1),'(1.41) 13:00: it is gone, the box and the microphone stay',wk(13,0))
     ok(wk(4,0)==(1,0,1),'(1.41) 04:00, before the day starts: gone')
-    ok(wk(13,0,(-520,-40))==(1,1,1),'(1.41) 13:00 on a late morning (a long sleep ended 40 minutes ago): there')
-    ok(wk(13,0,(-520,None))==(1,1,1),'(1.41) 13:00 with the night\'s sleep still running: there')
+    ok(wk(13,0,(-520,-40))==(1,0,1),'(1.50) late morning after a long sleep: no sunrise button')
+    ok(wk(13,0,(-520,None))==(1,0,1),'(1.50) sleep still running: no sunrise button')
     ok(wk(15,0,(-700,-240))==(1,0,1),'(1.41) 15:00, sleep ended four hours ago: gone')
     ok(wk(13,0,(-60,-40))==(1,0,1),'(1.41) a short nap does not bring it back')
     ok(wk(9,0,None,True)==(1,0,1),'(1.41) 09:00 but the day was already redone: gone')
