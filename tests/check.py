@@ -31,9 +31,10 @@ def nxt(pg): pg.click('#swap-next' if pg.locator('#swap-next').count() else '#go
 def openx(pg): pg.click('#export-open'); pg.wait_for_timeout(450)
 def gosetup(pg): pg.click('.tabs button:nth-child(3)'); pg.click('#gear-open'); pg.wait_for_timeout(120)
 def tile(pg,name): pg.locator('.tile',has_text=name).first.click()
-def fresh(br,wake=False,**kw):
+def fresh(br,wake=False,tank=False,**kw):
     ctx=br.new_context(viewport={'width':390,'height':844},device_scale_factor=2,locale='zh-CN',timezone_id='Europe/London',service_workers='block',**kw)
     if not wake: ctx.add_init_script("try{localStorage.setItem('tt.wakeask','off')}catch(e){}")  # 1.43 起床精力 question off except in its own test
+    if not tank: ctx.add_init_script("try{localStorage.setItem('tt.tank.on','0')}catch(e){}")  # 2.3 the fish tank is off except in its own test
     pg=ctx.new_page(); errs=[]
     pg.on('pageerror',lambda e:errs.append(str(e))); pg.on('console',lambda m: errs.append(m.text) if m.type=='error' else None)
     pg._errs=errs
@@ -477,9 +478,9 @@ with sync_playwright() as p:
                 r['start'],r['end']=I(ms(r['start'])+d),I(ms(r['end'])+d); n+=1
             s.ans(route,{'ok':True,'moved':n,'undo':True,'rows':s.rows})
     def rec(l): return [{'id':f'x{i}','k':k,'s':T(0,round(a*60)),'e':None if b is None else T(0,round(b*60))} for i,(k,a,b) in enumerate(l)]
-    def at(h,rows,ents,size=(390,844),pre=None,init=None,mode='ok'):
+    def at(h,rows,ents,size=(390,844),pre=None,init=None,mode='ok',tank=False):
         ctx=br.new_context(viewport={'width':size[0],'height':size[1]},locale='zh-CN',timezone_id='Europe/London',service_workers='block')
-        ctx.add_init_script("try{localStorage.setItem('tt.wakeask','off')}catch(e){}"+(init or ''))
+        ctx.add_init_script("try{localStorage.setItem('tt.wakeask','off')"+('' if tank else ";localStorage.setItem('tt.tank.on','0')")+"}catch(e){}"+(init or ''))
         pg=ctx.new_page(); pg._errs=[]; pg.on('pageerror',lambda e:pg._errs.append(str(e)))
         pg.clock.install(time=T(0,round(h*60))/1000); rl=Relay(rows); rl.mode=mode; pg.route('https://relay.test/**',rl)
         pg.goto(BASE)
@@ -1078,6 +1079,40 @@ with sync_playwright() as p:
         put('C'); pg.click('#switch-toggle') if pg.locator('#switch-toggle').count() else pg.click('.tabs button:nth-child(3)'); pg.wait_for_timeout(500); busy=pg.locator('#overlay .sheet,#overlay #pick').count()>0; pg.evaluate("Date.now=(f=>()=>f()+61000)(Date.now)")
         sleepwake(pg); pg.wait_for_timeout(2500); ok(not busy or ver(pg)=='B','an open sheet is not taken away '+sw,(busy,ver(pg))); ctx.close()
     srv.shutdown(); shutil.rmtree(tmp)
+
+    # ---------- 26 (2.3) the fish tank: it follows 开始 / 结束 / 睡觉 by itself, and the page never waits for it ----------
+    ORD=lambda done=():[dict(row(i,n,h,h,i in done,plan='约 1 小时。'),end=None,level=lv) for i,n,h,lv in ((1,'起床流程',8.5,'必做'),(2,'专业课 1',13.5,'必做'),(3,'散步',15,'应做'),(4,'晚饭',18,'生活'))]
+    NT=('sleep',-0.2,8.2)
+    TK="()=>((JSON.parse(localStorage.getItem('cyberAquarium.v3')||'{}')).sim||{}).todayCheckins||null"
+    SV="()=>({q:JSON.parse(localStorage.getItem('tt.tank.q')||'null'),c:((JSON.parse(localStorage.getItem('cyberAquarium.v3')||'{}')).sim||{}).todayCheckins||{}})"
+    HID="Object.defineProperty(document,'hidden',{configurable:true,get:()=>window.__h===true});"
+    def tank_until(pg,f,s=25):
+        for _ in range(s*4):
+            t=pg.evaluate(TK)
+            if t and f(t): return True
+            pg.wait_for_timeout(250)
+        return False
+    bar=lambda pg: pg.locator('.app.tank').count()==1
+    ctx,pg,rl=at(13.6,ORD((1,)),[NT,('misc',8.2,13.5)],tank=True)
+    ok(tank_until(pg,lambda t:t['wake'] and not t['study']) and bar(pg),'up: counted by itself, the work of the day is not'); pg.click('#go-next'); pg.wait_for_timeout(2500)
+    ok(tank_until(pg,lambda t:not t['study'],3),'begun: not counted yet'); pg.clock.run_for(50*60000); pg.wait_for_timeout(300)
+    pg.click('#go-next'); ok(tank_until(pg,lambda t:t['study']),'ended: counted'); pg.locator('#toast button',has_text='撤销').click(); ok(tank_until(pg,lambda t:not t['study'] and t['wake']),'撤销 takes it back in the tank too')
+    pg.click('#go-next'); ok(tank_until(pg,lambda t:t['study']),'ended again: counted again'); bye(ctx,pg,'26 day')
+    # the phone is locked right after 睡觉: it waits in line and is counted for the evening it was pressed
+    ctx,pg,rl=at(23.5,ORD((1,2,3,4)),[NT,('life',18,None)],tank=True,init=HID); tank_until(pg,lambda t:t['study'])
+    pg.click('#switch-toggle'); go(pg,300); pg.evaluate("[...document.querySelectorAll('#pick .tile')].find(b=>/睡觉/.test(b.innerText)).click();window.__h=true;document.dispatchEvent(new Event('visibilitychange'))"); pg.wait_for_timeout(500)
+    x=pg.evaluate(SV); ok(pg.locator('#tank iframe').count()==0 and x['q'] and x['q'][0]['k']=='sleep','locked: the tank stops, 睡觉 waits',x)
+    pg.evaluate("window.__h=false;document.dispatchEvent(new Event('visibilitychange'))"); ok(tank_until(pg,lambda t:t['sleep']),'back: counted'); bye(ctx,pg,'26 night')
+    # off in 设置; not there without a plan; a tank that cannot be loaded leaves the page as it was
+    ctx,pg,rl=at(13.6,ORD((1,)),[NT],tank=True); pg.click('.tabs button:nth-child(3)'); pg.click('#gear-open'); go(pg,300); pg.click('#tank-switch'); pg.click('.tabs button:nth-child(1)'); go(pg,300)
+    ok(not bar(pg) and pg.locator('#tank iframe').count()==0,'switched off: gone'); bye(ctx,pg,'26 off')
+    ctx,pg=fresh(br,tank=True); pg.goto(BASE); pg.wait_for_timeout(800); ok(not bar(pg) and pg.locator('#tank iframe').count()==0,'no sync address: no tank unless asked for'); ctx.close()
+    ctx,pg,rl=at(13.6,ORD((1,)),[NT],tank=True,init="Object.defineProperty(navigator,'serviceWorker',{value:undefined});"); pg.route('**/tank/**',lambda r:r.fulfill(status=404,body='no')); pg.goto(BASE); pg.clock.run_for(30000); pg.wait_for_timeout(500); pg.clock.run_for(5000)
+    ok(not bar(pg) and tx(pg,'#go-next')=='开始 专业课 1','no tank to be had: the page as before',tx(pg,'main')); pg.click('#go-next'); go(pg); ok(tx(pg,'#go-next')=='结束 专业课 1','and it works'); bye(ctx,pg,'26 no tank')
+    # a new version waits while 撤销 is offered
+    ctx,pg,rl=at(13.6,ORD((1,)),[NT],init=HID); src=open(os.path.join(os.getcwd(),'index.html'),encoding='utf-8').read(); src=re.sub(r"APP_VERSION='[^']+'","APP_VERSION='9'",src,count=1)
+    pg.route(lambda u:'127.0.0.1' in u and 'icon' not in u and 'manifest' not in u,lambda rt:rt.fulfill(body=src,content_type='text/html; charset=utf-8')); pg.click('#go-next'); go(pg,300); pg.evaluate("Date.now=(f=>()=>f()+61000)(Date.now);window.__h=true;document.dispatchEvent(new Event('visibilitychange'));window.__h=false;document.dispatchEvent(new Event('visibilitychange'))"); go(pg,1000)
+    is9=lambda: "APP_VERSION='9'" in pg.content(); ok(not is9() and pg.locator('#toast').count()==1,'撤销 is there: no reload'); pg.clock.run_for(12000); pg.wait_for_timeout(800); ok(is9(),'it is gone: the new version comes'); bye(ctx,pg,'26 update')
 
     br.close()
 print('passed',passed,'failed',len(fails)); [print(' -',f) for f in fails]
