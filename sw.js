@@ -43,7 +43,7 @@ self.addEventListener('fetch', function (e) {
   var url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== self.location.origin) return;
   var key = url.origin + url.pathname; /* one cache entry per file, whatever the query string */
-  var page = /\/$|\/index\.html$/.test(url.pathname);
+  var root = new URL('./', self.location.href).pathname, page = url.pathname === root || url.pathname === root + 'index.html'; /* not the fish tank: a new tank is there the next time it moves */
   var work = caches.open(CACHE).then(function (c) {
     return c.match(key).then(function (hit) {
       var before = hit && page ? hit.clone() : null;

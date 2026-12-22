@@ -2910,11 +2910,13 @@ function tankOn(){var v=tankGet('.on');return v==null?!!sync.url:!!v;}
 function tankMust(r){return r.lv==='必做'&&!/起床|晨间/.test(r.name);}
 /* what the records and the plan say about today: key → {t: when, id: which one} */
 function tankFacts(now){
-  var day=dkey(now),a=dayStart(day),z=dayEnd(day),eve=new Date(a).setHours(18,0,0,0),o={};
+  var day=dkey(now),a=dayStart(day),z=dayEnd(day),o={};
   entries.forEach(function(e){
     if(isSleep(e.k)){
-      if(e.s>=eve&&e.s<z)o.sleep={t:e.s,id:e.id};
-      else if(e.e!=null&&e.e>=a&&e.e<z&&e.e-e.s>=3*36e5)o.wake={t:e.e,id:e.id};
+      /* any hour counts; a nap, over in less than 3 hours, puts the light out only while it lasts */
+      if(e.e!=null&&e.e-e.s<3*36e5)return;
+      if(e.s>=a&&e.s<z&&!(o.sleep&&o.sleep.t>e.s))o.sleep={t:e.s,id:e.id};
+      if(e.e!=null&&e.e>=a&&e.e<z&&!(o.wake&&o.wake.t>e.e))o.wake={t:e.e,id:e.id};
     }else if(e.k==='gym'&&e.e!=null&&e.e>=a&&e.e<z&&e.e-e.s>=30*6e4)o.exercise={t:e.e,id:e.id};
   });
   if(planOn())plan.rows.forEach(function(r){if(!o.study&&r.done&&!r.skip&&tankMust(r)&&r.s>=a&&r.s<z)o.study={t:now,id:r.id};});
@@ -2923,7 +2925,7 @@ function tankFacts(now){
 /* a tick is taken back only when the very thing it stood for was: 撤销, or a stretch deleted; a plan that was merely rewritten takes nothing back */
 function tankGone(k,id){
   if(k==='study')return plan.rows.some(function(r){return r.id===id&&!r.done;});
-  var e=entryOf(id);return !e||(k!=='sleep'&&e.e==null)||(k==='sleep'?!isSleep(e.k):k==='wake'?!isSleep(e.k):e.k!=='gym');
+  var e=entryOf(id);return !e||(k!=='sleep'&&e.e==null)||(k==='exercise'?e.k!=='gym':!isSleep(e.k)||(e.e!=null&&e.e-e.s<3*36e5));
 }
 function tankSync(now){
   var app=document.querySelector('.app'),on=view==='now'&&tankOn()&&!(tk.bad&&now-tk.bad<36e5);
@@ -2932,12 +2934,20 @@ function tankSync(now){
   var day=dkey(now),log=tankGet('.log'),q=tankGet('.q')||[],f=tankFacts(now),changed=false,go=false;
   if(!log||log.d!==day){log={d:day,k:{}};changed=true;}
   ['wake','study','exercise','sleep'].forEach(function(k){
-    if(log.k[k]&&!f[k]&&tankGone(k,log.k[k])){
-      var n=q.length,u=tankGet('.undo');q=q.filter(function(x){return x.k!==k;});
-      if(q.length===n&&u&&u.k===k&&u.d===day&&u.save){tankDrop();try{localStorage.setItem(TANK_SAVE,u.save);}catch(x){}tankPut('.undo',null);}
-      delete log.k[k];changed=true;go=true;
+    var id=log.k[k],n=q.length,u,i;
+    if(id&&!(f[k]&&f[k].id===id)&&tankGone(k,id)){
+      /* taken back: the tank as it was before this one, then what came after it once more */
+      q=q.filter(function(x){return x.id!==id;});u=tankGet('.undo')||[];delete log.k[k];
+      for(i=u.length-1;i>=0&&!(u[i].id===id&&u[i].k===k&&u[i].d===day);)i--;
+      if(q.length===n&&i>=0){
+        tankDrop();try{localStorage.setItem(TANK_SAVE,u[i].save);}catch(x){}
+        q=u.slice(i+1).map(function(x){return {k:x.k,id:x.id,t:x.t};}).concat(q);u=u.slice(0,i);tankPut('.undo',u.length?u:null);
+        u.forEach(function(x){if(x.k===k)log.k[k]=x.id;});
+      }
+      changed=true;go=true;
     }
-    if(f[k]&&!log.k[k]){log.k[k]=f[k].id;q.push({k:k,t:f[k].t});changed=true;}
+    /* a second sleep or a second getting up in one day only turns the light off or on, the tank counts each thing once */
+    if(f[k]&&f[k].id!==log.k[k]&&(!log.k[k]||k==='sleep'||k==='wake')){log.k[k]=f[k].id;q.push({k:k,id:f[k].id,t:f[k].t});changed=true;}
   });
   if(changed){tankPut('.log',log);tankPut('.q',q.length?q:null);}
   /* 开始 on the 必做 of the day: the water is changed at once, before anything is finished */
@@ -2981,7 +2991,7 @@ function tankTick(){
 /* something new in the tank is named once, for that day */
 function tankNews(w){
   var u;try{u=w.__tank.unlocks;}catch(err){return;}
-  var n=tankGet('.n');if(n===u.length)return;tankPut('.n',u.length);
+  var n=tankGet('.n');if(n===u.length)return;tankPut('.n',u.length);if(n>u.length){tankPut('.cap',null);tankStill();}
   if(n!=null&&u.length>n){var x=u[u.length-1];tankPut('.cap',{d:dkey(Date.now()),t:'稳定第 '+x.days+' 天：'+x.name});tankStill();}
 }
 /* the picture has to be taken in the frame that drew it */

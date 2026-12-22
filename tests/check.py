@@ -1075,6 +1075,9 @@ with sync_playwright() as p:
         pg=ctx.new_page(); errs=[]; pg.on('pageerror',lambda e:errs.append(str(e))); pg.goto(U); pg.wait_for_timeout(2500); pg.reload(); pg.wait_for_timeout(1500); n=[0]; pg.on('load',lambda *_:n.__setitem__(0,n[0]+1))
         sleepwake(pg); pg.wait_for_timeout(1500); ok(ver(pg)=='A' and n[0]==0,'woken, nothing new: stays '+sw,(ver(pg),n)); put('B'); pg.wait_for_timeout(300); pg.evaluate("Date.now=(f=>()=>f()+61000)(Date.now)")
         sleepwake(pg); ok(until(pg,'B'),'woken: the new version comes by itself '+sw,ver(pg)); pg.wait_for_timeout(9000); ok(n[0]==1 and ver(pg)=='B' and not errs,'and only one reload '+sw,(n,errs))
+        # (2.3) a new fish tank is fetched for next time, the page stays
+        os.makedirs(os.path.join(tmp,'tank'),exist_ok=True); tk=lambda t: open(os.path.join(tmp,'tank','index.html'),'w').write(t); g="fetch('tank/index.html?embed=1').then(r=>r.text())"; tk('one'); pg.evaluate(g); pg.wait_for_timeout(1300); tk('two!'); pg.evaluate(g); pg.wait_for_timeout(4500)
+        ok(n[0]==1 and pg.evaluate(g.replace("embed=1'","embed=1',{cache:'no-cache'}"))=='two!','a new tank does not reload the page '+sw,n)
         # not under his fingers: a sheet that is open waits, closing it is the moment
         put('C'); pg.click('#switch-toggle') if pg.locator('#switch-toggle').count() else pg.click('.tabs button:nth-child(3)'); pg.wait_for_timeout(500); busy=pg.locator('#overlay .sheet,#overlay #pick').count()>0; pg.evaluate("Date.now=(f=>()=>f()+61000)(Date.now)")
         sleepwake(pg); pg.wait_for_timeout(2500); ok(not busy or ver(pg)=='B','an open sheet is not taken away '+sw,(busy,ver(pg))); ctx.close()
@@ -1103,6 +1106,9 @@ with sync_playwright() as p:
     pg.click('#switch-toggle'); go(pg,300); pg.evaluate("[...document.querySelectorAll('#pick .tile')].find(b=>/睡觉/.test(b.innerText)).click();window.__h=true;document.dispatchEvent(new Event('visibilitychange'))"); pg.wait_for_timeout(500)
     x=pg.evaluate(SV); ok(pg.locator('#tank iframe').count()==0 and x['q'] and x['q'][0]['k']=='sleep','locked: the tank stops, 睡觉 waits',x)
     pg.evaluate("window.__h=false;document.dispatchEvent(new Event('visibilitychange'))"); ok(tank_until(pg,lambda t:t['sleep']),'back: counted'); bye(ctx,pg,'26 night')
+    # a nap puts the light out while it lasts and is not the night
+    ctx,pg,rl=at(18.5,ORD((1,2)),[NT,('life',8.2,18.4)],tank=True); tank_until(pg,lambda t:t['study']); pg.click('#switch-toggle'); go(pg,300); pg.locator('#pick .tile',has_text='睡觉').first.click(); ok(tank_until(pg,lambda t:t['sleep']),'nap: light out')
+    pg.clock.run_for(40*60000); pg.wait_for_timeout(300); pg.click('#go-next'); ok(tank_until(pg,lambda t:not t['sleep'] and t['study'] and t['wake']),'up after 40 minutes: not the night, the rest is kept'); bye(ctx,pg,'26 nap')
     # off in 设置; not there without a plan; a tank that cannot be loaded leaves the page as it was
     ctx,pg,rl=at(13.6,ORD((1,)),[NT],tank=True); pg.click('.tabs button:nth-child(3)'); pg.click('#gear-open'); go(pg,300); pg.click('#tank-switch'); pg.click('.tabs button:nth-child(1)'); go(pg,300)
     ok(not bar(pg) and pg.locator('#tank iframe').count()==0,'switched off: gone'); bye(ctx,pg,'26 off')

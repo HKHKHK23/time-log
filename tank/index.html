@@ -5011,7 +5011,6 @@ void main() {
     var daySec = (secOfDay - 5 * 3600 + 86400) % 86400;
     var eveningSec = (18 - 5) * 3600; // 46800
     var targetSec = bedtimeToDaySec(S.bedtime);
-    if (daySec < eveningSec) return 'early';
     return 'ontime'; /* 几点点睡觉都算 */
   }
 
@@ -12229,7 +12228,13 @@ function getPlantGrowK() {
         offlineRemainingMs = Math.max(0, offlineRemainingMs - step);
       }
       if (getCheckinDayKey(at) !== sim.dayKey) return; /* 那一天已经过去 */
-      try { window.localStorage.setItem('tt.tank.undo', JSON.stringify({ k: x.k, d: sim.dayKey, save: JSON.stringify(buildSavePayload()) })); } catch (e) {}
+      /* 每打一项前留一份当时的样子，App 里撤销哪一项都能退回，后面的再补上 */
+      try {
+        var u = JSON.parse(window.localStorage.getItem('tt.tank.undo') || '[]');
+        u = (Array.isArray(u) ? u : []).filter(function (y) { return y.d === sim.dayKey; }).slice(-7);
+        u.push({ k: x.k, id: x.id, t: at, d: sim.dayKey, save: JSON.stringify(buildSavePayload()) });
+        window.localStorage.setItem('tt.tank.undo', JSON.stringify(u));
+      } catch (e) {}
       performCheckin(x.k);
       lastT = at; n++;
     });
