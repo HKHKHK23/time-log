@@ -435,7 +435,7 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 (function(){var r=document.documentElement,f=parseFloat(getComputedStyle(r).fontSize)||17;if(f>24)r.style.fontSize='24px';else if(f<15)r.style.fontSize='15px';})();
 (function(){
 'use strict';
-var APP_VERSION='2.2 · 2026-12-22';
+var APP_VERSION='2.2.1 · 2026-12-22';
 var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=4,PRE2='tt.v1.pre2';
 /* dark enough that white text on a filled tile stays readable */
 /* each activity colour is a pair: the first is used for marks in charts, the pair makes a gradient on the
@@ -789,7 +789,7 @@ function fetchPlan(){
     plan.rows.forEach(function(r){var p=plan.pending[r.id];if(p){r.done=!!p.done;r.skip=!!p.skip;}});
     Object.keys(plan.pending).forEach(function(id){if(!plan.rows.some(function(r){return r.id===id;}))delete plan.pending[id];});
     plan.ok=true;plan.at=Date.now();savePlan();
-    flushPlan();
+    flushPlan();askOrder();
     if(quiet()&&(view==='now'||!was))render();
   }).catch(function(){planBusy=false;});
 }
@@ -1271,15 +1271,15 @@ function aiBar(){
 var mic={on:false,busy:false,t0:0,mr:null,stream:null,chunks:[],tick:null,sr:null};
 /* 1.49: the phone's own speech recognition first; recording + relay only where that is missing.
    2.0: an iPhone web app on the Home Screen has the interface but not the service (WebKit bug 225298: "not available in …
-   web apps added to Home Screen"), so it always ended in 没识别出来. There the button opens the keyboard, whose own
-   dictation key does work. */
+   web apps added to Home Screen"), so it always ended in 没识别出来.
+   2.2.1: there the box has no microphone of its own: a button that only sends him to the keyboard's is one that does not work. */
 function noSpeech(){return navigator.standalone===true;}
-function srCls(){return noSpeech()?null:window.SpeechRecognition||window.webkitSpeechRecognition||null;}
+function srCls(){return window.SpeechRecognition||window.webkitSpeechRecognition||null;}
 function sayUnder(text,retry){mic.on=false;mic.busy=false;mic.sr=null;clearInterval(mic.tick);aiNote={text:text,retry:!!retry};render();var n=document.getElementById('ai-note');if(n)n.scrollIntoView({block:'nearest'});}
 function level_(v){var w=document.getElementById('ai-wave');if(!w)return;[].forEach.call(w.children,function(b,i){var c=1-Math.abs(i-4)/6;b.style.transform='scaleY('+Math.max(.14,Math.min(1,v*c*(.7+.6*Math.random()))).toFixed(2)+')';});}
 function focusBox(){var t=document.getElementById('ai-text');if(t){t.focus();try{t.setSelectionRange(t.value.length,t.value.length);}catch(err){}}}
 function kbHint(why){sayUnder((why?why+'。':'')+'点键盘上的麦克风说，也可以打字',false);focusBox();}
-function micOk(){loadSync();return !!(noSpeech()||srCls()||(sync.url&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.MediaRecorder));}
+function micOk(){loadSync();return !noSpeech()&&!!(srCls()||(sync.url&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.MediaRecorder));}
 function srStart(){
   var R=srCls(),r,said='',bad='';
   try{r=new R();}catch(err){return false;}
@@ -1301,7 +1301,7 @@ function srStart(){
 function recClock(){var s=Math.max(0,Math.floor((Date.now()-mic.t0)/1000));return Math.floor(s/60)+':'+pad(s%60);}
 function micStart(){
   if(mic.on||mic.busy||aiBusy)return;
-  aiNote=null;if(noSpeech())return kbHint('');
+  aiNote=null;
   if(srCls()&&srStart())return;
   if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.MediaRecorder))return kbHint('');
   navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
@@ -1998,12 +1998,17 @@ function begunFrom(r,run){return Math.max(run.s,begunAt(r.id));}
 /* a meal hours away is no reason to start it now: until then the time is his own */
 function later(r,now){return /饭|餐/.test(r.name)&&!fixed(r)&&r.s>now+90*6e4;}
 function soft(r,now){return extra(r)||later(r,now);}
+/* 2.2.1: once he has studied, or two hours after it should have ended, the morning is over: 起床流程 is asked about, not offered */
+function morningOver(x,now){
+  if(!/起床|晨间/.test(x.name)||fixed(x))return false;
+  return now>x.s+(estMin(x)||60)*6e4+2*36e5||entries.some(function(o){return itemOf(o.k).group==='学习'&&o.s>=x.s&&o.s<=now;});
+}
 var APPT_LEAD=10*6e4;
 /* what comes after on: an appointment that is due, at night going to bed, else the first thing of the day not done yet */
 function chainNext(now,on){
   var due=null,must=null,ex=null,bed=null;
   openRows(now).forEach(function(x){
-    if(x===on)return;
+    if(x===on||morningOver(x,now))return;
     if(fixed(x)){if(!due&&now>=x.s-APPT_LEAD&&now<fixEnd(x))due=x;}
     else if(isBed(x))bed=bed||x;else if(extra(x))ex=ex||x;else must=must||x;
   });
@@ -2092,7 +2097,7 @@ function recorded(x,now){
 }
 function passedOver(now,on){
   var rows=openRows(now),i=on&&!extra(on)&&!fixed(on)?rows.indexOf(on):-1;
-  return rows.filter(function(x,j){return x!==on&&(fixed(x)?fixEnd(x)<now:!isBed(x)&&!extra(x)&&(j<i||running()&&recorded(x,now)));});
+  return rows.filter(function(x,j){return x!==on&&(fixed(x)?fixEnd(x)<now:!isBed(x)&&!extra(x)&&(j<i||morningOver(x,now)||running()&&recorded(x,now)));});
 }
 function chainAsk(now,r){
   if(r&&isSleep(r.k))return null;
@@ -2103,8 +2108,21 @@ function chainAsk(now,r){
       var sh=planShot();rows.forEach(function(x){markPlan(x.id,'done',true);});render();toast('已完成：'+n.join('、'),{label:'撤销',fn:function(){planBack(sh);render();}});}}),
     el('button',{class:'btn sm bare',type:'button',id:'passed-no',text:'没有，留着',onclick:function(){setAsked(rows);render();}}));
 }
+/* 2.2.1: a relay from before 2.2 writes end times back with every sentence, which would undo the order. It is told apart by its
+   answer to the question about last night (it takes it for an empty sentence); until the new one answers, the box is not offered */
+var ORDER_KEY='tt.relayorder',orderAt=0;
+function knowsOrder(){try{return !!localStorage.getItem(ORDER_KEY);}catch(x){return false;}}
+function askOrder(){
+  var now=Date.now();if(!chain()||knowsOrder()||!sync.url||now-orderAt<36e5)return;
+  orderAt=now;
+  planCall(sync.url,{op:'ai',whoop:'sleep'}).then(function(res){
+    if(!res||(!res.ok&&(!res.why||/^(empty|nokey)$/.test(res.why))))return;
+    try{localStorage.setItem(ORDER_KEY,'1');}catch(x){}
+    if(quiet())render();
+  }).catch(function(){orderAt=0;});
+}
 function chainList(now){
-  var only=planMode(),run=only?null:running(),on=chainOn(now,run),y=run?null:chainNext(now,null),top=on||(y&&(only||!soft(y,now))?y:null),rows=openRows(now).filter(function(x){return x!==top;}),fix=[],main=[],ex=[],bed=[],did=dayRows(now).filter(handled);
+  var only=planMode(),run=only?null:running(),on=chainOn(now,run),y=run?null:chainNext(now,null),top=on||(y&&(only||!soft(y,now))?y:null),no=asked(),rows=openRows(now).filter(function(x){return x!==top&&!(!only&&morningOver(x,now)&&no.indexOf(x.id)<0);}),fix=[],main=[],ex=[],bed=[],did=dayRows(now).filter(handled);
   rows.forEach(function(x){(fixed(x)?(fixEnd(x)<now?main:fix):isBed(x)?bed:extra(x)?ex:main).push(x);});
   main=main.concat(bed);
   /* an appointment stands where the day will probably have got to by then */
@@ -2128,7 +2146,7 @@ function chainList(now){
   if(ex.length)out.push(el('section',null,el('div',{class:'phead'},el('h2',{text:'有余力再做'})),el('div',{class:'plist',id:'plan-extra'},ex.map(function(x){return row(x,'extra');}))));
   if(did.length)out.push(el('section',null,el('button',{class:'btn sm bare pmore',type:'button',id:'plan-more','aria-expanded':planAll?'true':'false',text:planAll?'收起':'今天处理过的 '+did.length+' 件',onclick:function(){planAll=!planAll;render();}}),
     planAll?el('div',{class:'plist',id:'plan-did'},did.map(function(x){return row(x,'did');})):null));
-  out.push(el('section',null,aiBar()));
+  if(knowsOrder())out.push(el('section',null,aiBar()));
   return out;
 }
 function chainSheet(r,now){
@@ -2865,9 +2883,21 @@ function homeScreen(){try{return navigator.standalone===true||matchMedia('(displ
 var updateReady=null;
 function seenUpdate(id){try{return sessionStorage.getItem('tt.seen')===String(id);}catch(err){return false;}}
 function applyUpdate(){
-  if(!updateReady||closing||!quiet())return;
+  if(!updateReady||closing||!quiet()||mic.on||mic.busy||aiBusy)return;
   try{var t=+sessionStorage.getItem('tt.reload')||0;if(Date.now()-t<8000)return;sessionStorage.setItem('tt.reload',String(Date.now()));sessionStorage.setItem('tt.seen',String(updateReady));}catch(err){}
   updateReady=null;location.reload();
+}
+/* 2.2.1: opened from the Home Screen the page is woken, not loaded, so a new version could go unseen for days. Whenever it comes
+   back, and now and then while it stays open, it asks for itself: the worker answers from its copy, fetches a fresh one, and says
+   so when that differs; a copy that is already newer than this page is noticed here */
+var checkedAt=0;
+function checkNew(){
+  var now=Date.now();if(document.hidden||navigator.onLine===false||now-checkedAt<6e4||!/^http/.test(location.protocol))return;
+  checkedAt=now;
+  fetch(location.pathname,{cache:'no-cache'}).then(function(r){return r.ok?r.text():'';}).then(function(t){
+    var m=/APP_VERSION='([^']+)'/.exec(t);
+    if(m&&m[1]!==APP_VERSION&&!seenUpdate('v'+m[1])){updateReady='v'+m[1];applyUpdate();}
+  }).catch(function(){checkedAt=0;});
 }
 
 loadLocal();
@@ -2877,7 +2907,7 @@ snapshot();
 render();
 setTimeout(fetchPlan,1200);setTimeout(fetchWake,300);
 setInterval(tick,1000);
-setInterval(function(){fetchWake();if(quiet())render();if(planOn()&&Date.now()-plan.at>3e5)fetchPlan();},60000);
+setInterval(function(){fetchWake();if(quiet())render();if(planOn()&&Date.now()-plan.at>3e5)fetchPlan();if(Date.now()-checkedAt>18e5)checkNew();},60000);
 window.addEventListener('storage',function(ev){if((ev.key===LS_KEY||ev.key===null)&&syncFromStorage()){sheetShown=false;render();}});
 document.addEventListener('touchstart',function(){},{passive:true});
 window.addEventListener('online',function(){scheduleSync(500);fetchPlan();});
@@ -3023,7 +3053,7 @@ document.addEventListener('visibilitychange',function(){
   scheduleSync(1000);fetchPlan();fetchWake();
   var changed=syncFromStorage();snapshot();
   if(changed){sheetShown=false;render();}else if(quiet())render();
-  applyUpdate();wakeAsk();
+  applyUpdate();checkNew();wakeAsk();
 });
 if('serviceWorker' in navigator){try{
   navigator.serviceWorker.addEventListener('message',function(ev){var d=ev.data;if(d&&d.type==='tt-updated'&&d.id&&!seenUpdate(d.id)){updateReady=d.id;applyUpdate();}});

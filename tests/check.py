@@ -8,7 +8,7 @@ It drives the page in a headless browser: the start-to-end sliders (mouse, touch
 editing, moving records from older formats, export and import, the range export, a full store, two tabs,
 a 320 px screen in dark mode and a history of 5,600 stretches. It exits with 1 if anything fails.
 """
-import json, sys, time, os, tempfile
+import json, sys, time, os, re, tempfile
 from playwright.sync_api import sync_playwright
 BASE=os.environ.get('TT_URL','http://127.0.0.1:8765/index.html')+'?tt_test=1'
 TMP=tempfile.mkdtemp()
@@ -706,9 +706,9 @@ with sync_playwright() as p:
     ok(tx(pg,'#ai-note').startswith('没识别出来') and pg.locator('#ai-retry').count()==1 and '识别' not in tx(pg,'#toast'),'a miss is said under the box, with 再说一次',tx(pg,'#ai-note'))
     pg.click('#ai-retry'); go(pg,200); ok(pg.locator('#ai-stop').count()==1 and pg.locator('#ai-note').count()==0,'which listens again'); pg.click('#ai-stop'); go(pg,200)
     ok('没听到声音' in tx(pg,'#ai-note'),'silence is said the same way'); bye(ctx,pg,'16d')
-    # an iPhone web app on the Home Screen has no speech service: straight to the keyboard's own dictation
+    # an iPhone web app on the Home Screen has no speech service: no microphone is shown there, the box itself stays
     ctx,pg,rl=at(16.5,DAY(),[('course',16,None)],init="Object.defineProperty(navigator,'standalone',{get:()=>true});window.SpeechRecognition=window.webkitSpeechRecognition=function(){window.__used=1;};")
-    pg.click('#ai-mic'); go(pg,200); ok(pg.evaluate("document.activeElement.id")=='ai-text' and '键盘' in tx(pg,'#ai-note') and not pg.evaluate('window.__used'),'Home Screen app: the box is focused and the keyboard is pointed to',tx(pg,'#ai-note')); bye(ctx,pg,'16d home')
+    ok(pg.locator('#ai-text').count()==1 and pg.locator('#ai-mic').count()==0,'Home Screen app: no dead microphone'); pg.fill('#ai-text','晚饭晚点'); ok(pg.locator('#ai-go').is_visible(),'typing still works'); bye(ctx,pg,'16d home')
     # recording through the relay, where the browser has no recognition (real clock: MediaRecorder needs it)
     ctx,pg=fresh(br); rl=Relay([row(1,'晚饭',0,1)]); rl.rows=[{'id':'1'*32,'name':'晚饭','plan':'','start':datetime.datetime.now(datetime.timezone.utc).isoformat(),'end':(datetime.datetime.now(datetime.timezone.utc)+datetime.timedelta(hours=1)).isoformat(),'done':False,'skip':False}]
     pg.route('https://relay.test/**',rl); pg.goto(BASE); pg.evaluate("localStorage.setItem('tt.sync',JSON.stringify({url:'https://relay.test/x?k=1',pending:{},last:Date.now(),err:''}))"); pg.goto(BASE); pg.wait_for_timeout(1800)
@@ -1033,8 +1033,45 @@ with sync_playwright() as p:
     # left open over night: 记录 goes along to the new day, a day he turned to stays
     ctx,pg,rl=at(23.5,DAY(done=(1,)),[NIGHT]); pg.click('.tabs button:nth-child(2)'); go(pg); a=tx(pg,'main .nav'); pg.clock.run_for(9*3600000); go(pg); ok('今天' in a and '今天' in tx(pg,'main .nav') and tx(pg,'main .nav')!=a,'next morning: 记录 shows the new day',(a,tx(pg,'main .nav')))
     pg.locator('.nav .round').first.click(); go(pg); a=tx(pg,'main .nav'); pg.clock.run_for(3*60000); go(pg); ok('今天' not in a and tx(pg,'main .nav')==a,'the day before stays when chosen',tx(pg,'main .nav')); bye(ctx,pg,'24 day turns')
+    # 2.2.1: 一句话改安排 waits for a relay that keeps the order: an old one takes the question about last night for an empty sentence
+    ctx,pg,rl=at(11,DAY(done=(1,)),[NIGHT]); go(pg,1500); ok(pg.locator('#plan-list').count()==1 and pg.locator('#ai-bar').count()==0,'old relay: not offered',tx(pg,'main')); rl.sleep={'ok':False,'why':'none'}; pg.goto(BASE); go(pg,1500); go(pg,1500); ok(pg.locator('#ai-text').count()==1,'new relay: offered'); bye(ctx,pg,'24 relay')
+    # the morning is over once he has studied: 起床流程 is asked about, not offered at noon
+    ctx,pg,rl=at(12,DAY(),[NIGHT,('misc',8.2,10.4),('course',10.4,11.6),('fun',11.6,None)]); ok('起床流程' not in tx(pg,'#swap-next')+tx(pg,'#plan-list') and '起床流程' in tx(pg,'#passed'),'after studying the morning routine is not next',(tx(pg,'#swap-next'),tx(pg,'#passed'),tx(pg,'#plan-list')))
+    pg.click('#passed-no'); go(pg,300); ok('起床流程' in tx(pg,'#plan-list') and '起床流程' not in tx(pg,'#swap-next') and not any(r['done'] for r in rl.rows),'kept: in the list, still not next'); bye(ctx,pg,'24 morning over')
+    ctx,pg,rl=at(9,DAY(),[NIGHT,('misc',8.2,None)]); ok('起床流程' in tx(pg,'#hero')+tx(pg,'#swap-next')+tx(pg,'#plan-list') and pg.locator('#passed').count()==0,'in the morning it is there as before',tx(pg,'main')); bye(ctx,pg,'24 morning')
     # small phone, dark
     ctx,pg,rl=at(12.8,DAY(GP,done=(1,2,3)),[NIGHT,('life',11.8,None)],size=(320,640)); ok(pg.evaluate("document.documentElement.scrollWidth<=innerWidth"),'320 px: nothing sticks out'); bye(ctx,pg,'24 small')
+
+    # ---------- 25 (2.2.1) an app that is only woken, never loaded, still finds the new version by itself ----------
+    import http.server,threading,shutil,tempfile
+    root=os.path.join(os.path.dirname(os.path.abspath(__file__)) if '__file__' in globals() and 'tests' in __file__ else os.path.join(os.getcwd(),'tests'),'..'); tmp=tempfile.mkdtemp()
+    for f in ('sw.js','manifest.webmanifest','app-icon-180.png','app-icon-512.png'): shutil.copy(os.path.join(root,f),tmp)
+    SRC=open(os.path.join(root,'index.html'),encoding='utf-8').read(); V=re.search(r"APP_VERSION='([^']+)'",SRC).group(1)
+    def put(v): open(os.path.join(tmp,'index.html'),'w',encoding='utf-8').write(SRC.replace("APP_VERSION='"+V+"'","APP_VERSION='"+v+"'"))
+    class H(http.server.SimpleHTTPRequestHandler):
+        def __init__(s,*a,**k): super().__init__(*a,directory=tmp,**k)
+        def log_message(s,*a): pass
+        def do_GET(s): (s.send_response(204),s.end_headers()) if 'favicon' in s.path else super().do_GET()
+    srv=http.server.ThreadingHTTPServer(('127.0.0.1',0),H); threading.Thread(target=srv.serve_forever,daemon=True).start(); U='http://127.0.0.1:%d/'%srv.server_port
+    ver=lambda g: g.evaluate("(document.documentElement.innerHTML.match(/APP_VERSION='([^']+)'/)||[])[1]")
+    wake="Object.defineProperty(document,'hidden',{configurable:true,get:()=>window.__h===true});"
+    def sleepwake(g): g.evaluate("window.__h=true;document.dispatchEvent(new Event('visibilitychange'));window.__h=false;document.dispatchEvent(new Event('visibilitychange'))")
+    def until(g,v,s=9):
+        for _ in range(int(s*5)):
+            try:
+                if ver(g)==v: return True
+            except Exception: pass
+            g.wait_for_timeout(200)
+        return False
+    for w,sw in (('allow','with the worker'),('block','without one')):
+        put('A'); ctx=br.new_context(viewport={'width':390,'height':844},locale='zh-CN',service_workers=w); ctx.add_init_script(wake+"try{localStorage.setItem('tt.wakeask','off')}catch(e){}")
+        pg=ctx.new_page(); errs=[]; pg.on('pageerror',lambda e:errs.append(str(e))); pg.goto(U); pg.wait_for_timeout(2500); pg.reload(); pg.wait_for_timeout(1500); n=[0]; pg.on('load',lambda *_:n.__setitem__(0,n[0]+1))
+        sleepwake(pg); pg.wait_for_timeout(1500); ok(ver(pg)=='A' and n[0]==0,'woken, nothing new: stays '+sw,(ver(pg),n)); put('B'); pg.wait_for_timeout(300); pg.evaluate("Date.now=(f=>()=>f()+61000)(Date.now)")
+        sleepwake(pg); ok(until(pg,'B'),'woken: the new version comes by itself '+sw,ver(pg)); pg.wait_for_timeout(9000); ok(n[0]==1 and ver(pg)=='B' and not errs,'and only one reload '+sw,(n,errs))
+        # not under his fingers: a sheet that is open waits, closing it is the moment
+        put('C'); pg.click('#switch-toggle') if pg.locator('#switch-toggle').count() else pg.click('.tabs button:nth-child(3)'); pg.wait_for_timeout(500); busy=pg.locator('#overlay .sheet,#overlay #pick').count()>0; pg.evaluate("Date.now=(f=>()=>f()+61000)(Date.now)")
+        sleepwake(pg); pg.wait_for_timeout(2500); ok(not busy or ver(pg)=='B','an open sheet is not taken away '+sw,(busy,ver(pg))); ctx.close()
+    srv.shutdown(); shutil.rmtree(tmp)
 
     br.close()
 print('passed',passed,'failed',len(fails)); [print(' -',f) for f in fails]
