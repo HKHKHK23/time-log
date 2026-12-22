@@ -416,7 +416,7 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 (function(){var r=document.documentElement,f=parseFloat(getComputedStyle(r).fontSize)||17;if(f>24)r.style.fontSize='24px';else if(f<15)r.style.fontSize='15px';})();
 (function(){
 'use strict';
-var APP_VERSION='2.0 · 2026-12-22';
+var APP_VERSION='2.0.1 · 2026-12-22';
 var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=4,PRE2='tt.v1.pre2';
 /* dark enough that white text on a filled tile stays readable */
 /* each activity colour is a pair: the first is used for marks in charts, the pair makes a gradient on the
@@ -1551,7 +1551,8 @@ function saveCheckin(){
   closeSheet(function(){if(fixed)toast('已改好时间');else if(any)toast('已记下');});
 }
 function openEdit(e){if(closing)return;editing={id:e.id,k:e.k,s:e.s,e:e.e,n:e.n||'',en:e.en||0,en0:e.en0||0,hp:e.hp||0,hp0:e.hp0||0,live:e.e==null};checkin=null;confirmDel=false;renderSheet();}
-function openNew(s,e){if(closing)return;var first=items.filter(function(x){return !x.hidden&&!x.gone;})[0]||items[0];editing=Object.assign({id:null,k:first.id,s:s,e:e,n:'',live:false},carried(null,s));checkin=null;confirmDel=false;renderSheet();}
+function openNew(s,e){if(closing)return;var first=items.filter(function(x){return !x.hidden&&!x.gone;})[0]||items[0];/* 2.0.1: no level is filled in for him; one he has not chosen stays empty */
+  editing={id:null,k:first.id,s:s,e:e,n:'',live:false,en:0,en0:0,hp:0,hp0:0};checkin=null;confirmDel=false;renderSheet();}
 function used(id){for(var i=0;i<entries.length;i++)if(entries[i].k===id)return true;return false;}
 function live(){return items.filter(function(x){return !x.gone;});}
 function storeItems(changedNames){items=items.slice();itemsU=Date.now();writeLocal();if(changedNames)markSync(allDays());}
@@ -2554,6 +2555,39 @@ function wakeAsk(){
     var e1=a.e,e2=b.e;a.e=at(16,15,0);b.e=at(16,18,30);
     add('kif',at(16,15,0),at(16,16,19));add('misc',at(16,16,19),e1);add('side',at(16,18,30),at(16,20,16));add('misc',at(16,20,16),e2);did.push('1216');
   }
+  if(did.length){persist();render();}
+  try{localStorage.setItem(KEY,did.length?did.join(','):'skip');}catch(err){}
+})();
+/* 2.0.1: one-time repair of 12-22 10:25. The start of last night's 睡觉 was saved as 12-21 05:49 instead of 23:49, which removed
+   four stretches of 12-21 and cut the 杂事 before them. The copy kept just before that save has them exactly; without it they are
+   put back to the minute. Applied only while the two records still hold what that save left and nothing else lies in between */
+(function(){
+  var KEY='tt.fix1222';try{if(localStorage.getItem(KEY))return;}catch(err){return;}
+  function at(d,h,m){return new Date(2026,11,d,h,m).getTime();}
+  function mn(x){return x==null?null:Math.floor(x/6e4)*6e4;}
+  function has(id){return items.some(function(o){return o.id===id;});}
+  var was=[['course',at(21,11,3),at(21,12,27)],['misc',at(21,12,27),at(21,12,31)],['life',at(21,12,31),at(21,14,12)],['gym',at(21,14,12),at(21,23,49)]];
+  var m=entryOf('mxteunwov7buw'),z=entryOf('mxxxfdtgvmfdz'),x=entryOf('mxyk5uenckazs'),did=[];
+  var wrong=at(21,5,49),bed=at(21,23,49);
+  if(m&&z&&m.k==='misc'&&z.k==='sleep'&&mn(m.e)===wrong&&mn(z.s)===wrong&&z.e!=null&&z.e>bed&&was.every(function(w){return has(w[0]);})&&
+     !entries.some(function(o){return o!==m&&o!==z&&o.s<bed&&(o.e==null||o.e>wrong);})){
+    var src=null;
+    readSnaps().forEach(function(sn){
+      if(src)return;var l=[];
+      try{var d=JSON.parse(sn.raw).days;Object.keys(d).forEach(function(k){(d[k].e||[]).forEach(function(o){var c=cleanEntry(o);if(c)l.push(c);});});}catch(err){return;}
+      l.sort(function(a,b){return a.s-b.s;});
+      var zz=l.filter(function(o){return o.id===z.id;})[0],mm=l.filter(function(o){return o.id===m.id;})[0];
+      if(!zz||!mm||mn(zz.s)!==bed||mn(mm.e)!==was[0][1])return;
+      var four=l.filter(function(o){return o.s>=mm.e&&o.e!=null&&o.e<=zz.s;});
+      if(four.length===4&&four.every(function(o,i){return o.k===was[i][0]&&mn(o.s)===was[i][1]&&mn(o.e)===was[i][2]&&!entryOf(o.id);}))src={me:mm.e,zs:zz.s,four:four};
+    });
+    if(!src)src={me:was[0][1],zs:bed,four:was.map(function(w){return {id:uid(),k:w[0],s:w[1],e:w[2]};})};
+    var ok=true;try{localStorage.setItem(KEY+'.before',lastRaw||'');}catch(err){ok=false;} /* the records as they are now, kept before anything is changed */
+    if(!ok)return;
+    m.e=src.me;z.s=src.zs;entries=entries.concat(src.four);did.push('1221');
+  }
+  /* 6→6 on 杂事 was filled in by the page from 起床精力, not chosen */
+  if(x&&x.k==='misc'&&x.en===6&&x.en0===6&&!x.hp){delete x.en;delete x.en0;did.push('en');}
   if(did.length){persist();render();}
   try{localStorage.setItem(KEY,did.length?did.join(','):'skip');}catch(err){}
 })();
