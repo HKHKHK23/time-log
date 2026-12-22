@@ -5,8 +5,8 @@
 在线使用：https://hkhkhk23.github.io/time-log/
 
 <p>
-<img src="screenshot-timer.png" width="24%" alt="计时页">
-<img src="screenshot-checkin.png" width="24%" alt="一段结束时记精力和开心的变化">
+<img src="screenshot-timer.png" width="24%" alt="今天页">
+<img src="screenshot-checkin.png" width="24%" alt="忘了切换时推出的时间线">
 <img src="screenshot-stats.png" width="24%" alt="统计页">
 <img src="screenshot-log.png" width="24%" alt="记录页">
 </p>
@@ -25,8 +25,10 @@
 
 ## 功能
 
-- 计时：点项目开始，点下一个自动切换。它是用来记一整天的，所以没有「结束」按钮：做下一件事时点它，上一件就结束，睡前点「睡觉」。顶部一条色带显示今天哪些时段记了、哪些没记。
-- 状态：每段结束时记这件事对精力和开心的影响（1 到 10）。起点自动接上一段结束时的水平，往上或往下拖到这一段结束时的水平，比如精力 4→6；不动就是没变化。起点和终点都可以自己改：拖两端的圆点，或从任意位置重新拖一段。可以加一句备注，都可以跳过，也可以在设置里关掉。
+- 计时：点项目开始，点下一个自动切换。它是用来记一整天的，所以没有「结束」按钮：做下一件事时点它，上一件就结束，睡前点「睡觉」。中间一条色带是一整天：亮色是记下的，浅色是还没到的安排，竖线是现在。
+- 忘了切换：同一件事明显记得太久时，按当天安排和平时的习惯推出一条时间线，可以逐行改，点一下补上，也可以撤销。点之前不改任何记录。
+- 只看安排：在「设置」里关掉「计时」，今天页就只按钟点显示安排。
+- 状态：学习类的事结束时记它对精力和开心的影响（1 到 10）。起点自动接上一段结束时的水平，往上或往下拖到这一段结束时的水平，比如精力 4→6；不动就是没变化。起点和终点都可以自己改：拖两端的圆点，或从任意位置重新拖一段。可以加一句备注，都可以跳过，也可以在设置里关掉。
 - 记录：按天查看，点日期可以直接跳到任意一天；点一段修改它的时间、项目和备注，点「未记录」的空档补录。
 - 统计：按日、周、月、自选的时间段或全部，按项目和大类汇总；每个项目平均让精力和开心升了多少、降了多少。
 - 项目：名称、颜色、大类都能在「设置」里改。一天从 05:00 算到次日 05:00，熬夜算在前一天。
@@ -97,3 +99,7 @@ All records stay in the browser storage of your own device and nothing is upload
 To keep your own copy, fork this repository and enable GitHub Pages on the main branch. There is no build step: index.html is the whole app.
 
 License: MIT.
+
+## 图标
+
+界面图标来自 [Lucide](https://lucide.dev)，ISC 许可：Copyright (c) Lucide Icons and Contributors；其中一部分来自 Feather，MIT 许可：Copyright (c) 2013-present Cole Bemis。全文见 LICENSE-lucide.txt。
