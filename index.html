@@ -1363,7 +1363,7 @@ function aiCard(){
     aiRes.changes.length?el('ul',{id:'ai-changes'},aiRes.changes.map(function(t){return el('li',{text:t});})):null,
     el('div',{class:'acts'},
       aiRes.undo?el('button',{class:'btn',type:'button',id:'ai-undo',text:'撤销',onclick:function(){aiSend('',true);}}):null,
-      el('button',{class:'btn',type:'button',id:'ai-ok',text:'好',onclick:function(){aiRes=null;render();}})));
+      el('button',{class:'btn',type:'button',id:'ai-ok',text:'好',onclick:function(){aiRes=null;render();applyUpdate();}})));
 }
 function span_(r){return hm(r.s)+(r.e?'–'+hm(r.e):'');}
 /* what moved between two lists of stretches, one short line each */
@@ -2883,7 +2883,7 @@ function homeScreen(){try{return navigator.standalone===true||matchMedia('(displ
 var updateReady=null;
 function seenUpdate(id){try{return sessionStorage.getItem('tt.seen')===String(id);}catch(err){return false;}}
 function applyUpdate(){
-  if(!updateReady||closing||!quiet()||mic.on||mic.busy||aiBusy||aiDraft.trim())return; /* a sentence he has not sent yet would be lost */
+  if(!updateReady||closing||!quiet()||mic.on||mic.busy||aiBusy||aiRes||aiDraft.trim())return; /* a sentence not sent yet, or the answer to it with its 撤销, would be lost */
   try{var t=+sessionStorage.getItem('tt.reload')||0;if(Date.now()-t<8000)return;sessionStorage.setItem('tt.reload',String(Date.now()));sessionStorage.setItem('tt.seen',String(updateReady));}catch(err){}
   updateReady=null;location.reload();
 }
