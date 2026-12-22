@@ -1005,7 +1005,7 @@ with sync_playwright() as p:
     # a snack in the afternoon is not dinner
     ctx,pg,rl=at(15,DAY(done=(1,2,3,4)),[NIGHT,('life',14.9,None)]); ok(tx(pg,'#now-name')=='做饭吃饭' and '散步' in tx(pg,'#next'),'15:00 做饭吃饭 is not 晚饭',tx(pg,'main')); bye(ctx,pg,'24 snack')
     # went on to something further down: what was passed over stays, and is asked about once
-    ctx,pg,rl=at(12,DAY(done=(1,)),[NIGHT,('life',11.8,None)]); ok('一道题、过一遍英文，都做了吗？' in tx(pg,'#passed') and '一道题、过一遍英文' in tx(pg,'#next'),'passed over: asked, still listed',tx(pg,'main'))
+    ctx,pg,rl=at(15,DAY(done=(1,4)),[NIGHT,('gym',14.8,None)]); ok('一道题、过一遍英文，都做了吗？' in tx(pg,'#passed') and '一道题、过一遍英文' in tx(pg,'#next'),'passed over: asked, still listed',tx(pg,'main'))
     pg.click('#passed-no'); go(pg); pg.goto(BASE); go(pg,1500); ok(pg.locator('#passed').count()==0 and '一道题' in tx(pg,'#next') and marks(rl)==[],'没有，留着: not asked again',marks(rl)); bye(ctx,pg,'24 passed')
     # 换一件 + 整理: pick to start, 做过了/不做/放回 stay in sheet with toast undo
     ctx,pg,rl=at(11,DAY(done=(1,)),[NIGHT]); pg.click('#next'); go(pg,300)
@@ -1199,6 +1199,9 @@ with sync_playwright() as p:
     # 饭后散步 is a walk, not a meal: dinner is still offered
     ctx,pg,rl=at(18+5/60,F4()+[seq(9,'饭后散步',19,'应做','约 20 分钟')],[F4N,('fun',17,18)])
     ok(go_label(pg)=='开始 晚饭' and '饭后散步' in tx(pg,'#next'),'27 a walk after dinner is not a meal',(go_label(pg),tx(pg,'#next'))); bye(ctx,pg,'27 walk')
+    # 3.0.1: a meal at its hour comes before what is left: he is not asked whether the rest is done
+    ctx,pg,rl=at(18+34/60,F4(),[F4N,('fun',18,18+33/60)]); pg.click('#go-next'); go(pg); pg.clock.run_for(40*60000); go(pg)
+    ok(tx(pg,'#now-name')=='晚饭' and pg.locator('#passed').count()==0 and marks(rl)==[],'27 at dinner: the rest is not asked about',(tx(pg,'#passed'),marks(rl))); bye(ctx,pg,'27 dinner ask')
     # scenario 11: dinner undone at 21:59, 22:01, 23:01
     ctx,pg,rl=at(21+59/60,F4(),[F4N]); ok(go_label(pg)=='开始 晚饭','27 s11 21:59 dinner',go_label(pg)); bye(ctx,pg,'27 s11a')
     ctx,pg,rl=at(22+1/60,F4(),[F4N]); ok(go_label(pg)=='开始 GBA1 看懂总结' and '晚饭' not in tx(pg,'main'),'27 s11 22:01 past dinner',(go_label(pg),tx(pg,'main'))); bye(ctx,pg,'27 s11b')

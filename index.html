@@ -509,7 +509,7 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 (function(){var r=document.documentElement,f=parseFloat(getComputedStyle(r).fontSize)||17;if(f>24)r.style.fontSize='24px';else if(f<15)r.style.fontSize='15px';})();
 (function(){
 'use strict';
-var APP_VERSION='3.0';
+var APP_VERSION='3.0.1';
 var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=4,PRE2='tt.v1.pre2';
 /* dark enough that white text on a filled tile stays readable */
 /* each activity colour is a pair: the first is used for marks in charts, the pair makes a gradient on the
@@ -2570,7 +2570,7 @@ function recorded(x,now){
   return sum>=Math.max(5,(estMin(x)||30)/2)*6e4;
 }
 function passedOver(now,on){
-  var rows=openRows(now).filter(function(x){return x===on||!past(x,now);}),i=on&&!extra(on)&&!fixed(on)?rows.indexOf(on):-1;
+  var rows=openRows(now).filter(function(x){return x===on||!past(x,now);}),i=on&&!extra(on)&&!fixed(on)&&!isMeal(on)?rows.indexOf(on):-1; /* a meal at its hour comes before the rest: that says nothing about them */
   return rows.filter(function(x,j){return x!==on&&(fixed(x)?fixEnd(x)<now:!isBed(x)&&!extra(x)&&(j<i||morningOver(x,now)||running()&&recorded(x,now)));});
 }
 function chainAsk(now,r){
