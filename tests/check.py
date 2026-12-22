@@ -944,6 +944,86 @@ with sync_playwright() as p:
     ctx,pg,rl=at(10.4,OPT(),[('sleep',-0.2,None)]); rl.sleep={'ok':True,'s':T(0,48),'e':T(8,12)}; pg.click('#go-next'); go(pg); ok(tx(pg,'#checkin h3')=='起床了','结束 睡觉 asks 起床精力'); x,y=xy(pg,'精力',7); pg.mouse.click(x,y); pg.clock.run_for(300000); go(pg)
     ok('08:12' in tx(pg,'#checkin') and rv(pg,'精力')=='7','起床了 shows 08:12, his 7 is kept',tx(pg,'#checkin')); pg.click('#checkin .btn.primary'); go(pg); e=entries(pg)[0]; ok(e['e']==T(8,12) and e.get('en')==7,'and saves both',e); bye(ctx,pg,'23 whoop sheet')
 
+    # ---------- 24 (2.2) one thing after another: a plan without end times is an order, only appointments have a clock ----------
+    def seq(i,n,a,lv='必做',plan='',b=None,done=False): return {'id':str(i)*32,'name':n,'plan':plan,'level':lv,'start':I(T(0,round(a*60))),'end':None if b is None else I(T(0,round(b*60))),'done':done,'skip':False}
+    def DAY(*more,done=()):
+        r=[seq(1,'起床流程',8.5,'生活'),seq(2,'一道题',10,plan='约 30 分钟。平板打开 PDF，只做 D1'),seq(3,'过一遍英文',10.6,'应做','约 5 分钟'),seq(4,'午饭',11.75,'生活','约 1 小时 40 分钟，做饭加吃'),
+           seq(5,'散步',14,'应做','约 20 分钟'),seq(6,'晚饭',18,'生活','约 1.5 小时'),seq(7,'再做 4 道题（可选）',19.5,'可丢','约 1 小时 5 分钟'),seq(8,'洗澡睡觉',23,'生活')]+list(more)
+        for x in r: x['done']=int(x['id'][0]) in done
+        return sorted(r,key=lambda x:x['start'])
+    NIGHT=('sleep',-0.2,9.9); names=lambda g,s='#plan-list': [x.strip() for x in g.locator(s+' .prow .what').all_inner_texts()]
+    skipq=lambda g: (g.locator('#checkin .btn.tb').first.click(),go(g)) if g.locator('#checkin').count() else None
+    marks=lambda q: [(x['id'][0],x['done'],x['skip']) for x in q.ops('set')]
+    # late: nothing has expired, and nothing on the page is a time of day except when it began
+    ctx,pg,rl=at(15.5,DAY(done=(1,)),[NIGHT]); m=tx(pg,'main')
+    ok(tx(pg,'#now-name')=='一道题' and tx(pg,'#go-next')=='开始 一道题','15:30, nothing done: the first thing is still next',m)
+    ok(names(pg)==['过一遍英文','午饭','散步','晚饭','洗澡睡觉'] and names(pg,'#plan-extra')==['再做 4 道题'],'the rest in order, 可选 apart',(names(pg),names(pg,'#plan-extra')))
+    ok('约 1 小时 40 分' in m and '约 1 小时 30 分' in m and '11:45' not in m and '14:00' not in m and '没点' not in m and pg.locator('#tidy,#replan,#strip,#appt').count()==0,'how long, not when; nothing says missed',m)
+    ok('平板打开 PDF，只做 D1' in tx(pg,'#plan-line') and '约' not in tx(pg,'#plan-line'),'what to do, once',tx(pg,'#plan-line'))
+    pg.click('#go-next'); go(pg); ok(E(pg)[-1]==('course',15.5,None) and tx(pg,'#go-next')=='结束 一道题' and tx(pg,'#swap-next')=='换成 过一遍英文','running: the big button only ends',(E(pg),tx(pg,'#go-next'),tx(pg,'#swap-next')))
+    ok('15:30 开始 · 约 30 分' in tx(pg,'#hero'),'began 15:30, about 30 minutes',tx(pg,'#hero'))
+    pg.clock.run_for(29*60000); go(pg); pg.click('#go-next'); go(pg); skipq(pg); ok(E(pg)[-1][2] is not None and marks(rl)==[('2',True,False)],'结束: the record stops, the thing is done',(E(pg),marks(rl)))
+    ok(tx(pg,'#go-next')=='开始 过一遍英文' and rl.ops('shift')==[] and rl.ops('pull')==[],'the next one waits; nothing is moved on the server',rl.log); bye(ctx,pg,'24 late')
+    # 换成 ends, ticks and begins in one tap; 撤销 takes all three back
+    ctx,pg,rl=at(10.5,DAY(done=(1,)),[NIGHT,('course',10,None)]); pg.click('#swap-next'); go(pg)
+    ok(E(pg)[1:]==[('course',10,10.5),('misc',10.5,None)] and tx(pg,'#now-name')=='过一遍英文' and marks(rl)==[('2',True,False)],'换成: ended, ticked, begun',(E(pg),marks(rl)))
+    ok('已结束 一道题，开始 过一遍英文' in tx(pg,'#toast'),'said in the words of the plan',tx(pg,'#toast')); pg.locator('#toast button',has_text='撤销').click(); go(pg)
+    ok(E(pg)[1:]==[('course',10,None)] and marks(rl)[-1]==('2',False,False) and tx(pg,'#now-name')=='一道题','撤销 puts all of it back',(E(pg),marks(rl))); bye(ctx,pg,'24 swap')
+    # two in a row on the same item: one record, the clock of each its own
+    ctx,pg,rl=at(20,DAY(done=(1,3,4,5,6)),[NIGHT,('course',19.5,None)]); pg.locator('#plan-extra .prow').first.click(); go(pg,400); pg.click('#plan-sheet .do'); go(pg)
+    ok(E(pg)[1:]==[('course',19.5,None)] and tx(pg,'#now-name')=='再做 4 道题' and '20:00 开始' in tx(pg,'#hero') and marks(rl)==[('2',True,False)],'same item: goes on in one record, counted from now',(E(pg),tx(pg,'#hero'),marks(rl)))
+    pg.locator('#toast button',has_text='撤销').click(); go(pg); ok(tx(pg,'#now-name')=='一道题' and '19:30 开始' in tx(pg,'#hero'),'and can be taken back',tx(pg,'#hero')); bye(ctx,pg,'24 same item')
+    # stopped early
+    ctx,pg,rl=at(14.2,DAY(done=(1,2,3,4)),[NIGHT,('gym',14.1,None)]); pg.click('#go-next'); go(pg); pg.locator('#toast button',has_text='没做完').click(); go(pg)
+    ok(E(pg)[-1]==('gym',14.1,14.2) and tx(pg,'#go-next')=='开始 散步','没做完，留着: the record stays, so does the thing',(E(pg),tx(pg,'#go-next'))); bye(ctx,pg,'24 early')
+    # something else is on: never taken for a thing of the plan; the big button ends it
+    ctx,pg,rl=at(15,DAY(done=(1,)),[NIGHT,('course',10,10.5),('fun',14.3,None)]); ok(tx(pg,'#go-next')=='结束 娱乐' and tx(pg,'#swap-next')=='换成 一道题' and '一道题，做了吗？' in tx(pg,'#passed'),'done but not ticked: asked once',tx(pg,'main'))
+    pg.click('#passed-yes'); go(pg); ok(marks(rl)==[('2',True,False)] and pg.locator('#passed').count()==0 and tx(pg,'#swap-next')=='换成 过一遍英文','做了',marks(rl)); bye(ctx,pg,'24 other')
+    ctx,pg,rl=at(15,DAY(done=(1,)),[NIGHT,('misc',14.3,None)]); ok(tx(pg,'#now-name')=='杂事' and tx(pg,'#go-next')=='结束 杂事','杂事 is not taken for 过一遍英文',tx(pg,'#hero')); pg.click('#go-next'); go(pg); skipq(pg); ok(marks(rl)==[],'and ending it ticks nothing',marks(rl)); bye(ctx,pg,'24 misc')
+    # a snack in the afternoon is not dinner
+    ctx,pg,rl=at(15,DAY(done=(1,2,3,4)),[NIGHT,('life',14.9,None)]); ok(tx(pg,'#now-name')=='做饭吃饭' and tx(pg,'#swap-next')=='换成 散步','15:00 做饭吃饭 is not 晚饭',tx(pg,'#hero')); bye(ctx,pg,'24 snack')
+    # went on to something further down: what was passed over stays, and is asked about once
+    ctx,pg,rl=at(12,DAY(done=(1,)),[NIGHT,('life',11.8,None)]); ok('一道题、过一遍英文，都做了吗？' in tx(pg,'#passed') and names(pg)[:2]==['一道题','过一遍英文'],'passed over: asked, still listed',tx(pg,'main'))
+    pg.click('#passed-no'); go(pg); pg.goto(BASE); go(pg,1500); ok(pg.locator('#passed').count()==0 and names(pg)[0]=='一道题' and marks(rl)==[],'没有，留着: not asked again',marks(rl)); bye(ctx,pg,'24 passed')
+    # the sheet: do it now, done already, not today; every handled one can be taken back
+    ctx,pg,rl=at(11,DAY(done=(1,)),[NIGHT]); pg.locator('#plan-list .prow',has_text='午饭').click(); go(pg,400); ok('约 1 小时 40 分' in tx(pg,'#plan-sheet') and tx(pg,'#plan-how')=='做饭加吃' and '11:45' not in tx(pg,'#plan-sheet'),'sheet',tx(pg,'#plan-sheet'))
+    pg.click('#plan-sheet .do'); go(pg); ok(tx(pg,'#now-name')=='午饭' and pg.locator('#passed').count()==0 and marks(rl)==[],'chosen from the list: no question about the others',tx(pg,'main'))
+    pg.locator('#plan-list .prow',has_text='过一遍英文').click(); go(pg,400); pg.click('#plan-sheet .skip'); go(pg); ok(marks(rl)==[('3',False,True)] and '过一遍英文' not in names(pg),'今天不做',marks(rl))
+    pg.click('#plan-more'); go(pg); pg.locator('#plan-did .prow',has_text='过一遍英文').click(); go(pg,400); pg.click('#plan-undo'); go(pg); ok('过一遍英文' in names(pg) and marks(rl)[-1]==('3',False,False),'and back',names(pg)); bye(ctx,pg,'24 sheet')
+    # an appointment keeps its time: counted down on top, offered ten minutes before, never pushed
+    GP=seq(9,'GP 电话',14.6,'固定',b=14.85)
+    ctx,pg,rl=at(12.8,DAY(GP,done=(1,2,3)),[NIGHT,('life',11.8,None)]); ok('14:36 GP 电话' in tx(pg,'#appt').replace('\n',' ') and '还有 1 小时 48 分' in tx(pg,'#appt') and tx(pg,'#swap-next')=='换成 散步','counted down',tx(pg,'main'))
+    ok(names(pg)==['散步','GP 电话','晚饭','洗澡睡觉'] and '14:36–14:51' in tx(pg,'#plan-list') and '没有要赶时间' not in tx(pg,'main'),'where the day will be by then',names(pg)); pg.clock.run_for(int(1.65*3600000)); go(pg)
+    ok(tx(pg,'#swap-next')=='换成 GP 电话','ten minutes before it is next',tx(pg,'main')); bye(ctx,pg,'24 appointment')
+    ctx,pg,rl=at(16,DAY(GP,done=(1,2,3,4)),[NIGHT,('fun',15.5,None)]); ok(pg.locator('#appt').count()==0 and 'GP 电话，做了吗？' in tx(pg,'#passed') and tx(pg,'#swap-next')=='换成 散步','over: asked, no longer next',tx(pg,'main')); bye(ctx,pg,'24 appointment over')
+    ctx,pg,rl=at(13.9,DAY(GP,done=(1,2,3)),[NIGHT]); ok('会碰上' not in tx(pg,'main') and tx(pg,'#go-next')=='开始 午饭','before it: the order goes on',tx(pg,'main')); bye(ctx,pg,'24 fits')
+    # dinner is not offered in the afternoon
+    ctx,pg,rl=at(14.5,DAY(done=(1,2,3,4,5)),[NIGHT]); ok(tx(pg,'#go-next')=='选一件开始' and tx(pg,'#swap-next')=='开始 再做 4 道题' and '晚饭' in names(pg) and tx(pg,'#now-name')=='现在没有必做的','14:30: his own time until dinner',tx(pg,'main')); bye(ctx,pg,'24 free')
+    ctx,pg,rl=at(17.8,DAY(done=(1,2,3,4,5)),[NIGHT]); ok(tx(pg,'#go-next')=='开始 晚饭','17:48: dinner',tx(pg,'main')); bye(ctx,pg,'24 dinner')
+    # the night: 洗澡, then 睡觉
+    ctx,pg,rl=at(23.2,DAY(done=(1,2,3,4,5)),[NIGHT]); ok(tx(pg,'#go-next')=='开始 洗澡','23:12: 洗澡',tx(pg,'main')); pg.click('#go-next'); go(pg)
+    ok(tx(pg,'#now-name')=='洗澡' and tx(pg,'#go-next')=='结束 洗澡' and tx(pg,'#swap-next')=='换成 睡觉' and marks(rl)==[],'洗澡 is only the first half',(tx(pg,'main'),marks(rl)))
+    pg.clock.run_for(20*60000); go(pg); pg.click('#go-next'); go(pg); skipq(pg); ok(tx(pg,'#go-next')=='开始 睡觉' and marks(rl)==[],'then 睡觉',tx(pg,'main')); pg.click('#go-next'); go(pg)
+    ok(E(pg)[-1][0]=='sleep' and marks(rl)==[('8',True,False)] and tx(pg,'#go-next')=='结束 睡觉' and pg.locator('#swap-next,#passed').count()==0,'asleep: nothing is asked',(E(pg),marks(rl),tx(pg,'main'))); bye(ctx,pg,'24 night')
+    # forgotten: worked out from how long things take, one after another
+    ctx,pg,rl=at(15.2,DAY(done=(1,)),[NIGHT,('course',10.2,None)]); ok('专业课记了 5 小时' in tx(pg,'#hero') and pg.locator('#guess .grow').count()>4,'left on for five hours',tx(pg,'#hero')[:200])
+    pg.click('#catch-go'); go(pg); ok([m[0] for m in marks(rl)]==['2','3','4','5'] and ('course',10.2,10.7) in E(pg) and ('life',11.75,13.4) in [(k,round(a,2),b and round(b,1)) for k,a,b in E(pg)],'one tap: records and ticks',(E(pg),marks(rl)))
+    pg.locator('#toast button',has_text='撤销').click(); go(pg); ok(E(pg)[1:]==[('course',10.2,None)] and len(marks(rl))==8 and not any(m[1] for m in marks(rl)[4:]),'撤销',(E(pg),marks(rl))); bye(ctx,pg,'24 forgotten')
+    ctx,pg,rl=at(11.6,DAY(done=(1,)),[NIGHT,('course',10.2,None)]); ok(tx(pg,'#go-next')=='结束 一道题','84 minutes on a 30 minute thing is only slow',tx(pg,'#hero')); bye(ctx,pg,'24 slow')
+    # yesterday's order is not today's
+    OLD=[dict(x,start=I(int(datetime.datetime.fromisoformat(x['start']).timestamp()*1000)-864*10**5)) for x in DAY()]
+    ctx,pg,rl=at(8.2,OLD,[('sleep',-0.2,None)]); ok('今天的安排还没写好' in tx(pg,'#plan-wait') and tx(pg,'#go-next')=='结束 睡觉' and '一道题' not in tx(pg,'main'),"yesterday's plan is not offered",tx(pg,'main')); bye(ctx,pg,'24 old')
+    # 计时 off
+    ctx,pg,rl=at(11,DAY(done=(1,)),[NIGHT],init="try{localStorage.setItem('tt.mode','plan')}catch(e){}"); ok(tx(pg,'#go-next')=='做完 一道题' and names(pg)[0]=='过一遍英文','计时 off: the order and one button',tx(pg,'main')); pg.click('#go-next'); go(pg); ok(tx(pg,'#go-next')=='做完 过一遍英文' and marks(rl)==[('2',True,False)] and len(entries(pg))==1,'ticked, nothing recorded',marks(rl)); bye(ctx,pg,'24 off')
+    # offline: ticks wait, nothing is lost
+    ctx,pg,rl=at(10.5,DAY(done=(1,)),[NIGHT,('course',10,None)]); rl.mode='down'; pg.click('#swap-next'); go(pg); ok(tx(pg,'#now-name')=='过一遍英文','no answer from the relay: the page goes on',tx(pg,'main')); rl.mode='ok'; pg.goto(BASE); go(pg,1800); ok(marks(rl)==[('2',True,False)] and tx(pg,'#now-name')=='过一遍英文','the tick arrives later',(marks(rl),tx(pg,'#hero'))); bye(ctx,pg,'24 offline')
+    # the plan gets its times back: the page follows the clock as before
+    ctx,pg,rl=at(10.5,DAY(done=(1,)),[NIGHT,('course',10,None)]); 
+    for x in rl.rows: x['end']=x['end'] or I(int(datetime.datetime.fromisoformat(x['start']).timestamp()*1000)+18*10**5)
+    pg.goto(BASE); go(pg,1500); ok(pg.locator('#strip').count()==1 and tx(pg,'.phead h2')=='接下来','way back: end times in the plan',tx(pg,'main')); bye(ctx,pg,'24 back')
+    # small phone, dark
+    ctx,pg,rl=at(12.8,DAY(GP,done=(1,2,3)),[NIGHT,('life',11.8,None)],size=(320,640)); ok(pg.evaluate("document.documentElement.scrollWidth<=innerWidth"),'320 px: nothing sticks out'); bye(ctx,pg,'24 small')
+
     br.close()
 print('passed',passed,'failed',len(fails)); [print(' -',f) for f in fails]
 sys.exit(1 if fails else 0)
