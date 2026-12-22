@@ -1,6 +1,6 @@
 /* Offline shell. Each file is answered from the cache at once and refreshed from the network in the
    background. When the page itself has changed, open windows are told, and they reload at a quiet moment. */
-var CACHE = 'tt-shell-v4';
+var CACHE = 'tt-shell-v5';
 var FILES = ['./', 'index.html', 'manifest.webmanifest', 'app-icon-180.png', 'app-icon-512.png'];
 function tell(id) {
   return self.clients.matchAll({type: 'window', includeUncontrolled: true}).then(function (list) {

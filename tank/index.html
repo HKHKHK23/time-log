@@ -4875,6 +4875,8 @@ void main() {
   });
   if (Q.embed === '1') document.documentElement.classList.add('embed');
   var speed = Q.speed ? clamp(+Q.speed || 1, 1, 86400) : 1;
+  var isFastLowDraw = (Q.perf === 'low' && speed > 10);
+  var vLastFastRenderMs = 0;
   var isFresh = Q.fresh === '1' || Q.fresh === 'true';
   var luckMode = Q.luck === '1' || Q.luck === 'true';
   var closeupKind = (Q.closeup === 'neon' || Q.closeup === 'angel' || Q.closeup === 'gourami' || Q.closeup === 'guppy' || Q.closeup === 'panda' || Q.closeup === 'discus' || Q.closeup === 'zebra' || Q.closeup === 'cherry' || Q.closeup === 'rasbora' || Q.closeup === 'cardinal') ? Q.closeup : '';
@@ -5031,8 +5033,8 @@ void main() {
 
   var PERF = {
     low:  { label: '低', fps: 60, pixels: 1280 * 720,  dprCap: 0.75, bubbles: 18, motes: 10, weeds: 8,  rays: 0, glow: false, aa: false },
-    mid:  { label: '中', fps: 60, pixels: 1920 * 1080, dprCap: 1.0,  bubbles: 32, motes: 26, weeds: 10, rays: 0, glow: false, aa: true },
-    high: { label: '高', fps: 60, pixels: 3840 * 2160, dprCap: 2.0,  bubbles: 48, motes: 44, weeds: 12, rays: 0, glow: false, aa: true }
+    mid:  { label: '中', fps: 60, pixels: 1920 * 1080, dprCap: 2.0,  bubbles: 32, motes: 26, weeds: 10, rays: 0, glow: false, aa: true },
+    high: { label: '高', fps: 60, pixels: 3840 * 2160, dprCap: 3.0,  bubbles: 48, motes: 44, weeds: 12, rays: 0, glow: false, aa: true }
   };
   var PERF_ORDER = ['low', 'mid', 'high'];
   var P = PERF[S.perf];
@@ -6632,7 +6634,9 @@ function spineWaveZ(sp, u, ph, amp) {
   return amp * waveEnvelope(sp, u) * Math.sin(ph - sp.waveK * u);
 }
 function isInClockDateZone(nx, wy) {
-  return nx >= 0.25 && nx <= 0.75 && wy >= 0.14 && wy <= 0.58;
+  var portrait = (W || 1280) < (H || 720);
+  if (portrait) return nx >= 0.04 && nx <= 0.96 && wy >= 0.08 && wy <= 0.58;
+  return nx >= 0.15 && nx <= 0.85 && wy >= 0.05 && wy <= 0.82;
 }
 function getStoneVisualSize(st, w, h) {
   var portrait = (w || 1280) < (h || 720);
@@ -7131,6 +7135,8 @@ function getPlantGrowK() {
 
   function assignFishSleepSpot(f, slotIdx) {
     var sp = f.sp;
+    var isPortSleep = (W || 1280) < (H || 720);
+    var isBigSleep = (sp.kind === 'angel' || sp.kind === 'gourami' || sp.kind === 'discus');
     var wy = lerp(sp.sleepWYMin, sp.sleepWYMax, ((f.id * 37 + slotIdx * 19) % 100) / 100);
     var nx = clamp(0.16 + (((f.id * 53 + slotIdx * 29) % 100) / 100) * 0.68, 0.12, 0.88);
     if (sp.kind === 'neon') {
@@ -7145,9 +7151,18 @@ function getPlantGrowK() {
     } else if (sp.kind === 'guppy' || sp.kind === 'gourami') {
       nx = clamp(0.20 + (((f.id * 61 + slotIdx * 17) % 100) / 100) * 0.60, 0.14, 0.86);
     }
-    // 不动的睡鱼不停在时钟和日期正前方
-    if (isInClockDateZone(nx, wy)) {
-      nx = nx < 0.5 ? clamp(0.14 + (f.id % 3) * 0.03, 0.12, 0.22) : clamp(0.86 - (f.id % 3) * 0.03, 0.78, 0.88);
+    // 手机竖屏下三大鱼睡眠位固定三角错开在日期行下方安全水域（横纵双向留足身长/身高空隙，绝不叠成一团也不压时钟日期）
+    if (isPortSleep && isBigSleep) {
+      if (sp.kind === 'gourami') { nx = 0.20; wy = 0.59; }
+      else if (sp.kind === 'discus') { nx = 0.80; wy = 0.59; }
+      else { nx = 0.74; wy = 0.80; }
+    } else if (isInClockDateZone(nx, wy)) {
+      // 电脑横屏不动的睡鱼停在最外侧，绝不压时钟或日期边缘
+      if (isBigSleep) {
+        nx = nx < 0.5 ? clamp(0.09 + (f.id % 3) * 0.02, 0.08, 0.13) : clamp(0.91 - (f.id % 3) * 0.02, 0.87, 0.92);
+      } else {
+        nx = nx < 0.5 ? clamp(0.14 + (f.id % 3) * 0.03, 0.12, 0.22) : clamp(0.86 - (f.id % 3) * 0.03, 0.78, 0.88);
+      }
     }
     f.sleepTargetX = nx;
     f.sleepTargetWY = wy;
@@ -7432,8 +7447,8 @@ function getPlantGrowK() {
       growth: 1.0,
       isVisitor: true,
       visitorUntil: untilMs,
-      x: (W || 1280) * 0.16,
-      y: (H || 720) * 0.38
+      x: (W || 1280) * 0.12,
+      y: (H || 720) * 0.72
     });
     fish.push(vf);
     sortFishDepth();
@@ -7454,9 +7469,18 @@ function getPlantGrowK() {
     fish.length = 0;
     if (!arr || !arr.length) { initFreshFish(); return; }
     var lim = Math.min(arr.length, FISH_CAP);
+    var usedIds = {};
+    var maxId = 0;
     for (var i = 0; i < lim; i++) {
-      fish.push(makeFishObj(arr[i]));
+      var fObj = makeFishObj(arr[i]);
+      if (usedIds[fObj.id]) {
+        fObj.id = Math.max(sim.nextFishId || 1, maxId + 1);
+      }
+      usedIds[fObj.id] = true;
+      if (fObj.id > maxId) maxId = fObj.id;
+      fish.push(fObj);
     }
+    sim.nextFishId = Math.max(sim.nextFishId || 1, maxId + 1);
     if (countResidentFish() < RESIDENT_MIN) {
       while (countResidentFish() < RESIDENT_TARGET && fish.length < FISH_CAP) {
         spawnResidentFish(false);
@@ -7674,14 +7698,37 @@ function getPlantGrowK() {
         f.curTailAmp = 0.006;
         f.tailHz = 0.18;
       } else if (waitInit && sp.waitLayer) {
-        f.x = clamp(rand(0.22, 0.78) * (W || 1280), W * 0.10, W * 0.90);
-        f.y = waterYToPx(f.waitTargetWY, clamp(f.x / (W || 1280), 0, 1));
+        var isBigWaitInit = (sp.kind === 'angel' || sp.kind === 'gourami' || sp.kind === 'discus');
+        var isPortWaitInit = (W || 1280) < (H || 720);
+        if (isBigWaitInit) {
+          if (isPortWaitInit) {
+            f.x = clamp(rand(0.18, 0.82) * (W || 1280), W * 0.12, W * 0.88);
+            f.y = waterYToPx(rand(0.62, 0.72), clamp(f.x / (W || 1280), 0, 1));
+          } else {
+            var sideXFrac = (sp.kind === 'angel') ? rand(0.09, 0.17) : rand(0.83, 0.91);
+            f.x = clamp(sideXFrac * (W || 1280), W * 0.08, W * 0.92);
+            f.y = waterYToPx(f.waitTargetWY, clamp(f.x / (W || 1280), 0, 1));
+          }
+        } else {
+          f.x = clamp(rand(0.22, 0.78) * (W || 1280), W * 0.10, W * 0.90);
+          f.y = waterYToPx(f.waitTargetWY, clamp(f.x / (W || 1280), 0, 1));
+        }
         f.asleep = false;
         f.sleepFade = 0;
         f.nightColorK = sim.lights ? 0 : 0.35;
       } else {
         f.x = clamp(f.x, W * 0.10, W * 0.90);
         var wyInit = clamp(lerp(sp.layerMin + 0.05, sp.layerMax - 0.05, rand(0.15, 0.85)), sp.layerMin + 0.03, sp.layerMax - 0.03);
+        if (sp.kind === 'angel' || sp.kind === 'gourami' || sp.kind === 'discus') {
+          var isPortInit = (W || 1280) < (H || 720);
+          if (isPortInit) {
+            if (sp.kind === 'gourami') { f.x = W * rand(0.18, 0.34); wyInit = rand(0.58, 0.61); }
+            else if (sp.kind === 'discus') { f.x = W * rand(0.68, 0.84); wyInit = rand(0.59, 0.62); }
+            else { f.x = W * rand(0.32, 0.74); wyInit = rand(0.79, 0.83); }
+          } else {
+            wyInit = rand(0.80, 0.86);
+          }
+        }
         f.targetWY = wyInit;
         f.y = waterYToPx(wyInit, clamp(f.x / (W || 1280), 0, 1));
         f.asleep = false;
@@ -8027,17 +8074,40 @@ function getPlantGrowK() {
       var fdx = pe.x - f.x, fdy = pe.y - f.y;
       var dSq = fdx * fdx + fdy * fdy;
       if (dSq > maxDistSq) continue;
-      var pWY = pxToWaterY(pe.y, clamp(pe.x / (W || 1), 0, 1));
+      var pNX = clamp(pe.x / (W || 1), 0, 1);
+      var pWY = pxToWaterY(pe.y, pNX);
+      var isBigFeeder = (sp.kind === 'angel' || sp.kind === 'gourami' || sp.kind === 'discus');
+      var isPortFeed = (W || 1280) < (H || 720);
+      if (isBigFeeder) {
+        // 大鱼抢食避开时钟与日期两行：横屏吃最外侧同侧水域浮/沉粮或日期下方沉粮（不横穿时钟追对侧浮粮）；手机竖屏吃沉过日期行以下的中下层粮
+        if (isPortFeed) {
+          if (pWY < 0.60) continue;
+        } else {
+          if (pNX > 0.17 && pNX < 0.83 && pWY < 0.79) continue;
+          var fNX = clamp(f.x / (W || 1), 0, 1);
+          if (pWY < 0.78 && ((fNX < 0.45 && pNX > 0.55) || (fNX > 0.55 && pNX < 0.45))) continue;
+        }
+      }
       var pen = 1.0;
-      if (sp.kind === 'guppy' || sp.kind === 'gourami' || sp.kind === 'zebra') {
-        // 上层鱼优先在水面吃漂浮和上层下沉的
+      if (sp.kind === 'gourami') {
+        if (isPortFeed) {
+          if (pe.phase === 'sink' && pWY >= 0.60) pen = 0.55;
+          else if (pe.phase === 'bottom') pen = 0.90;
+          else continue;
+        } else {
+          if (pe.phase === 'float') pen = 0.55;
+          else if (pe.phase === 'sink') pen = 0.70;
+          else continue;
+        }
+      } else if (sp.kind === 'guppy' || sp.kind === 'zebra') {
+        // 上层小鱼优先在水面吃漂浮和上层下沉的
         if (pe.phase === 'float') pen = 0.55;
         else if (pe.phase === 'sink' && pWY < 0.48) pen = 0.9;
         else continue;
       } else if (sp.kind === 'neon' || sp.kind === 'angel' || sp.kind === 'discus' || sp.kind === 'cherry' || sp.kind === 'rasbora' || sp.kind === 'cardinal') {
         // 中层鱼主要截住下沉的，靠水面很近的也可偶吃
         if (pe.phase === 'sink') pen = 0.55;
-        else if (pe.phase === 'float' && pWY < 0.25 && dSq < (W * 0.26) * (W * 0.26)) pen = 1.15;
+        else if (pe.phase === 'float' && pWY < 0.25 && (isBigFeeder ? !isPortFeed : (dSq < (W * 0.26) * (W * 0.26)))) pen = 0.95;
         else if (pe.phase === 'bottom') continue;
       } else if (sp.kind === 'panda') {
         // 熊猫鼠专注底床和下层沉降中的残饵
@@ -8046,6 +8116,10 @@ function getPlantGrowK() {
         else continue;
       }
       var score = dSq * pen;
+      // 三条大鱼抢食落点分开：按饲料序号对应各自前后深度带，减少同颗争抢与画面重叠
+      if (sp.kind === 'discus') score *= ((fi % 3 === 0) ? 0.55 : 1.15);
+      else if (sp.kind === 'gourami') score *= ((fi % 3 === 1) ? 0.55 : 1.15);
+      else if (sp.kind === 'angel') score *= ((fi % 3 === 2) ? 0.55 : 1.15);
       if (score < bestScore) { bestScore = score; best = pe; }
     }
     return best;
@@ -8172,7 +8246,11 @@ function getPlantGrowK() {
       var fishWantsSleep = !quietHideNow && tankSleepNow && !disturbedWake;
       var fishWaitAwake = !quietHideNow && waitingFood && ((nowR - waitFeedEnteredRealMs) >= f.waitWakeDelay * 1000);
 
-      var inSleepLayer = (curWY >= sp.sleepWYMin - 0.015 && curWY <= sp.sleepWYMax + 0.015);
+      var isPortSleepChk = (W || 1280) < (H || 720);
+      var isBigSleepChk = (sp.kind === 'angel' || sp.kind === 'gourami' || sp.kind === 'discus');
+      var effSleepMin = (isPortSleepChk && isBigSleepChk) ? (f.sleepTargetWY - 0.04) : sp.sleepWYMin;
+      var effSleepMax = (isPortSleepChk && isBigSleepChk) ? (f.sleepTargetWY + 0.04) : sp.sleepWYMax;
+      var inSleepLayer = (curWY >= effSleepMin - 0.015 && curWY <= effSleepMax + 0.015);
       if (sim.lights || S.light === 'day') {
         f.asleep = false;
         f.wakeDisturbUntilMs = 0;
@@ -8298,18 +8376,45 @@ function getPlantGrowK() {
         steerX = f.facing * 0.45 + clamp((stx - f.x) / (W * 0.20), -0.35, 0.35);
         steerY = clamp((sty - f.y) / (H * 0.14), -0.45, 0.45);
       } else if (fishWantsSleep) {
-        // 返修 3：熄灯后明确优先游进目标睡眠水层，到达水层后再就近入睡
+        // 返修 3：熄灯后明确优先游进目标睡眠水层，到达水层后再就近入睡；电脑横屏大鱼先在日期下方横向游出中区再上浮到侧翼睡点
         var stx2 = f.sleepTargetX * (W || 1280);
-        var sty2 = waterYToPx(f.sleepTargetWY, f.sleepTargetX);
+        var sleepRouteWY = f.sleepTargetWY;
+        if (!isPortSleepChk && isBigSleepChk && nxNow > 0.16 && nxNow < 0.84 && sleepRouteWY < 0.83) {
+          sleepRouteWY = 0.84;
+        }
+        var sty2 = waterYToPx(sleepRouteWY, f.sleepTargetX);
         var sdx2 = stx2 - f.x, sdy2 = sty2 - f.y;
         var sLen2 = Math.sqrt(sdx2 * sdx2 + sdy2 * sdy2) + 1;
-        var wyGapSleep = Math.abs(f.sleepTargetWY - curWY);
+        var wyGapSleep = Math.abs(sleepRouteWY - curWY);
         steerX = (sdx2 / sLen2) * (wyGapSleep > 0.08 ? 0.95 : 1.55) + sepX * 0.25;
-        steerY = (sdy2 / sLen2) * (wyGapSleep > 0.08 ? 2.6 : 1.8) + clamp((f.sleepTargetWY - curWY) * 6.5, -2.4, 2.4) + sepY * 0.2;
+        steerY = (sdy2 / sLen2) * (wyGapSleep > 0.08 ? 2.6 : 1.8) + clamp((sleepRouteWY - curWY) * 6.5, -2.4, 2.4) + sepY * 0.2;
         if (Math.abs(steerX) < 0.35) steerX = f.facing * 0.45;
       } else if (fishWaitAwake) {
-        // E 节：起床前 30 分钟内等喂食，上中层鱼聚到水面下、靠前位置活跃来回游
-        if (sp.waitLayer) {
+        // E 节：起床前 30 分钟内等喂食，小鱼聚到水面下；大鱼在横屏左右两侧或竖屏日期下方等食，绝不挡时钟日期
+        var isBigWait = (sp.kind === 'angel' || sp.kind === 'gourami' || sp.kind === 'discus');
+        var isPortWait = (W || 1280) < (H || 720);
+        if (isBigWait) {
+          if (isPortWait) {
+            var bigWaitWY = sp.kind === 'angel' ? 0.68 : (sp.kind === 'discus' ? 0.65 : 0.62);
+            var bigWaitY = waterYToPx(bigWaitWY, nxNow);
+            steerY = clamp((bigWaitY - f.y) / Math.max(30, H * 0.14), -2.2, 2.4) + Math.sin(t * 0.002 + f.id) * 0.14;
+            if (Math.abs(steerX) < 0.6) steerX = f.facing * 0.9;
+          } else {
+            // 横屏大鱼在左右两侧或日期下方等食
+            var preferLeft = (sp.kind === 'angel');
+            var sideTargetX = preferLeft ? (W * 0.13) : (W * 0.87);
+            if (nxNow > 0.20 && nxNow < 0.80) {
+              // 若在中间区域，先降到日期下方再游向侧翼
+              var safeWaitY = waterYToPx(0.80, nxNow);
+              steerY = clamp((safeWaitY - f.y) / Math.max(30, H * 0.14), -1.8, 2.6);
+              steerX = (sideTargetX > f.x ? 1.8 : -1.8);
+            } else {
+              var wSideY = waterYToPx(sp.waitLayer ? f.waitTargetWY : 0.78, nxNow);
+              steerY = clamp((wSideY - f.y) / Math.max(30, H * 0.16), -2.0, 2.0) + Math.sin(t * 0.0022 + f.id) * 0.16;
+              steerX = clamp((sideTargetX - f.x) / (W * 0.08), -1.4, 1.4);
+            }
+          }
+        } else if (sp.waitLayer) {
           var wTargetY = waterYToPx(f.waitTargetWY, nxNow);
           var dyWait = (wTargetY - f.y) / Math.max(30, H * 0.16);
           steerY = clamp(dyWait * 2.2, -2.0, 2.0) + Math.sin(t * 0.0022 + f.id) * 0.18;
@@ -8371,9 +8476,16 @@ function getPlantGrowK() {
               if (!f.uturn.active) f.state = 'cruise';
             }
           } else if (f.airGulpState === 'ascend') {
+            var isPortGulp = (W || 1280) < (H || 720);
             var gulpY = waterYToPx(0.025, nxNow);
-            steerY = clamp((gulpY - f.y) / (H * 0.14), -1.8, 0.4);
-            steerX = f.facing * 0.55;
+            if (!isPortGulp && nxNow > 0.14 && nxNow < 0.86) {
+              // 电脑横屏先移出时钟水平区再上浮吞气
+              steerX = (nxNow < 0.5 ? -2.2 : 2.2);
+              steerY = clamp((waterYToPx(0.80, nxNow) - f.y) / (H * 0.14), -1.2, 2.0);
+            } else {
+              steerY = clamp((gulpY - f.y) / (H * 0.14), -2.4, 0.4);
+              steerX = f.facing * 0.55;
+            }
             if (curWY <= 0.055) {
               f.airGulpState = 'gulp';
               f.airGulpHoldT = 0.38;
@@ -8388,9 +8500,11 @@ function getPlantGrowK() {
               f.airGulpState = 'return';
             }
           } else if (f.airGulpState === 'return') {
-            var retY = waterYToPx(0.32, nxNow);
-            steerY = clamp((retY - f.y) / (H * 0.15), -0.4, 1.5);
-            if (curWY >= 0.24) {
+            var isPortRet = (W || 1280) < (H || 720);
+            var retTargetWY = isPortRet ? 0.64 : 0.32;
+            var retY = waterYToPx(retTargetWY, nxNow);
+            steerY = clamp((retY - f.y) / (H * 0.15), -0.4, 2.4);
+            if (curWY >= (isPortRet ? 0.60 : 0.24)) {
               f.airGulpState = 'none';
               f.airGulpCooldown = rand(180, 480); // 下一次 3~8 分钟
             }
@@ -8417,8 +8531,8 @@ function getPlantGrowK() {
           }
         }
 
-        // D 节：神仙常在高水草旁悬停；80 天浮叶解锁后，上中层鱼悬停时常停在浮叶下面休息
-        if (hasFloatLeaves && f.state === 'hover' && sp.kind !== 'panda' && !quietHideNow) {
+        // D 节：神仙常在高水草旁悬停；80 天浮叶解锁后，小鱼悬停时常停在浮叶下面休息（大鱼在竖屏或中区不因浮叶上浮挡字）
+        if (hasFloatLeaves && f.state === 'hover' && sp.kind !== 'panda' && !quietHideNow && sp.isSmall) {
           var flXs = (W < H) ? [0.16, 0.84] : FLOATING_LEAF_XS;
           var flX = flXs[f.id % flXs.length] * W;
           var flY = waterYToPx(sp.kind === 'angel' || sp.kind === 'discus' ? 0.22 : 0.11, flXs[f.id % flXs.length]);
@@ -8477,10 +8591,49 @@ function getPlantGrowK() {
             var cPad = (sp.kind === 'panda') ? 0.02 : 0.04;
             desiredWY = clamp(desiredWY, sp.layerMin + cPad, sp.layerMax - cPad);
           }
+          // 大鱼平时自由巡游在中间水域避开时钟与日期行（横屏游在日期下方 wy 0.76..0.82，竖屏 wy 0.62..0.76；左右两侧仍可自由上下游）
+          var isBigCruiser = (sp.kind === 'angel' || sp.kind === 'discus' || sp.kind === 'gourami');
+          var bigAvoidClock = false;
+          if (isBigCruiser && !isRegrouping) {
+            var isPortNow = (W || 1280) < (H || 720);
+            var lowTargetWY = isPortNow
+              ? (sp.kind === 'angel' ? 0.81 : (sp.kind === 'discus' ? 0.60 : 0.59))
+              : (sp.kind === 'angel' ? 0.86 : (sp.kind === 'discus' ? 0.82 : 0.79));
+            var inMidX = isPortNow ? true : (nxNow >= 0.14 && nxNow <= 0.86);
+            var dangerMaxWY = isPortNow ? 0.59 : 0.80;
+            if (inMidX && desiredWY < dangerMaxWY) {
+              desiredWY = lowTargetWY;
+              bigAvoidClock = true;
+            }
+            if (inMidX && curWY < dangerMaxWY) {
+              steerY += clamp((lowTargetWY - curWY) * 5.2, 1.2, 3.0);
+              bigAvoidClock = true;
+            }
+            if (isPortNow) {
+              // 手机竖屏白天三大鱼自然错层并左右分散（蓝曼龙偏左上安全层、七彩偏右上安全层、神仙在下层开阔区），减少正面投影重叠
+              desiredWY = lowTargetWY;
+              bigAvoidClock = true;
+              if (sp.kind === 'gourami' && nxNow > 0.42) steerX -= clamp((nxNow - 0.36) * 6.0, 0.6, 2.8);
+              else if (sp.kind === 'discus' && nxNow < 0.58) steerX += clamp((0.64 - nxNow) * 6.0, 0.6, 2.8);
+              for (var bi = 0; bi < fish.length; bi++) {
+                var ob = fish[bi];
+                if (!ob || ob === f || ob.leaving) continue;
+                var ok = ob.sp.kind;
+                if (ok !== 'angel' && ok !== 'gourami' && ok !== 'discus') continue;
+                var bdx = (f.x - ob.x) / (W || 390);
+                var bdy = (f.y - ob.y) / (H || 736);
+                if (Math.abs(bdx) < 0.44 && Math.abs(bdy) < 0.24) {
+                  var sxDir = Math.abs(bdx) > 0.04 ? (bdx > 0 ? 1 : -1) : (sp.kind === 'gourami' ? -1 : 1);
+                  steerX += sxDir * (1 - Math.abs(bdx) / 0.44) * 2.8;
+                  steerY += clamp((lowTargetWY - curWY) * 4.5, -1.8, 1.8);
+                }
+              }
+            }
+          }
           var wyErr = desiredWY - curWY;
-          var outOfBand = (f.excursionT <= 0) && (curWY < sp.layerMin + 0.015 || curWY > sp.layerMax - 0.015);
-          var layerGain = outOfBand ? 4.8 : 2.2;
-          steerY += clamp(wyErr * layerGain, -2.2, 2.2);
+          var outOfBand = !bigAvoidClock && (f.excursionT <= 0) && (curWY < sp.layerMin + 0.015 || curWY > sp.layerMax - 0.015);
+          var layerGain = bigAvoidClock ? 4.2 : (outOfBand ? 4.8 : 2.2);
+          steerY += clamp(wyErr * layerGain, -2.4, 2.8);
         }
       }
 
@@ -8499,7 +8652,7 @@ function getPlantGrowK() {
       var topFrac = (fishWaitAwake || f.airGulpState !== 'none' || nearSurfaceSleep) ? 0.032 : (sp.kind === 'angel' || sp.kind === 'discus' ? 0.12 : 0.056);
       var topLim = surfY + Math.max(H * topFrac, 16 * U);
       var bedHereY = subMidY(nxNow) * H;
-      var botFrac = quietHideNow ? 0.016 : ((sp.kind === 'panda') ? 0.024 : (f.asleep ? 0.036 : (sp.kind === 'angel' || sp.kind === 'discus' ? 0.11 : 0.058)));
+      var botFrac = quietHideNow ? 0.016 : ((sp.kind === 'panda') ? 0.024 : (f.asleep ? 0.036 : (sp.kind === 'angel' || sp.kind === 'discus' ? 0.032 : 0.042)));
       var botLim = bedHereY - Math.max(H * botFrac, quietHideNow ? 6 * U : 14 * U);
       var wallForceFace = 0;
 
@@ -8520,16 +8673,36 @@ function getPlantGrowK() {
         steerY -= 0.9 + byB * 2.2;
       }
 
-      // 时钟与日期正前方避让区：不动的鱼不停在这里，经过时钟区的大鱼不停留也不掉头、迅速穿过（<= 4 秒）
+      // 时钟与日期正前方避让区：不动的鱼不停在这里；大鱼无论巡游、等食还是抢食，进入此区一律禁止停留并加速向下方/侧方迅速穿出（<= 4 秒）
       var inClockDateNow = isInClockDateZone(nxNow, curWY);
-      if (inClockDateNow && !f.asleep && !quietHoldSpot && !isFleeing && !hasFoodTarget) {
+      if (inClockDateNow && !f.asleep && !quietHoldSpot && !isFleeing) {
         if (f.state === 'hover') {
           f.state = 'cruise';
           f.stateTimer = Math.max(f.stateTimer, 2.2);
         }
-        // 大鱼经过时钟区时禁止主动反向掉头，顺着当前方向平稳加快通过
-        if (!sp.isSmall && Math.abs(steerX) < 0.6) {
-          steerX = f.facing * 1.1;
+        if (!sp.isSmall) {
+          var isPortClk = (W || 1280) < (H || 720);
+          if (isPortClk) {
+            // 手机竖屏：正在吞气上浮时加速向上、否则坚定下潜穿出时钟/日期带到下方开阔水域
+            if (f.airGulpState === 'ascend') steerY = Math.min(steerY, -3.2);
+            else steerY = Math.max(steerY, 3.2);
+            if (Math.abs(steerX) < 0.8) steerX = f.facing * 1.2;
+          } else {
+            // 电脑横屏：顺势加速向外侧并下潜穿出时钟/日期带
+            var outSign = (nxNow < 0.5) ? -1 : 1;
+            if (!hasFoodTarget) {
+              if (Math.abs(steerX) < 1.8) steerX = f.facing * 2.2;
+            } else {
+              steerX += outSign * 1.6;
+            }
+            if (f.airGulpState === 'none') steerY = Math.max(steerY, 3.4);
+          }
+        }
+      }
+      // 横屏大鱼在左右侧翼较高处准备朝中间时钟区游去时，提前引导下潜绕过时钟与日期
+      if (!f.asleep && !quietHoldSpot && !isFleeing && (sp.kind === 'angel' || sp.kind === 'gourami' || sp.kind === 'discus') && (W || 1280) >= (H || 720)) {
+        if (curWY < 0.78 && ((nxNow <= 0.18 && steerX > 0.2) || (nxNow >= 0.82 && steerX < -0.2))) {
+          steerY = Math.max(steerY, 2.8);
         }
       }
 
@@ -8709,7 +8882,7 @@ function getPlantGrowK() {
 
           var waitRiseBoost = (fishWaitAwake && sp.waitLayer && curWY > f.waitTargetWY + 0.12) ? 1.38 : (fishWaitAwake && sp.waitLayer ? 1.22 : 1.0);
           var sleepReachBoost = (fishWantsSleep && !inSleepLayer) ? 1.45 : (fishWantsSleep ? 0.85 : 1.0);
-          var clockPassBoost = (inClockDateNow && !sp.isSmall && !f.asleep && !quietHoldSpot) ? 1.45 : 1.0;
+          var clockPassBoost = (inClockDateNow && !sp.isSmall && !f.asleep && !quietHoldSpot) ? 2.85 : 1.0;
           var baseBL = sp.baseBL * f.speedTrait * spiritK * waitRiseBoost * sleepReachBoost * clockPassBoost;
           if (f.airGulpState === 'ascend' || f.airGulpState === 'return') {
             f.targetSpeedBL = baseBL * 0.58;
@@ -8733,9 +8906,12 @@ function getPlantGrowK() {
         if (!f.uturn.active) {
           var baseFaceA = f.facing > 0 ? 0 : Math.PI;
           var relA = angleDiff(baseFaceA, desiredHeading);
-          var maxPitchRad = (hasFoodTarget || isFleeing || quietHideNow || f.airGulpState === 'ascend' || (fishWantsSleep && !inSleepLayer)) ? 1.02 : (fishWaitAwake ? 0.84 : 0.48);
+          var isBigExitClock = inClockDateNow && !sp.isSmall && !f.asleep && !quietHoldSpot;
+          var maxPitchRad = isBigExitClock
+            ? 1.15
+            : ((hasFoodTarget || isFleeing || quietHideNow || f.airGulpState === 'ascend' || (fishWantsSleep && !inSleepLayer)) ? 1.02 : (fishWaitAwake ? 0.84 : 0.48));
           var clampedTargetA = wrapAngle(baseFaceA + clamp(relA, -maxPitchRad, maxPitchRad));
-          var turnRate = (f.asleep ? 0.6 : f.state === 'hover' ? 0.9 : (isFleeing ? 11.0 : (fishWantsSleep && !inSleepLayer) ? 5.2 : f.state === 'burst' ? 4.8 : 2.5)) * f.turnTrait;
+          var turnRate = (f.asleep ? 0.6 : f.state === 'hover' ? 0.9 : (isFleeing ? 11.0 : isBigExitClock ? 7.5 : (fishWantsSleep && !inSleepLayer) ? 5.2 : f.state === 'burst' ? 4.8 : 2.5)) * f.turnTrait;
           var prevH = f.heading;
           f.heading = angleLerp(f.heading, clampedTargetA, clamp(turnRate * dtSec, 0, 1));
           var dAng = angleDiff(prevH, f.heading) / Math.max(0.004, dtSec);
@@ -8744,13 +8920,24 @@ function getPlantGrowK() {
           var cosH = Math.cos(f.heading), sinH = Math.sin(f.heading);
           f.vxPxSec = cosH * f.speedBL * Lpx;
           f.vyPxSec = sinH * f.speedBL * Lpx;
+          // 手机竖屏万一大鱼因换气/惊吓/换水进入时钟或日期区，保证足够竖直脱离速率（<=1.5s 穿出联区，3D 渲染俯仰仍限幅 <=16°）
+          if (isBigExitClock && (W || 1280) < (H || 720)) {
+            if (steerY > 0.5) f.vyPxSec = Math.max(f.vyPxSec, (H || 720) * 0.26);
+            else if (steerY < -0.5) f.vyPxSec = Math.min(f.vyPxSec, -(H || 720) * 0.26);
+          }
           if (f.state === 'hover') {
             f.vyPxSec += Math.sin(t * 0.0022 + f.id * 1.9) * 3.5 * U;
           } else if (f.asleep) {
             var holdY = waterYToPx(f.sleepTargetWY, nxNow);
-            var driftCorr = !inSleepLayer ? clamp((holdY - f.y) * 1.2, -24 * U, 24 * U) : 0;
-            f.vyPxSec = Math.sin(t * 0.0011 + f.id * 2.3) * 1.2 * U + driftCorr;
-            f.vxPxSec *= 0.45;
+            if (isPortSleepChk && isBigSleepChk) {
+              var holdX = f.sleepTargetX * (W || 1280);
+              f.vxPxSec = clamp((holdX - f.x) * 1.4, -18 * U, 18 * U) + Math.sin(t * 0.0009 + f.id * 1.7) * 0.8 * U;
+              f.vyPxSec = clamp((holdY - f.y) * 1.4, -18 * U, 18 * U) + Math.sin(t * 0.0011 + f.id * 2.3) * 1.0 * U;
+            } else {
+              var driftCorr = !inSleepLayer ? clamp((holdY - f.y) * 1.2, -24 * U, 24 * U) : 0;
+              f.vyPxSec = Math.sin(t * 0.0011 + f.id * 2.3) * 1.2 * U + driftCorr;
+              f.vxPxSec *= 0.45;
+            }
           }
           // 渲染管线先 scale(facing, 1) 再 rotate(pitch)，向下游(vy>0)恒对应 pitch>0
           var targetPitch = f.asleep
@@ -9052,18 +9239,27 @@ function getPlantGrowK() {
   function spawnFood(count) {
     var surfY = getWaterSurfaceY();
     var nowR = perfNow();
+    var portrait = (W || 1280) < (H || 720);
     var spawned = 0;
     for (var i = 0; i < pellets.length && spawned < count; i++) {
       if (!pellets[i].active) {
         var p = pellets[i];
         p.active = true;
-        p.x = rand(W * 0.16, W * 0.84);
+        if (!portrait) {
+          // 横屏：约 65% 饲料落向最外侧左右水域供大鱼与侧群抢食，约 35% 落向中段供小鱼抢食，避免三条大鱼扎堆堵在时钟日期前
+          var bucket = spawned % 3;
+          if (bucket === 0) p.x = rand(W * 0.07, W * 0.16);
+          else if (bucket === 1) p.x = rand(W * 0.84, W * 0.93);
+          else p.x = rand(W * 0.24, W * 0.76);
+        } else {
+          p.x = rand(W * 0.16, W * 0.84);
+        }
         p.y = surfY + rand(2, 6) * U;
         p.vx = rand(-14, 14) * U;
         p.vyPxSec = rand(62, 88) * U;
         p.r = rand(1.5, 2.4) * U;
         p.phase = 'float';
-        p.floatRem = rand(3.2, 4.7);
+        p.floatRem = portrait ? ((spawned % 2 === 0) ? rand(1.1, 2.0) : rand(2.4, 3.6)) : rand(3.2, 4.7);
         p.wobPh = rand(0, 6.2832);
         p.wobAmp = rand(14, 26) * U;
         p.life = 120;
@@ -9837,6 +10033,7 @@ function getPlantGrowK() {
   syncImportBtn.addEventListener('click', function (e) {
     e.stopPropagation();
     if (importCode(syncIn.value)) {
+      try { window.localStorage.removeItem('tt.tank.undo'); window.localStorage.removeItem('tt.tank.log'); } catch (err) {}
       closeAllOverlays();
       toast('导入成功！鱼缸状态已同步恢复');
     } else {
@@ -10064,9 +10261,9 @@ function getPlantGrowK() {
     return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
   }
 
-  // 自绘点阵字库：5x7 数字/符号 + 7x7 星期汉字（笔画粗细 = 2U，不细于时钟笔画的一半）
+  // 自绘点阵字库：5x7 数字/符号（0 为空心长方框，和 8 一眼分清）+ 13x13 星期汉字（笔画间至少留 1 格空，每格 1U 严格 1/8 格对齐）
   var VFONT = {
-    '0': ['01110','10001','10011','10101','11001','10001','01110'],
+    '0': ['11111','10001','10001','10001','10001','10001','11111'],
     '1': ['00100','01100','00100','00100','00100','00100','01110'],
     '2': ['01110','10001','00001','00110','01000','10000','11111'],
     '3': ['11110','00001','00001','01110','00001','00001','11110'],
@@ -10077,17 +10274,238 @@ function getPlantGrowK() {
     '8': ['01110','10001','10001','01110','10001','10001','01110'],
     '9': ['01110','10001','10001','01111','00001','00010','01100'],
     ':': ['000','010','010','000','010','010','000'],
-    '.': ['00','00','00','00','00','10','10'],
+    '.': ['0','0','0','0','0','1','1'],
     ' ': ['00','00','00','00','00','00','00'],
-    '周': ['1111111','1001001','1011101','1001001','1011101','1010101','1011101'],
-    '日': ['0111110','0100010','0100010','0111110','0100010','0100010','0111110'],
-    '一': ['0000000','0000000','0000000','1111111','0000000','0000000','0000000'],
-    '二': ['0000000','0111110','0000000','0000000','0000000','1111111','0000000'],
-    '三': ['0111110','0000000','0000000','0011100','0000000','0000000','1111111'],
-    '四': ['1111111','1010101','1010101','1010101','1100011','1000001','1111111'],
-    '五': ['1111111','0001000','0001000','0111110','0010010','0010010','1111111'],
-    '六': ['0001000','0001000','1111111','0000000','0010100','0100010','1000001']
+    '周': [
+      '0111111111110',
+      '0100001000010',
+      '0101111111010',
+      '0100001000010',
+      '0101111111010',
+      '0100000000010',
+      '0101111111010',
+      '0101000001010',
+      '0101000001010',
+      '0101111111010',
+      '0100000000010',
+      '1000000000010',
+      '1000000001110'
+    ],
+    '日': [
+      '0011111111100',
+      '0010000000100',
+      '0010000000100',
+      '0010000000100',
+      '0010000000100',
+      '0010000000100',
+      '0011111111100',
+      '0010000000100',
+      '0010000000100',
+      '0010000000100',
+      '0010000000100',
+      '0010000000100',
+      '0011111111100'
+    ],
+    '一': [
+      '0000000000000',
+      '0000000000000',
+      '0000000000000',
+      '0000000000000',
+      '0000000000000',
+      '0000000000000',
+      '1111111111111',
+      '0000000000000',
+      '0000000000000',
+      '0000000000000',
+      '0000000000000',
+      '0000000000000',
+      '0000000000000'
+    ],
+    '二': [
+      '0000000000000',
+      '0000000000000',
+      '0011111111100',
+      '0000000000000',
+      '0000000000000',
+      '0000000000000',
+      '0000000000000',
+      '0000000000000',
+      '0000000000000',
+      '0000000000000',
+      '1111111111111',
+      '0000000000000',
+      '0000000000000'
+    ],
+    '三': [
+      '0000000000000',
+      '0111111111110',
+      '0000000000000',
+      '0000000000000',
+      '0000000000000',
+      '0000000000000',
+      '0011111111100',
+      '0000000000000',
+      '0000000000000',
+      '0000000000000',
+      '0000000000000',
+      '1111111111111',
+      '0000000000000'
+    ],
+    '四': [
+      '0000000000000',
+      '0111111111110',
+      '0100100100010',
+      '0100100100010',
+      '0100100100010',
+      '0100100100010',
+      '0101000100010',
+      '0101000100010',
+      '0101000111010',
+      '0100000000010',
+      '0100000000010',
+      '0111111111110',
+      '0000000000000'
+    ],
+    '五': [
+      '0000000000000',
+      '0111111111110',
+      '0000010000000',
+      '0000010000000',
+      '0000010000000',
+      '0000100000000',
+      '0011111111000',
+      '0000100001000',
+      '0000100001000',
+      '0001000001000',
+      '0001000001000',
+      '1111111111111',
+      '0000000000000'
+    ],
+    '六': [
+      '0000001000000',
+      '0000001000000',
+      '0000000000000',
+      '1111111111111',
+      '0000000000000',
+      '0000100010000',
+      '0000100010000',
+      '0001000001000',
+      '0001000001000',
+      '0010000000100',
+      '0010000000100',
+      '0100000000010',
+      '0100000000010'
+    ]
   };
+  var VDAY66_DIGITS = {
+    '0': ['1111','1001','1001','1001','1001','1111'],
+    '1': ['0110','0010','0010','0010','0010','0111'],
+    '2': ['1111','0001','0111','1000','1000','1111'],
+    '3': ['1111','0001','0111','0001','0001','1111'],
+    '4': ['1001','1001','1111','0001','0001','0001'],
+    '5': ['1111','1000','1111','0001','0001','1111'],
+    '6': ['1111','1000','1111','1001','1001','1111'],
+    '7': ['1111','0001','0010','0100','0100','0100'],
+    '8': ['1111','1001','1111','1001','1001','1111'],
+    '9': ['1111','1001','1111','0001','0001','1111'],
+    '.': ['00','00','00','00','11','11'],
+    '-': ['000','000','111','000','000','000']
+  };
+  var vDay66Canvas = null, vDay66Ctx = null, vDay66Tex = null, vDay66LastDate = '';
+
+  function formatDay66ShortDate(raw) {
+    if (!raw || typeof raw !== 'string') return '';
+    var m = /(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/.exec(raw);
+    if (m) {
+      var mo = (+m[2] < 10 ? '0' : '') + (+m[2]);
+      var da = (+m[3] < 10 ? '0' : '') + (+m[3]);
+      return mo + '.' + da;
+    }
+    var m2 = /(\d{1,2})[-\/.](\d{1,2})/.exec(raw);
+    if (m2) {
+      var mo2 = (+m2[1] < 10 ? '0' : '') + (+m2[1]);
+      var da2 = (+m2[2] < 10 ? '0' : '') + (+m2[2]);
+      return mo2 + '.' + da2;
+    }
+    return '';
+  }
+
+  function resolveDay66DateLabel() {
+    var raw = (sim && sim.day66Date) ? sim.day66Date : '';
+    if (!raw && sim && sim.unlocks) {
+      for (var i = 0; i < sim.unlocks.length; i++) {
+        if (sim.unlocks[i] && sim.unlocks[i].id === 'day66_stone' && sim.unlocks[i].date) {
+          raw = sim.unlocks[i].date;
+          break;
+        }
+      }
+    }
+    if (!raw && sim && sim.eventLog) {
+      for (var j = 0; j < sim.eventLog.length; j++) {
+        if (sim.eventLog[j] && sim.eventLog[j].id === 'day66_stone' && sim.eventLog[j].date) {
+          raw = sim.eventLog[j].date;
+          break;
+        }
+      }
+    }
+    return formatDay66ShortDate(raw) || '66';
+  }
+
+  function paintDay66StoneFront(c, ox, s, bC, hC, lC, dateLabel) {
+    c.fillStyle = bC; c.fillRect(ox, 0, s, s);
+    for (var y = 0; y < s; y++) {
+      for (var x = 0; x < s; x++) {
+        if (((x + y) % 7 === 0) && ((x * 3 + y) % 5 === 1)) { c.fillStyle = hC; c.fillRect(ox + x, y, 1, 1); }
+        else if (((x * 2 + y) % 9 === 2)) { c.fillStyle = lC; c.fillRect(ox + x, y, 1, 1); }
+      }
+    }
+    c.fillStyle = hC; c.fillRect(ox, 0, s, 2);
+    c.fillStyle = lC; c.fillRect(ox, s - 2, s, 2);
+    c.fillStyle = lC; c.fillRect(ox + s - 2, 0, 2, s);
+    c.fillStyle = hC; c.fillRect(ox, 0, 2, s);
+
+    function drawPxStr(str, topY, fg, shadow) {
+      var totalW = 0;
+      for (var i = 0; i < str.length; i++) {
+        var g0 = VDAY66_DIGITS[str[i]];
+        if (!g0) continue;
+        totalW += g0[0].length + (i < str.length - 1 ? 1 : 0);
+      }
+      var curX = ox + Math.floor((s - totalW) * 0.5);
+      for (var ci = 0; ci < str.length; ci++) {
+        var g = VDAY66_DIGITS[str[ci]];
+        if (!g) continue;
+        for (var ry = 0; ry < g.length; ry++) {
+          for (var rx = 0; rx < g[ry].length; rx++) {
+            if (g[ry][rx] === '1') {
+              c.fillStyle = shadow;
+              c.fillRect(curX + rx + 1, topY + ry + 1, 1, 1);
+              c.fillStyle = fg;
+              c.fillRect(curX + rx, topY + ry, 1, 1);
+            }
+          }
+        }
+        curX += g[0].length + 1;
+      }
+    }
+
+    // 上半刻「66」，中间刻浅槽，下半刻第 66 天真实月日（如 02.24）
+    drawPxStr('66', 5, VPAL.C0, VPAL.R3);
+    c.fillStyle = VPAL.R3; c.fillRect(ox + 4, 14, s - 8, 1);
+    c.fillStyle = hC;      c.fillRect(ox + 4, 15, s - 8, 1);
+    var lbl = (dateLabel && dateLabel.indexOf('.') >= 0) ? dateLabel : '--.--';
+    drawPxStr(lbl, 19, VPAL.C0, VPAL.R3);
+  }
+
+  function updateDay66StoneTexture(force) {
+    if (!vDay66Ctx || !vDay66Tex) return;
+    var lbl = resolveDay66DateLabel();
+    if (!force && lbl === vDay66LastDate) return;
+    vDay66LastDate = lbl;
+    var s = 32;
+    paintDay66StoneFront(vDay66Ctx, s, s, VPAL.R1, VPAL.R0, VPAL.R2, lbl);
+    vDay66Tex.needsUpdate = true;
+  }
 
   var VMAT = null;
   var VMAT_ROLE = {};
@@ -10216,21 +10634,14 @@ function getPlantGrowK() {
     reg('ROCK_D', 'env', makeVAtlasMat(VPAL.R2, VPAL.R1, VPAL.R3, 3));
     reg('WOOD',   'env', makeVAtlasMat(VPAL.D1, VPAL.D0, VPAL.D2, 4));
     reg('AIRSTONE','env',makeVAtlasMat(VPAL.R0, VPAL.FSLV, VPAL.R2, 2));
-    reg('DAY66',  'env', makeVAtlasMat(VPAL.R1, VPAL.R0, VPAL.R2, 3, function (c, ox, s, bC, hC, lC) {
-      // 66 天纪念石刻纹（用 16x16 贴图刻出像素 "66" 与日期横线）
-      c.fillStyle = bC; c.fillRect(ox, 0, s, s);
-      c.fillStyle = hC; c.fillRect(ox, 0, s, 1);
-      c.fillStyle = lC; c.fillRect(ox, s - 1, s, 1);
-      c.fillStyle = VPAL.C1;
-      // 像素 66
-      c.fillRect(ox + 2, 3, 4, 1); c.fillRect(ox + 2, 4, 1, 5); c.fillRect(ox + 2, 6, 4, 1);
-      c.fillRect(ox + 5, 7, 1, 2); c.fillRect(ox + 2, 8, 4, 1);
-      c.fillRect(ox + 9, 3, 4, 1); c.fillRect(ox + 9, 4, 1, 5); c.fillRect(ox + 9, 6, 4, 1);
-      c.fillRect(ox + 12, 7, 1, 2); c.fillRect(ox + 9, 8, 4, 1);
-      // 底部刻日期条纹
-      c.fillStyle = VPAL.R3; c.fillRect(ox + 2, 11, 12, 1);
-      c.fillStyle = VPAL.C0; c.fillRect(ox + 3, 12, 3, 1); c.fillRect(ox + 7, 12, 2, 1); c.fillRect(ox + 10, 12, 3, 1);
-    }, 16));
+    var day66Mat = makeVAtlasMat(VPAL.R1, VPAL.R0, VPAL.R2, 3, function (c, ox, s, bC, hC, lC) {
+      vDay66Canvas = c.canvas;
+      vDay66Ctx = c;
+      paintDay66StoneFront(c, ox, s, bC, hC, lC, '--.--');
+    }, 32);
+    vDay66Tex = day66Mat.map;
+    vDay66LastDate = '';
+    reg('DAY66',  'env', day66Mat);
 
     // 水草与浮叶/浮萍/花/铁皇冠
     reg('P_EMER',  'plant', makeVAtlasMat(VPAL.P1, VPAL.P0, VPAL.P2, 5));
@@ -10532,6 +10943,8 @@ function getPlantGrowK() {
 
   function buildVoxelTankScene() {
     clearTankSceneGroup();
+    vLastClockKey = '';
+    lastTintKey = '';
     vSceneGroup = new THREE.Group();
     vScene.add(vSceneGroup);
 
@@ -10552,8 +10965,8 @@ function getPlantGrowK() {
       var sideBi = Math.min(4, bi + 1);
       for (var x = -halfW; x < halfW; x++) {
         var nearClock = portrait
-          ? (Math.abs(x + 0.5) <= 5.5 && y >= 10 && y <= 19)
-          : (Math.abs(x + 0.5) <= 9.5 && y >= 5 && y <= 13);
+          ? (Math.abs(x + 0.5) <= 5.5 && y >= 11 && y <= 19)
+          : (Math.abs(x + 0.5) <= 9.5 && y >= 6 && y <= 14);
         var useDot = !nearClock && ((vHash2(x + 100, y + 50, 73) % 100) < 20);
         (useDot ? wallDot : wallClean)[bands[bi]].push([x + 0.5, y + 0.5, -halfD - 0.5, 1, 1, 1]);
       }
@@ -10633,11 +11046,11 @@ function getPlantGrowK() {
       }
     }
 
-    // 66 天刻字纪念石（放在前中沙床显眼且不遮主石的位置）
+    // 66 天刻字纪念石（放在前中沙床显眼且不遮主石的位置，尺寸严格 1/8 格整数倍）
     var d66X = portrait ? (0.8 * flipX) : (2.2 * flipX);
     var d66Z = 2.6;
-    var d66Y = vSandHeightAt(Math.floor(d66X), Math.floor(d66Z)) + 0.5;
-    var day66List = [[d66X, d66Y, d66Z, 1.5, 1.0, 1.0]];
+    var d66Y = vSandHeightAt(Math.floor(d66X), Math.floor(d66Z)) + 0.5625;
+    var day66List = [[d66X, d66Y, d66Z, 1.75, 1.125, 1.0]];
 
     // 气泡石位置跟随底本 scene.airstone
     var airNX = (scene && scene.airstone) ? scene.airstone.x : 0.82;
@@ -10671,6 +11084,7 @@ function getPlantGrowK() {
       }
     }
     vSurfMesh = new THREE.InstancedMesh(VBOX_U, VMAT.WS, vSurfItems.length);
+    vSurfMesh.frustumCulled = false;
     vSceneGroup.add(vSurfMesh);
 
     // 5. 五种叶形立体水草（红宫廷草按 37 天解锁显示，水草开花按 3 天解锁显示）
@@ -10724,8 +11138,8 @@ function getPlantGrowK() {
       }
     }
     var broadDefs = !portrait
-      ? [[-13.0, 0.8, 0.4], [-10.2, 1.8, 1.3], [-5.5, 2.4, 2.1], [7.2, 1.2, 0.8], [12.0, 1.4, 2.4]]
-      : [[-4.2, 0.8, 0.4], [3.8, 1.0, 1.4]];
+      ? [[-13.0, 0.8, 0.4], [-10.2, 1.8, 1.3], [-5.5, 2.4, 2.1], [7.2, 1.2, 0.8], [12.0, 1.4, 2.4], [-12.2, 4.45, 1.9]]
+      : [[-4.2, 0.8, 0.4], [3.8, 1.0, 1.4], [-4.4, 4.45, 1.9]];
     var bFans = [
       { dx: -0.625, dy: 0.75, dz: 0.125, tz:  0.58, len: 11 },
       { dx: -0.250, dy: 1.00, dz: 0.250, tz:  0.26, len: 13 },
@@ -10760,6 +11174,7 @@ function getPlantGrowK() {
     function mkP(arr, mat, kind) {
       var im = new THREE.InstancedMesh(VBOX_U, mat, Math.max(1, arr.length));
       im.count = arr.length;
+      im.frustumCulled = false;
       vSceneGroup.add(im);
       vPlantPacks.push({ im: im, arr: arr, kind: kind });
       return im;
@@ -10773,6 +11188,7 @@ function getPlantGrowK() {
     // 3 天解锁：水草开花小花朵（每朵 3 个 1/8 格组成小花瓣）
     vBloomMesh = new THREE.InstancedMesh(VBOX_U, VMAT.FLOWER_P, Math.max(1, vBloomItems.length * 3));
     vBloomMesh.count = 0;
+    vBloomMesh.frustumCulled = false;
     vSceneGroup.add(vBloomMesh);
 
     // 80 天解锁：水面大浮叶（4 片写实方块睡莲叶）
@@ -10784,56 +11200,71 @@ function getPlantGrowK() {
     }
     vFloatLeafMesh = new THREE.InstancedMesh(VBOX_U, VMAT.P_FLOAT, Math.max(1, vFloatLeafItems.length * 4));
     vFloatLeafMesh.count = 0;
+    vFloatLeafMesh.frustumCulled = false;
     vSceneGroup.add(vFloatLeafMesh);
 
     // 每周浮萍 + 小白花（最多 36 片）
     vDuckMesh = new THREE.InstancedMesh(VBOX_U, VMAT.P_DUCK, 72);
     vDuckMesh.count = 0;
+    vDuckMesh.frustumCulled = false;
     vSceneGroup.add(vDuckMesh);
     vDuckFlowerMesh = new THREE.InstancedMesh(VBOX_U, VMAT.FLOWER_W, 36);
     vDuckFlowerMesh.count = 0;
+    vDuckFlowerMesh.frustumCulled = false;
     vSceneGroup.add(vDuckFlowerMesh);
 
-    // 3D 点阵时钟 + 秒进度条 + 日期星期（容量足够含汉字）
-    vClockMesh = new THREE.InstancedMesh(VBOX_U, VMAT.CLK, 200);
+    // 3D 点阵时钟 + 秒进度条 + 日期星期（扩大容量并关闭视锥剔除，杜绝重建或首帧 count=0 缓存空包围球导致消失）
+    vClockMesh = new THREE.InstancedMesh(VBOX_U, VMAT.CLK, 256);
     vClockMesh.count = 0;
+    vClockMesh.frustumCulled = false;
     vSceneGroup.add(vClockMesh);
     vClockBarBg = new THREE.InstancedMesh(VBOX_U, VMAT.W3, 1);
+    vClockBarBg.frustumCulled = false;
     vSceneGroup.add(vClockBarBg);
     vClockBar = new THREE.InstancedMesh(VBOX_U, VMAT.CLK_BAR, 1);
+    vClockBar.frustumCulled = false;
     vSceneGroup.add(vClockBar);
-    vDateMesh = new THREE.InstancedMesh(VBOX_U, VMAT.CLK_BAR, 420);
+    vDateMesh = new THREE.InstancedMesh(VBOX_U, VMAT.CLK_BAR, 640);
     vDateMesh.count = 0;
+    vDateMesh.frustumCulled = false;
     vSceneGroup.add(vDateMesh);
 
     // 实时对象池粒子网格（气泡、饲料、换水水柱、水花、悬浮微粒、12小场景特效）
     vBubbleMesh = new THREE.InstancedMesh(VBOX_U, VMAT.BUB, MAX_BUBBLES);
     vBubbleMesh.count = 0;
+    vBubbleMesh.frustumCulled = false;
     vSceneGroup.add(vBubbleMesh);
     vPelletMesh = new THREE.InstancedMesh(VBOX_U, VMAT.PELLET, 64);
     vPelletMesh.count = 0;
+    vPelletMesh.frustumCulled = false;
     vSceneGroup.add(vPelletMesh);
     vPourMesh = new THREE.InstancedMesh(VBOX_U, VMAT.POUR, 24);
     vPourMesh.count = 0;
+    vPourMesh.frustumCulled = false;
     vSceneGroup.add(vPourMesh);
     vSplashMesh = new THREE.InstancedMesh(VBOX_U, VMAT.POUR, 64);
     vSplashMesh.count = 0;
+    vSplashMesh.frustumCulled = false;
     vSceneGroup.add(vSplashMesh);
     vMoteMesh = new THREE.InstancedMesh(VBOX_U, VMAT.CLK_BAR, 64);
     vMoteMesh.count = 0;
+    vMoteMesh.frustumCulled = false;
     vSceneGroup.add(vMoteMesh);
     vMiniMesh = new THREE.InstancedMesh(VBOX_U, VMAT.BUB, 96);
     vMiniMesh.count = 0;
+    vMiniMesh.frustumCulled = false;
     vSceneGroup.add(vMiniMesh);
     vMiniAltMesh = new THREE.InstancedMesh(VBOX_U, VMAT.P_LIME, 48);
     vMiniAltMesh.count = 0;
+    vMiniAltMesh.frustumCulled = false;
     vSceneGroup.add(vMiniAltMesh);
   }
 
   /* =========================================================================
      10 种立体鱼骨架工厂（全部 BoxGeometry + 1/8 格对齐 + 独立不暗眼睛 + 零断缝腹丝）
      ========================================================================= */
-  var vFishRigs = {};   // map fish.id -> rig
+  var vFishRigs = {};   // map unique rig key -> rig（不直接依赖可能撞车的 f.id）
+  var vFishRigSeq = 0;
   var vShrimpRigs = [];
   var vSnailRigs = [];
   var vRigRootGroup = null;
@@ -11166,18 +11597,23 @@ function getPlantGrowK() {
     return { root: root, parts: parts };
   }
 
+  // 三条大鱼专属前后深度带（带宽均大于各自转身 90°+最大摆尾+30°俯仰的最大包络厚度，保证 3D 绝对 0 互穿）
+  var BIG_FISH_Z_BAND = {
+    discus:  { base: -3.70, min: -3.85, max: -3.55 },
+    gourami: { base:  0.00, min: -0.10, max:  0.10 },
+    angel:   { base:  3.70, min:  3.55, max:  3.85 }
+  };
+
   function getSpeciesBaseZ(kind, id) {
+    if (BIG_FISH_Z_BAND[kind]) return BIG_FISH_Z_BAND[kind].base;
     var slot = Math.abs(id || 0);
-    if (kind === 'angel')    return  3.0 + (slot % 2) * 0.4;
-    if (kind === 'discus')   return -3.2;
-    if (kind === 'gourami')  return -1.6;
-    if (kind === 'guppy')    return  2.2 + (slot % 2) * 0.5;
-    if (kind === 'panda')    return  3.8;
-    if (kind === 'neon')     return [-0.9, 0.0, 0.9, 1.6][slot % 4];
-    if (kind === 'zebra')    return [-0.8, 0.4, 1.4][slot % 3];
-    if (kind === 'cherry')   return [-1.0, 0.6][slot % 2];
-    if (kind === 'rasbora')  return [-0.4, 1.0][slot % 2];
-    if (kind === 'cardinal') return [-1.2, 0.0, 1.2][slot % 3];
+    if (kind === 'guppy')    return  2.0 + (slot % 2) * 0.4;
+    if (kind === 'panda')    return  2.4;
+    if (kind === 'neon')     return [-2.2, -1.5, 1.7, 2.2][slot % 4];
+    if (kind === 'zebra')    return [-1.8, 1.8, 2.3][slot % 3];
+    if (kind === 'cherry')   return [-2.0, 1.9][slot % 2];
+    if (kind === 'rasbora')  return [-1.6, 2.1][slot % 2];
+    if (kind === 'cardinal') return [-2.1, -1.4, 1.9][slot % 3];
     return 0;
   }
 
@@ -11186,25 +11622,30 @@ function getPlantGrowK() {
       vRigRootGroup = new THREE.Group();
       vScene.add(vRigRootGroup);
     }
-    var aliveIds = {};
+    var aliveKeys = {};
     for (var i = 0; i < fish.length; i++) {
       var f = fish[i];
       if (!f) continue;
-      aliveIds[f.id] = true;
-      var rig = vFishRigs[f.id];
+      if (!f._vRigKey) f._vRigKey = 'r_' + (++vFishRigSeq);
+      var rKey = f._vRigKey;
+      aliveKeys[rKey] = true;
+      var rig = vFishRigs[rKey];
       if (!rig || rig.kind !== f.sp.kind) {
         if (rig) vRigRootGroup.remove(rig.root);
         rig = buildFishRig(f.sp.kind);
+        rig.fishId = f.id;
         rig.zCur = getSpeciesBaseZ(f.sp.kind, f.id);
-        vFishRigs[f.id] = rig;
+        vFishRigs[rKey] = rig;
         vRigRootGroup.add(rig.root);
+      } else {
+        rig.fishId = f.id;
       }
     }
-    var oldIds = Object.keys(vFishRigs);
-    for (var k = 0; k < oldIds.length; k++) {
-      if (!aliveIds[oldIds[k]]) {
-        vRigRootGroup.remove(vFishRigs[oldIds[k]].root);
-        delete vFishRigs[oldIds[k]];
+    var oldKeys = Object.keys(vFishRigs);
+    for (var k = 0; k < oldKeys.length; k++) {
+      if (!aliveKeys[oldKeys[k]]) {
+        vRigRootGroup.remove(vFishRigs[oldKeys[k]].root);
+        delete vFishRigs[oldKeys[k]];
       }
     }
     // 同步虾（含 59 天小虾）与螺
@@ -11278,15 +11719,15 @@ function getPlantGrowK() {
       totalCols += g0[0].length + (i < str.length - 1 ? 1 : 0);
     }
     var x0 = -totalCols * cell * 0.5;
-    var y0 = V_PORTRAIT ? 17.6 : 12.1;
-    var z0 = -V_TANK_D * 0.5 + 0.125;
+    var y0 = V_PORTRAIT ? 18.2 : 13.0;
+    var z0 = -V_TANK_D * 0.5 + 0.25;
     var idx = 0, cx = x0;
     for (var ci = 0; ci < str.length; ci++) {
       var ch = str[ci], g = VFONT[ch];
       if (!g) { cx += 4 * cell; continue; }
       for (var ry = 0; ry < g.length; ry++) {
         for (var rx = 0; rx < g[ry].length; rx++) {
-          if (g[ry][rx] !== '1' || idx >= 200) continue;
+          if (g[ry][rx] !== '1' || idx >= 256) continue;
           vTmpP.set(cx + rx * cell + cell * 0.5, y0 - ry * cell, z0);
           vTmpQ.identity();
           vTmpS.set(cellUnits, cellUnits, 2);
@@ -11322,33 +11763,36 @@ function getPlantGrowK() {
       }
     }
 
-    // 日期 + 星期点阵（笔画粗细 2U：PC 4U 的 50%，手机 3U 的 66.7%，严格不细于时钟笔画的一半！）
+    // 日期 + 星期点阵（5x7 数字按 2U 格、13x13 汉字按 1U 格严格 1/8 格对齐，行高齐平 14U/13U）
     if (vDateMesh) {
-      var dUnits = 2;
-      var dCell = dUnits * VU;
-      var gapCol = V_PORTRAIT ? 0.5 : 1.0;
-      var dCols = 0;
+      var gapUnits = V_PORTRAIT ? 1.5 : 2.0;
+      var totalDateUnits = 0;
       for (var di = 0; di < dStr.length; di++) {
         var dg0 = VFONT[dStr[di]] || VFONT[' '];
-        dCols += dg0[0].length + (di < dStr.length - 1 ? gapCol : 0);
+        var cu0 = dg0.length >= 11 ? 1 : 2;
+        totalDateUnits += dg0[0].length * cu0 + (di < dStr.length - 1 ? gapUnits : 0);
       }
-      var dx0 = -dCols * dCell * 0.5;
-      var dy0 = barY - 0.60;
+      var dx0 = -totalDateUnits * VU * 0.5;
+      var dy0 = barY - 0.55;
       var dIdx = 0, dcx = dx0;
       for (var dci = 0; dci < dStr.length; dci++) {
         var dch = dStr[dci], dg = VFONT[dch];
         if (!dg) continue;
+        var cUnits = dg.length >= 11 ? 1 : 2;
+        var cSize = cUnits * VU;
+        // 5x7@2U 占 14U（顶到中心 1U..13U），13x13@1U 占 13U（垂直居中对齐）
+        var topCenterY = dy0 - (dg.length >= 11 ? 0.5 * VU : 1.0 * VU);
         for (var dry = 0; dry < dg.length; dry++) {
           for (var drx = 0; drx < dg[dry].length; drx++) {
-            if (dg[dry][drx] !== '1' || dIdx >= 420) continue;
-            vTmpP.set(dcx + drx * dCell + dCell * 0.5, dy0 - dry * dCell, z0);
+            if (dg[dry][drx] !== '1' || dIdx >= 640) continue;
+            vTmpP.set(dcx + drx * cSize + cSize * 0.5, topCenterY - dry * cSize, z0);
             vTmpQ.identity();
-            vTmpS.set(dUnits, dUnits, 1);
+            vTmpS.set(cUnits, cUnits, 1);
             vTmpM.compose(vTmpP, vTmpQ, vTmpS);
             vDateMesh.setMatrixAt(dIdx++, vTmpM);
           }
         }
-        dcx += (dg[0].length + gapCol) * dCell;
+        dcx += (dg[0].length * cUnits + gapUnits) * VU;
       }
       vDateMesh.count = dIdx;
       vDateMesh.instanceMatrix.needsUpdate = true;
@@ -11374,7 +11818,10 @@ function getPlantGrowK() {
 
     if (vRedStemMesh) vRedStemMesh.visible = hasRedStem;
     if (vMossMesh)    vMossMesh.visible = hasMoss;
-    if (vDay66Mesh)   vDay66Mesh.visible = hasDay66;
+    if (vDay66Mesh) {
+      vDay66Mesh.visible = hasDay66;
+      if (hasDay66) updateDay66StoneTexture(false);
+    }
     if (vFernMesh)    vFernMesh.visible = hasFern;
     if (vWoodMesh)    vWoodMesh.visible = hasWood365;
 
@@ -11485,15 +11932,17 @@ function getPlantGrowK() {
       vBubbleMesh.count = bCnt; vBubbleMesh.instanceMatrix.needsUpdate = true;
     }
 
-    // 8. 饲料颗粒（同步底层 pellets[]）
+    // 8. 饲料颗粒（同步底层 pellets[]，按三条大鱼前后深度带分散落点 [-3.70, 0.0, +3.70]）
     if (vPelletMesh) {
       var pCnt = 0, wSafe2 = W || 1280, hSafe2 = H || 720;
+      var pelletLaneZs = [-3.70, 0.0, 3.70];
       for (var pi = 0; pi < pellets.length && pCnt < 64; pi++) {
         var pe = pellets[pi];
         if (!pe.active) continue;
         var px3 = (pe.x / wSafe2 - 0.5) * (V_TANK_W - 2.4);
         var py3 = clamp((1 - pe.y / hSafe2) * (V_TANK_H - 2.0) + 1.0, 1.25, surfY3D);
-        vTmpP.set(px3, py3, 1.0 + ((pi % 5) - 2) * 0.6);
+        var pz3 = pelletLaneZs[pi % 3] + (((pi >> 2) % 3) - 1) * 0.12;
+        vTmpP.set(px3, py3, pz3);
         vTmpQ.identity(); vTmpS.set(1, 1, 1);
         vTmpM.compose(vTmpP, vTmpQ, vTmpS);
         vPelletMesh.setMatrixAt(pCnt++, vTmpM);
@@ -11648,6 +12097,52 @@ function getPlantGrowK() {
     vMiniAltMesh.count = c2; vMiniAltMesh.instanceMatrix.needsUpdate = true;
   }
 
+  var vSnailSurfaceAudit = [];
+
+  // 14 天不打卡时的 3D 掩体后半露藏身点（每条鱼藏在真实石头或水草后方露出一半，绝不挡时钟，大鱼仍严格留在各自深度带）
+  function getVoxelQuietHidePose(f, smallSlot, tSec) {
+    var kind = f.sp.kind;
+    var focusSide = (scene && scene.focusSide) ? scene.focusSide : -1;
+    var flipX = (focusSide > 0) ? -1 : 1;
+    var wobX = Math.sin(tSec * 1.1 + f.id * 1.7) * 0.08;
+    var wobY = Math.sin(tSec * 1.4 + f.id * 2.1) * 0.08;
+    if (!V_PORTRAIT) {
+      if (kind === 'angel')   return { x: -10.5 + wobX, y: 3.6 + wobY, z:  3.70, face:  1 }; // 前景左宽叶草(-12.2,z=4.45)后半露
+      if (kind === 'gourami') return { x:   5.9 + wobX, y: 3.1 + wobY, z:  0.00, face: -1 }; // 中景右宽叶草(7.2,z=1.2)后半露
+      if (kind === 'discus')  return { x: -5.4 * flipX + wobX, y: 4.5 + wobY, z: -3.70, face: flipX }; // 主青龙石(-8,z=-2)后上肩半露
+      if (kind === 'panda')   return { x:  10.7 + wobX, y: 1.85 + wobY * 0.4, z: 0.75, face: -1 }; // 右宽叶草(12.0,z=1.4)后贴底半露
+      if (kind === 'guppy')   return { x:  11.4 + wobX, y: 6.4 + wobY, z: -5.05, face: -1 }; // 右高草(12.6,z=-4.8)后中上层半露
+      var smallSpots = [
+        { x: -9.1,  y: 3.3, z:  1.15, face:  1 }, // 左宽叶草(-10.2,z=1.8)后半露
+        { x: -10.7, y: 6.2, z: -4.95, face:  1 }, // 左高草(-11.8,z=-4.4)后半露
+        { x:  10.1, y: 5.2, z: -4.95, face: -1 }, // 右高草(11.2,z=-4.4)后半露
+        { x: -4.5,  y: 3.1, z:  1.75, face:  1 }, // 左中宽叶草(-5.5,z=2.4)后半露
+        { x: -11.9, y: 8.0, z: -5.05, face:  1 }, // 左高草上段后半露
+        { x:  11.6, y: 7.8, z: -5.05, face: -1 }, // 右高草上段后半露
+        { x: -8.6,  y: 5.0, z: -4.65, face:  1 }, // 左有茎草(-9.6,z=-4.2)后半露
+        { x:  6.4,  y: 5.6, z: -4.65, face: -1 }  // 右有茎草(7.5,z=-4.2)后半露
+      ];
+      var sp0 = smallSpots[smallSlot % smallSpots.length];
+      return { x: sp0.x + wobX, y: sp0.y + wobY, z: sp0.z, face: sp0.face };
+    } else {
+      if (kind === 'angel')   return { x: -3.0 + wobX, y: 3.5 + wobY, z:  3.70, face:  1 }; // 前景左宽叶草(-4.4,z=4.45)后半露
+      if (kind === 'gourami') return { x:  2.4 + wobX, y: 3.2 + wobY, z:  0.00, face: -1 }; // 右宽叶草(3.8,z=1.0)后半露
+      if (kind === 'discus')  return { x: -1.6 * flipX + wobX, y: 4.4 + wobY, z: -3.70, face: flipX }; // 主石后上肩半露
+      if (kind === 'panda')   return { x:  2.7 + wobX, y: 1.85 + wobY * 0.4, z: 0.45, face: -1 }; // 右宽叶草后贴底半露
+      if (kind === 'guppy')   return { x:  3.2 + wobX, y: 7.2 + wobY, z: -4.20, face: -1 }; // 右高草后半露
+      var pSpots = [
+        { x: -3.1, y: 3.4, z:  0.25, face:  1 },
+        { x: -3.4, y: 6.4, z: -4.15, face:  1 },
+        { x:  3.1, y: 5.6, z: -4.15, face: -1 },
+        { x: -3.5, y: 8.6, z: -4.25, face:  1 },
+        { x:  3.3, y: 8.8, z: -4.25, face: -1 },
+        { x: -2.6, y: 5.2, z: -3.80, face:  1 }
+      ];
+      var p0 = pSpots[smallSlot % pSpots.length];
+      return { x: p0.x + wobX, y: p0.y + wobY, z: p0.z, face: p0.face };
+    }
+  }
+
   /* ---------- 同步底本鱼群、虾、螺位置姿态到 3D 立体方块骨架 ---------- */
   function syncVoxelActors(tSec, dtSec) {
     syncVoxelRoster();
@@ -11656,40 +12151,62 @@ function getPlantGrowK() {
     var wSafe = W || 1280, hSafe = H || 720;
     var surfY3D = getVoxelWaterSurfaceY();
     var berried = !!(sim && sim.activeEvents && sim.activeEvents.shrimp_eggs);
+    var quietHide3D = (quietBlend > 0.55) && !(comebackAnimUntilMs && perfNow() < comebackAnimUntilMs);
     var activeFishList = [];
+    var smallHideIdx = 0;
 
     // 1. 将底本 fish[] 的 (x, y, facing, uturn, pitch, tailPhase, curTailAmp, asleep, hideBehindBg) 映射到 3D 缸内
     for (var i = 0; i < fish.length; i++) {
       var f = fish[i];
       if (!f) continue;
-      var rig = vFishRigs[f.id];
+      var rig = f._vRigKey ? vFishRigs[f._vRigKey] : null;
       if (!rig) continue;
+
+      var kind = f.sp.kind;
+      var bigBand = BIG_FISH_Z_BAND[kind] || null;
+      var isSmallHide = !bigBand && kind !== 'panda' && kind !== 'guppy';
+      var mySmallSlot = isSmallHide ? (smallHideIdx++) : 0;
 
       var nx = clamp(f.x / wSafe, 0.04, 0.96);
       var ny = clamp(f.y / hSafe, 0.04, 0.96);
       var wx = (nx - 0.5) * (V_TANK_W - 2.6);
-      var minY3 = vSandHeightAt(Math.floor(wx), Math.floor(rig.zCur)) + (f.sp.kind === 'panda' ? 0.55 : (f.sp.isSmall ? 0.85 : 1.75));
+      var minY3 = vSandHeightAt(Math.floor(wx), Math.floor(rig.zCur)) + (kind === 'panda' ? 0.55 : (f.sp.isSmall ? 0.85 : 1.75));
       var maxY3 = Math.max(minY3 + 0.5, surfY3D - (f.sp.isSmall ? 0.55 : 1.45));
       var wy = clamp((1 - ny) * (V_TANK_H - 1.8) + 0.9, minY3, maxY3);
-
-      // 目标 Z 泳道：平时按品种错开防穿插；14 天不打卡躲藏时若 behindBg 则缩到水草后层半露
-      var targetZ = f.hideBehindBg ? -4.1 : getSpeciesBaseZ(f.sp.kind, f.id);
-      if (f.sp.kind === 'gourami' && quietBlend > 0.55) targetZ = -0.2; // 蓝曼龙躲在左侧中景叶丛后方，露出 40%~65%
-      rig.zCur += (targetZ - rig.zCur) * clamp(dtSec * 3.5, 0, 1);
-
-      rig.root.position.set(wx, wy, rig.zCur);
-
-      // 平滑朝向与弧形掉头
       var yaw = f.facing > 0 ? 0 : Math.PI;
+      var utScale = 1.0;
+
       if (f.uturn && f.uturn.active) {
         var utP = clamp(f.uturn.elapsed / Math.max(0.01, f.uturn.duration), 0, 1);
         var sm = utP * utP * (3 - 2 * utP);
         var fromY = f.uturn.fromFacing > 0 ? 0 : Math.PI;
         var toY = f.uturn.toFacing > 0 ? 0 : Math.PI;
         yaw = lerp(fromY, toY, sm);
+        utScale = 1.0 - Math.sin(utP * Math.PI) * 0.65;
       }
+
+      var targetZ = bigBand ? bigBand.base : (f.hideBehindBg ? -4.85 : getSpeciesBaseZ(kind, f.id));
+
+      // 14 天不打卡时，每条鱼躲到真实 3D 石头或水草后方露出一半（清醒态生效，大鱼仍保持专属深度带 0 互穿）
+      if (quietHide3D && !f.asleep && !f.leaving) {
+        var hp = getVoxelQuietHidePose(f, mySmallSlot, tSec);
+        wx = hp.x;
+        wy = clamp(hp.y, minY3 * 0.85, maxY3);
+        targetZ = hp.z;
+        yaw = hp.face > 0 ? 0 : Math.PI;
+      }
+
+      if (bigBand) {
+        rig.zCur = clamp(rig.zCur + (targetZ - rig.zCur) * clamp(dtSec * 6.0, 0, 1), bigBand.min, bigBand.max);
+      } else {
+        rig.zCur += (targetZ - rig.zCur) * clamp(dtSec * 3.5, 0, 1);
+      }
+
+      rig.root.position.set(wx, wy, rig.zCur);
+      rig.root.rotation.x = 0;
       rig.root.rotation.y = yaw;
-      rig.root.rotation.z = clamp(-f.pitch * 0.55, -0.28, 0.28);
+      // 严格限制俯仰角（<= 16.04°，远低于 30° 上限，杜绝抢食翻倒）
+      rig.root.rotation.z = quietHide3D ? 0 : clamp(-f.pitch * 0.55 * utScale, -0.28, 0.28);
 
       // 4 节摆尾波（直接读取底本 tailPhase 与 curTailAmp，睡着时极微弱，游动时丝滑连贯）
       var amp = clamp(f.curTailAmp * 2.2, 0.03, 0.42);
@@ -11699,33 +12216,52 @@ function getPlantGrowK() {
       rig.seg3.rotation.y = Math.sin(ph - 1.44) * amp * 0.78;
       rig.tail.rotation.y = Math.sin(ph - 2.16) * amp * 1.15;
 
-      activeFishList.push({ f: f, rig: rig, wx: wx, wy: wy });
+      activeFishList.push({ f: f, rig: rig, wx: wx, wy: wy, bigBand: bigBand });
     }
 
-    // 2. 多轮 Z 轴硬分离保护（确保大鱼与任意鱼交错经过时 3D 包围盒 0 穿插）
+    // 2. 多轮 Z 轴硬分离保护（大鱼绝不被推出各自专属深度带；小鱼避让大鱼时仅移动小鱼，保证大鱼两两 0 互穿）
     for (var zPass = 0; zPass < 3; zPass++) {
       for (var a = 0; a < activeFishList.length; a++) {
         for (var b = a + 1; b < activeFishList.length; b++) {
           var fa = activeFishList[a], fb = activeFishList[b];
+          // 不同品种的大鱼已有互不重叠的固定深度带，无需互推
+          if (fa.bigBand && fb.bigBand && fa.f.sp.kind !== fb.f.sp.kind) continue;
           var dx = Math.abs(fa.wx - fb.wx), dy = Math.abs(fa.wy - fb.wy);
           var radX = (fa.f.sp.isSmall ? 1.45 : 2.55) + (fb.f.sp.isSmall ? 1.45 : 2.55);
           var radY = (fa.f.sp.isSmall ? 0.95 : 2.25) + (fb.f.sp.isSmall ? 0.95 : 2.25);
           if (dx < radX && dy < radY) {
             var dz = fa.rig.root.position.z - fb.rig.root.position.z;
-            var minDz = (fa.f.sp.isSmall && fb.f.sp.isSmall) ? 1.05 : 1.55;
+            var minDz = (fa.f.sp.isSmall && fb.f.sp.isSmall) ? 1.05 : 1.75;
             if (Math.abs(dz) < minDz) {
               var pushSign = (dz >= 0) ? 1 : -1;
               if (Math.abs(dz) < 0.01) pushSign = (fa.f.id > fb.f.id) ? 1 : -1;
-              var push = (minDz - Math.abs(dz)) * 0.55;
-              fa.rig.root.position.z = clamp(fa.rig.root.position.z + pushSign * push, -4.7, 4.7);
-              fb.rig.root.position.z = clamp(fb.rig.root.position.z - pushSign * push, -4.7, 4.7);
+              var need = (minDz - Math.abs(dz));
+              if (fa.bigBand && !fb.bigBand) {
+                fb.rig.root.position.z = clamp(fb.rig.root.position.z - pushSign * need * 0.95, -5.0, 5.0);
+              } else if (!fa.bigBand && fb.bigBand) {
+                fa.rig.root.position.z = clamp(fa.rig.root.position.z + pushSign * need * 0.95, -5.0, 5.0);
+              } else {
+                var halfP = need * 0.55;
+                var aMin = fa.bigBand ? fa.bigBand.min : -5.0, aMax = fa.bigBand ? fa.bigBand.max : 5.0;
+                var bMin = fb.bigBand ? fb.bigBand.min : -5.0, bMax = fb.bigBand ? fb.bigBand.max : 5.0;
+                fa.rig.root.position.z = clamp(fa.rig.root.position.z + pushSign * halfP, aMin, aMax);
+                fb.rig.root.position.z = clamp(fb.rig.root.position.z - pushSign * halfP, bMin, bMax);
+              }
             }
           }
         }
       }
     }
 
-    // 3. 同步樱花虾（成年 + 59 天小虾）与螺
+    // 2.5 最终大鱼深度带硬锁断言（物理保证三条大鱼 Z 永远落在各自互不重叠的安全带内，绝不被任何逻辑推出）
+    for (var bfLock = 0; bfLock < activeFishList.length; bfLock++) {
+      var bItem = activeFishList[bfLock];
+      if (bItem.bigBand) {
+        bItem.rig.root.position.z = clamp(bItem.rig.root.position.z, bItem.bigBand.min, bItem.bigBand.max);
+      }
+    }
+
+    // 3. 同步樱花虾（成年 + 59 天小虾）与螺（螺只在沙面、青龙石顶面和左右侧玻璃上，绝不悬在水中间）
     for (var si = 0; si < shrimps.length; si++) {
       var s = shrimps[si], sRig = vShrimpRigs[si];
       if (!s || !sRig) continue;
@@ -11735,23 +12271,47 @@ function getPlantGrowK() {
       sRig.root.position.set(sx3, sy3, sz3);
       sRig.root.rotation.y = s.dir > 0 ? 0 : Math.PI;
     }
+    var snFocusSide = (scene && scene.focusSide) ? scene.focusSide : -1;
+    var snFlipX = (snFocusSide > 0) ? -1 : 1;
+    vSnailSurfaceAudit = [];
     for (var ni = 0; ni < snails.length; ni++) {
       var sn = snails[ni], nRig = vSnailRigs[ni];
       if (!sn || !nRig) continue;
-      var snx3 = (sn.x - 0.5) * (V_TANK_W - 2.4);
-      var snz3 = sn.onGlass ? (-V_TANK_D * 0.5 + 0.45) : 4.2;
-      var sny3 = sn.onGlass ? clamp((1 - sn.y) * (V_TANK_H - 2.0) + 1.0, 2.0, surfY3D - 0.8) : vSandHeightAt(Math.floor(snx3), Math.floor(snz3));
-      // 平时壁螺避让时钟与日期正前方（除 snail_glass 小场景外）
-      if (sn.onGlass && !(activeMiniScene && activeMiniScene.active && activeMiniScene.id === 'snail_glass')) {
-        var clkHalfX = V_PORTRAIT ? 4.8 : 7.8;
-        var clkMinY = V_PORTRAIT ? 10.5 : 6.0;
-        var clkMaxY = V_PORTRAIT ? 18.2 : 12.6;
-        if (Math.abs(snx3) < clkHalfX && sny3 > clkMinY && sny3 < clkMaxY) {
-          sny3 = clkMinY - 0.6;
-        }
+      var snx3, sny3, snz3, surfTag = 'sand';
+      if (ni === 0 || !sn.onGlass) {
+        // 沙面螺：稳稳贴在前景沙顶面爬行
+        snx3 = (sn.x - 0.5) * (V_TANK_W - 3.2);
+        snz3 = 3.9;
+        sny3 = vSandHeightAt(Math.floor(snx3), Math.floor(snz3));
+        nRig.root.position.set(snx3, sny3, snz3);
+        nRig.root.rotation.set(0, sn.vx >= 0 ? 0 : Math.PI, 0);
+        surfTag = 'sand';
+      } else if (ni === 1) {
+        // 石面螺：严格贴附在主青龙石顶面缓慢移动（横屏 (-8,5,-2) 顶面 y=6.0；竖屏 (-3,4,-2) 顶面 y=5.0）
+        var rockCenterX = (V_PORTRAIT ? -2.5 : -7.5) * snFlipX;
+        var rockTopY = V_PORTRAIT ? 5.0 : 6.0;
+        var rockStep = Math.sin(tSec * 0.08 + ni) * 0.25;
+        snx3 = rockCenterX + rockStep;
+        snz3 = -1.5;
+        sny3 = rockTopY;
+        nRig.root.position.set(snx3, sny3, snz3);
+        nRig.root.rotation.set(0, Math.cos(tSec * 0.08 + ni) >= 0 ? 0 : Math.PI, 0);
+        surfTag = 'rock';
+      } else {
+        // 侧玻璃螺：腹足严格贴附右侧（或奇偶左侧）前玻璃竖框内壁爬行，一眼看清贴壁绝不悬空
+        var onRightWall = (ni % 2 === 0);
+        snx3 = onRightWall ? (V_TANK_W * 0.5 - 0.02) : (-V_TANK_W * 0.5 + 0.02);
+        snz3 = 4.6 + clamp((sn.x - 0.5) * 1.4, -0.5, 0.7);
+        var wallSandY = vSandHeightAt(onRightWall ? (V_TANK_W * 0.5 - 1) : (-V_TANK_W * 0.5), Math.floor(snz3));
+        sny3 = clamp((1 - sn.y) * (V_TANK_H - 5.5) + 2.8, wallSandY + 0.7, surfY3D - 1.8);
+        nRig.root.position.set(snx3, sny3, snz3);
+        nRig.root.rotation.set(0, 0, onRightWall ? (Math.PI * 0.5) : (-Math.PI * 0.5));
+        surfTag = onRightWall ? 'right_glass' : 'left_glass';
       }
-      nRig.root.position.set(snx3, sny3, snz3);
-      nRig.root.rotation.y = sn.vx >= 0 ? 0 : Math.PI;
+      vSnailSurfaceAudit.push({
+        surface: surfTag,
+        pos: [Math.round(snx3 * 1000) / 1000, Math.round(sny3 * 1000) / 1000, Math.round(snz3 * 1000) / 1000]
+      });
     }
 
     // 4. 一次性写入全部预分配 InstancedMesh（0 GPU 新建）
@@ -11802,8 +12362,18 @@ function getPlantGrowK() {
       vLastClockKey = '';
     }
     var asp = vw / vh;
-    voxelRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, P.dprCap));
-    voxelRenderer.setSize(vw, vh, false);
+    if (isFastLowDraw && !closeupKind) {
+      var fastW = 320;
+      var fastH = Math.max(180, Math.round(fastW / Math.max(0.25, asp)));
+      voxelRenderer.setPixelRatio(1);
+      voxelRenderer.setSize(fastW, fastH, false);
+    } else {
+      var dpr = Math.min(window.devicePixelRatio || 1, P.dprCap);
+      var cap = Math.sqrt(P.pixels / Math.max(1, vw * vh));
+      var rs = Math.max(0.5, Math.min(dpr, cap));
+      voxelRenderer.setPixelRatio(rs);
+      voxelRenderer.setSize(vw, vh, false);
+    }
     vCamera.aspect = asp;
     if (closeupKind) {
       vCamera.fov = 22;
@@ -11837,7 +12407,7 @@ function getPlantGrowK() {
     if (Q.fallback2d === '1' || typeof THREE === 'undefined') return false;
     try {
       var useAA = (Q.aa !== '0') && (P.aa !== false);
-      voxelRenderer = new THREE.WebGLRenderer({ antialias: useAA, powerPreference: 'high-performance' });
+      voxelRenderer = new THREE.WebGLRenderer({ antialias: useAA, powerPreference: 'high-performance', preserveDrawingBuffer: Q.embed === '1' });
       if (!voxelRenderer || !voxelRenderer.domElement) return false;
       voxelRenderer.outputColorSpace = THREE.SRGBColorSpace;
       vGlCanvas = voxelRenderer.domElement;
@@ -11873,6 +12443,7 @@ function getPlantGrowK() {
         if (vGlCanvas) vGlCanvas.style.display = 'block';
         vLastClockKey = '';
         lastTintKey = '';
+        vLastFastRenderMs = 0;
         updateVoxelCamera(W, H);
       }, false);
 
@@ -11894,8 +12465,16 @@ function getPlantGrowK() {
 
   function renderVoxelFrame(now, tMs, dt, dtSecReal, nowR) {
     if (!voxelActive || voxelContextLost || !voxelRenderer) return false;
+    if (isFastLowDraw && !closeupKind) {
+      if (vLastFastRenderMs > 0 && (nowR - vLastFastRenderMs) < 500) {
+        return true;
+      }
+      vLastFastRenderMs = nowR;
+    }
     if (scene && vBuiltSeed && scene.seed !== vBuiltSeed) {
       buildVoxelTankScene();
+      vLastClockKey = '';
+      lastTintKey = '';
     }
     var tSec = tMs * 0.001;
     updateVoxelLightingTint(nowR);
@@ -11992,11 +12571,13 @@ function getPlantGrowK() {
         }
       }
     });
-    // 检测当前帧鱼间 3D 包围盒穿插
-    var boxes = [], ids = Object.keys(vFishRigs);
+    // 检测当前帧鱼间 3D 包围盒穿插 + 三条大鱼精确包围盒与俯仰角
+    var boxes = [], bigFish = [], ids = Object.keys(vFishRigs);
     var p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3(), corner = new THREE.Vector3();
+    var rp = new THREE.Vector3(), rq = new THREE.Quaternion(), rs = new THREE.Vector3(), fwd = new THREE.Vector3();
     for (var k = 0; k < ids.length; k++) {
       var rig = vFishRigs[ids[k]], box = new THREE.Box3();
+      rig.root.updateMatrixWorld(true);
       for (var pi = 0; pi < rig.parts.length; pi++) {
         var it = rig.parts[pi];
         it.node.matrixWorld.decompose(p, q, s);
@@ -12007,6 +12588,21 @@ function getPlantGrowK() {
         }
       }
       boxes.push({ kind: rig.kind, id: ids[k], box: box });
+      if (rig.kind === 'angel' || rig.kind === 'gourami' || rig.kind === 'discus') {
+        rig.root.matrixWorld.decompose(rp, rq, rs);
+        fwd.set(1, 0, 0).applyQuaternion(rq);
+        var upVec = new THREE.Vector3(0, 1, 0).applyQuaternion(rq);
+        var pitchDeg = Math.round(Math.asin(clamp(fwd.y, -1, 1)) * (180 / Math.PI) * 100) / 100;
+        var tiltDeg = Math.round(Math.max(Math.abs(Math.asin(clamp(fwd.y, -1, 1))), Math.acos(clamp(upVec.y, -1, 1))) * (180 / Math.PI) * 100) / 100;
+        bigFish.push({
+          kind: rig.kind,
+          id: typeof rig.fishId === 'number' ? rig.fishId : Number(ids[k]),
+          min: [Math.round(box.min.x * 10000) / 10000, Math.round(box.min.y * 10000) / 10000, Math.round(box.min.z * 10000) / 10000],
+          max: [Math.round(box.max.x * 10000) / 10000, Math.round(box.max.y * 10000) / 10000, Math.round(box.max.z * 10000) / 10000],
+          pitchDeg: pitchDeg,
+          tiltDeg: tiltDeg
+        });
+      }
     }
     var interHits = [];
     for (var i2 = 0; i2 < boxes.length; i2++) {
@@ -12014,6 +12610,89 @@ function getPlantGrowK() {
         if (boxes[i2].box.intersectsBox(boxes[j2].box)) {
           interHits.push(boxes[i2].kind + '#' + boxes[i2].id + '-' + boxes[j2].kind + '#' + boxes[j2].id);
         }
+      }
+    }
+    var bigFishOverlaps = 0, bigFishMaxPitchDeg = 0, bigFishMaxTiltDeg = 0;
+    for (var bf1 = 0; bf1 < bigFish.length; bf1++) {
+      var ap = Math.abs(bigFish[bf1].pitchDeg);
+      if (ap > bigFishMaxPitchDeg) bigFishMaxPitchDeg = ap;
+      if (bigFish[bf1].tiltDeg > bigFishMaxTiltDeg) bigFishMaxTiltDeg = bigFish[bf1].tiltDeg;
+      for (var bf2 = bf1 + 1; bf2 < bigFish.length; bf2++) {
+        var aMin = bigFish[bf1].min, aMax = bigFish[bf1].max;
+        var bMin = bigFish[bf2].min, bMax = bigFish[bf2].max;
+        if (aMin[0] < bMax[0] && aMax[0] > bMin[0] &&
+            aMin[1] < bMax[1] && aMax[1] > bMin[1] &&
+            aMin[2] < bMax[2] && aMax[2] > bMin[2]) {
+          bigFishOverlaps++;
+        }
+      }
+    }
+    // 按屏幕 NDC 投影外框统计大鱼是否遮挡整行时钟或整行日期（与复核探针口径完全一致），并输出屏幕像素矩形与静止鱼压字检测
+    var clockHit = [], dateHit = [], bigFishScreen = [], bigFishScreenOverlaps = [], staticFishHitText = [];
+    if (vCamera && vClockMesh && vDateMesh) {
+      vCamera.updateMatrixWorld();
+      var pv = new THREE.Vector3(), pm = new THREE.Matrix4();
+      var cssW = W || 1280, cssH = H || 720;
+      function projMeshRect(M) {
+        var r = [1e9, 1e9, -1e9, -1e9];
+        for (var mi = 0; mi < M.count; mi++) {
+          M.getMatrixAt(mi, pm);
+          pv.setFromMatrixPosition(pm).applyMatrix4(M.matrixWorld).project(vCamera);
+          if (pv.x < r[0]) r[0] = pv.x;
+          if (pv.y < r[1]) r[1] = pv.y;
+          if (pv.x > r[2]) r[2] = pv.x;
+          if (pv.y > r[3]) r[3] = pv.y;
+        }
+        return r;
+      }
+      function projBoxNdc(bMin, bMax) {
+        var r = [1e9, 1e9, -1e9, -1e9];
+        for (var ci = 0; ci < 8; ci++) {
+          pv.set(ci & 1 ? bMin[0] : bMax[0], ci & 2 ? bMin[1] : bMax[1], ci & 4 ? bMin[2] : bMax[2]).project(vCamera);
+          if (pv.x < r[0]) r[0] = pv.x;
+          if (pv.y < r[1]) r[1] = pv.y;
+          if (pv.x > r[2]) r[2] = pv.x;
+          if (pv.y > r[3]) r[3] = pv.y;
+        }
+        return r;
+      }
+      var clkRect = projMeshRect(vClockMesh);
+      var dateRect = projMeshRect(vDateMesh);
+      for (var bi = 0; bi < bigFish.length; bi++) {
+        var bf = bigFish[bi], br = projBoxNdc(bf.min, bf.max);
+        if (vClockMesh.count > 0 && br[0] < clkRect[2] && br[2] > clkRect[0] && br[1] < clkRect[3] && br[3] > clkRect[1]) clockHit.push(bf.kind);
+        if (vDateMesh.count > 0 && br[0] < dateRect[2] && br[2] > dateRect[0] && br[1] < dateRect[3] && br[3] > dateRect[1]) dateHit.push(bf.kind);
+        bigFishScreen.push({
+          kind: bf.kind,
+          id: bf.id,
+          rect: [
+            Math.round((br[0] + 1) * 0.5 * cssW * 10) / 10,
+            Math.round((1 - br[3]) * 0.5 * cssH * 10) / 10,
+            Math.round((br[2] + 1) * 0.5 * cssW * 10) / 10,
+            Math.round((1 - br[1]) * 0.5 * cssH * 10) / 10
+          ]
+        });
+      }
+      for (var s1 = 0; s1 < bigFishScreen.length; s1++) {
+        for (var s2 = s1 + 1; s2 < bigFishScreen.length; s2++) {
+          var ra = bigFishScreen[s1].rect, rb = bigFishScreen[s2].rect;
+          var ow = Math.max(0, Math.min(ra[2], rb[2]) - Math.max(ra[0], rb[0]));
+          var oh = Math.max(0, Math.min(ra[3], rb[3]) - Math.max(ra[1], rb[1]));
+          var area = Math.round(ow * oh * 10) / 10;
+          if (area > 0) bigFishScreenOverlaps.push({ pair: bigFishScreen[s1].kind + '-' + bigFishScreen[s2].kind, areaPx: area });
+        }
+      }
+      var boxByRigKey = {};
+      for (var bk = 0; bk < boxes.length; bk++) boxByRigKey[boxes[bk].id] = boxes[bk].box;
+      for (var fi2 = 0; fi2 < fish.length; fi2++) {
+        var ff = fish[fi2];
+        if (!ff || ff.leaving || !(ff.asleep || ff.state === 'sleep' || ff.state === 'hover')) continue;
+        var fb = ff._vRigKey ? boxByRigKey[ff._vRigKey] : null;
+        if (!fb) continue;
+        var fr = projBoxNdc([fb.min.x, fb.min.y, fb.min.z], [fb.max.x, fb.max.y, fb.max.z]);
+        var hC = vClockMesh.count > 0 && fr[0] < clkRect[2] && fr[2] > clkRect[0] && fr[1] < clkRect[3] && fr[3] > clkRect[1];
+        var hD = vDateMesh.count > 0 && fr[0] < dateRect[2] && fr[2] > dateRect[0] && fr[1] < dateRect[3] && fr[3] > dateRect[1];
+        if (hC || hD) staticFishHitText.push({ kind: ff.sp.kind, id: ff.id, state: ff.state, hitClock: hC, hitDate: hD });
       }
     }
     return {
@@ -12029,6 +12708,20 @@ function getPlantGrowK() {
       textures: voxelRenderer.info.memory.textures,
       interOverlaps: interHits.length,
       interHitList: interHits,
+      bigFish: bigFish,
+      bigFishOverlaps: bigFishOverlaps,
+      bigFishMaxPitchDeg: bigFishMaxPitchDeg,
+      bigFishMaxTiltDeg: bigFishMaxTiltDeg,
+      clockHit: clockHit,
+      dateHit: dateHit,
+      bigFishScreen: bigFishScreen,
+      bigFishScreenOverlaps: bigFishScreenOverlaps,
+      staticFishHitText: staticFishHitText,
+      clockInstances: vClockMesh ? vClockMesh.count : 0,
+      dateInstances: vDateMesh ? vDateMesh.count : 0,
+      day66Label: vDay66LastDate,
+      snails: vSnailSurfaceAudit,
+      fastLowDraw: !!isFastLowDraw,
       antialias: !!voxelRenderer.getContextAttributes().antialias,
       unlocksVisible: {
         bloom: !!(vBloomMesh && vBloomMesh.count > 0),
@@ -12064,30 +12757,39 @@ function getPlantGrowK() {
   }
 
   function draw2DMatrixStr(c, str, cx, topY, cellPx, col) {
-    var totalCols = 0;
+    var totalPx = 0;
+    var gapPx = Math.max(2, Math.round(cellPx));
     for (var i = 0; i < str.length; i++) {
       var g0 = VFONT[str[i]] || VFONT[' '];
-      totalCols += g0[0].length + (i < str.length - 1 ? 1 : 0);
+      var sc0 = g0.length >= 11 ? Math.max(1, Math.round(cellPx * 0.5)) : cellPx;
+      totalPx += g0[0].length * sc0 + (i < str.length - 1 ? gapPx : 0);
     }
-    var x0 = Math.round(cx - totalCols * cellPx * 0.5);
+    var x0 = Math.round(cx - totalPx * 0.5);
     c.fillStyle = col;
     var curX = x0;
+    var baseH = 7 * cellPx;
     for (var ci = 0; ci < str.length; ci++) {
       var g = VFONT[str[ci]];
       if (!g) { curX += 4 * cellPx; continue; }
+      var sc = g.length >= 11 ? Math.max(1, Math.round(cellPx * 0.5)) : cellPx;
+      var yOff = Math.round((baseH - g.length * sc) * 0.5);
       for (var ry = 0; ry < g.length; ry++) {
         for (var rx = 0; rx < g[ry].length; rx++) {
           if (g[ry][rx] === '1') {
-            c.fillRect(curX + rx * cellPx, Math.round(topY + ry * cellPx), cellPx, cellPx);
+            c.fillRect(curX + rx * sc, Math.round(topY + yOff + ry * sc), sc, sc);
           }
         }
       }
-      curX += (g[0].length + 1) * cellPx;
+      curX += g[0].length * sc + gapPx;
     }
-    return totalCols * cellPx;
+    return totalPx;
   }
 
   function renderFallback2D(now, tMs) {
+    if (isFastLowDraw && !closeupKind) {
+      if (vLastFastRenderMs > 0 && (tMs - vLastFastRenderMs) < 500) return;
+      vLastFastRenderMs = tMs;
+    }
     var c = ensureFallback2DCtx();
     if (!c || !W || !H) return;
     var pw = canvas.width, ph = canvas.height;
@@ -12326,6 +13028,11 @@ function getPlantGrowK() {
     window.__fx = { play: playApp, water: startWaterChange, save: saveState };
     wakeIdleUI();
     if (Q.menu === '1') openMenu();
+    // 启动时立刻同步绘制首帧（含时钟与日期），避免首帧 RAF 前截图缺失时钟
+    var bootNowR = perfNow();
+    var bootGameDate = new Date(sim.gameTime);
+    updateLight(bootGameDate, 1, bootNowR);
+    render(bootGameDate, bootNowR, 1, 0.016, bootNowR);
     raf(frame);
   }
 
