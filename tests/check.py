@@ -429,7 +429,6 @@ with sync_playwright() as p:
     s1=int(time.mktime((2026,12,5,9,55,0,0,0,0))*1000); e1=int(time.mktime((2026,12,5,11,0,0,0,0,0))*1000)
     seed(pg,{'v':4,'items':None,'days':{'2026-12-04':{'u':1,'e':[{'id':'z','k':'sleep','s':s0,'e':e0+15*60000}]},'2026-12-05':{'u':1,'e':[{'id':'y','k':'sleep','s':s1,'e':e1}]}}})
     pg.reload(); pg.wait_for_timeout(400); pg.click('.tabs button:nth-child(2)'); pg.wait_for_timeout(300)
-    pg.locator('.nav .round').first.click(); pg.wait_for_timeout(300)
     pg.locator('.row.entry',has_text='睡觉').first.click(); pg.wait_for_timeout(450)
     pg.click('#overlay .btn.primary'); pg.wait_for_timeout(450)
     es=entries(pg); ok(len(es)==1 and es[0]['s']==s0 and es[0]['e']==e1,'two touching 睡觉 become one on save',es)
