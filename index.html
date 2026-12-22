@@ -435,7 +435,7 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 (function(){var r=document.documentElement,f=parseFloat(getComputedStyle(r).fontSize)||17;if(f>24)r.style.fontSize='24px';else if(f<15)r.style.fontSize='15px';})();
 (function(){
 'use strict';
-var APP_VERSION='2.2.1 · 2026-12-22';
+var APP_VERSION='2.2.2 · 2026-12-22';
 var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=4,PRE2='tt.v1.pre2';
 /* dark enough that white text on a filled tile stays readable */
 /* each activity colour is a pair: the first is used for marks in charts, the pair makes a gradient on the
@@ -2883,7 +2883,7 @@ function homeScreen(){try{return navigator.standalone===true||matchMedia('(displ
 var updateReady=null;
 function seenUpdate(id){try{return sessionStorage.getItem('tt.seen')===String(id);}catch(err){return false;}}
 function applyUpdate(){
-  if(!updateReady||closing||!quiet()||mic.on||mic.busy||aiBusy)return;
+  if(!updateReady||closing||!quiet()||mic.on||mic.busy||aiBusy||aiDraft.trim())return; /* a sentence he has not sent yet would be lost */
   try{var t=+sessionStorage.getItem('tt.reload')||0;if(Date.now()-t<8000)return;sessionStorage.setItem('tt.reload',String(Date.now()));sessionStorage.setItem('tt.seen',String(updateReady));}catch(err){}
   updateReady=null;location.reload();
 }

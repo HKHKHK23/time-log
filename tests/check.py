@@ -1039,6 +1039,11 @@ with sync_playwright() as p:
     ctx,pg,rl=at(12,DAY(),[NIGHT,('misc',8.2,10.4),('course',10.4,11.6),('fun',11.6,None)]); ok('起床流程' not in tx(pg,'#swap-next')+tx(pg,'#plan-list') and '起床流程' in tx(pg,'#passed'),'after studying the morning routine is not next',(tx(pg,'#swap-next'),tx(pg,'#passed'),tx(pg,'#plan-list')))
     pg.click('#passed-no'); go(pg,300); ok('起床流程' in tx(pg,'#plan-list') and '起床流程' not in tx(pg,'#swap-next') and not any(r['done'] for r in rl.rows),'kept: in the list, still not next'); bye(ctx,pg,'24 morning over')
     ctx,pg,rl=at(9,DAY(),[NIGHT,('misc',8.2,None)]); ok('起床流程' in tx(pg,'#hero')+tx(pg,'#swap-next')+tx(pg,'#plan-list') and pg.locator('#passed').count()==0,'in the morning it is there as before',tx(pg,'main')); bye(ctx,pg,'24 morning')
+    # 2.2.2: a sentence typed but not sent is not lost to a new version; once it is gone the update comes
+    ctx,pg,rl=at(11,DAY(done=(1,)),[NIGHT],pre={'tt.relayorder':'1'},init="Object.defineProperty(document,'hidden',{configurable:true,get:()=>window.__h===true});"); src=open(os.path.join(os.getcwd(),'index.html'),encoding='utf-8').read(); src=re.sub(r"APP_VERSION='[^']+'","APP_VERSION='9'",src,count=1)
+    pg.route(lambda u:'127.0.0.1' in u and 'icon' not in u and 'manifest' not in u,lambda rt:rt.fulfill(body=src,content_type='text/html; charset=utf-8')); back="window.__h=true;document.dispatchEvent(new Event('visibilitychange'));window.__h=false;document.dispatchEvent(new Event('visibilitychange'))"; is9=lambda: "APP_VERSION='9'" in pg.content()
+    pg.fill('#ai-text','晚饭晚点'); pg.evaluate("document.activeElement.blur()"); go(pg,65000); pg.evaluate(back); go(pg,1500); ok(not is9() and pg.input_value('#ai-text')=='晚饭晚点','typed, not sent: no reload')
+    pg.fill('#ai-text',''); pg.evaluate("document.activeElement.blur()"); go(pg,65000); pg.evaluate(back); go(pg,1500); pg.wait_for_timeout(500); ok(is9(),'emptied: the new version comes'); bye(ctx,pg,'24 draft')
     # small phone, dark
     ctx,pg,rl=at(12.8,DAY(GP,done=(1,2,3)),[NIGHT,('life',11.8,None)],size=(320,640)); ok(pg.evaluate("document.documentElement.scrollWidth<=innerWidth"),'320 px: nothing sticks out'); bye(ctx,pg,'24 small')
 
