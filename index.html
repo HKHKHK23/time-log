@@ -497,7 +497,7 @@ var items=DEFAULT_ITEMS.map(function(x){return Object.assign({},x);}), itemsU=0;
 var entries=[], dayU={}, savedSig={};
 var lastBackup=0, importData=null, askState=true;
 var lastRaw=null, saveFailed=false, loadErr=false, confirmSnap=-1;
-var view='now', lastView=null, dayKey=null, statMode='day', statKey=null, rangeA=null, rangeB=null, textMode=null;
+var view='now', lastView=null, shownDay=null, dayKey=null, statMode='day', statKey=null, rangeA=null, rangeB=null, textMode=null;
 var planOpen=null, editing=null, checkin=null, sheetShown=false, closing=false, exporting=null, syncEdit=false, itemEdit=null, snapView=false, confirmDel=false, exportText=null, shareText=null, toastTimer=null;
 
 /* ---------- time helpers ---------- */
@@ -2040,10 +2040,12 @@ function chainActs(now,r){
 function chainTitle(on,r){return on?(isBed(on)?'洗澡':shortName(on)):itemOf(r.k).name;}
 function whoRow(k,ic,title,sub){return el('div',{class:'who'},chip(k,'l',ic),el('div',{class:'whot'},el('div',{class:'name',id:'now-name',text:title}),el('div',{class:'since',text:sub})));}
 function noteLine(row,text){return el('button',{class:'pline',type:'button',id:'plan-line','aria-label':text+'，看这件事的做法',onclick:function(){openPlan(row.id);}},el('span',null,text,icon(ICONS.chev)));}
+/* the big clock counts from here, drawn and ticking alike */
+function heroFrom(now,r){var on=chain()&&!planOld(now)?chainOn(now,r):null;return on?begunFrom(on,r):r.s;}
 function chainHero(now,r,idle){
   var on=chainOn(now,r),y=chainNext(now,on),h=el('section',{class:'hero',id:'hero'}),clock=el('div',{class:'clock',id:'clock'}),note;
   if(r){
-    var t=on?begunFrom(on,r):r.s,est=on&&!isBed(on)?estText(on):'';
+    var t=heroFrom(now,r),est=on&&!isBed(on)?estText(on):'';
     h.classList.add('live');
     h.appendChild(whoRow(r.k,on?(isBed(on)?'shower':slotIcon(on.name)):null,chainTitle(on,r),hm(t)+' 开始'+(est?' · '+est:'')+(r.n?' · '+r.n:'')));
     paintClock(clock,now-t);h.appendChild(clock);
@@ -2658,13 +2660,13 @@ function editSheet(){
     line.textContent=isNaN(sp.s)||(!f.live&&isNaN(sp.e))?'':dayWord(sp.s,now)+' '+hm(sp.s)+' → '+(f.live?'现在':dayWord(sp.e,now)+' '+hm(sp.e))+'，共 '+durText((f.live?now:sp.e)-sp.s);
   }
   if(line){nightLine();st.addEventListener('input',nightLine);if(en)en.addEventListener('input',nightLine);}
-  /* 时长 in minutes: start + 时长 gives the end; moving the end changes 时长; the three always agree */
+  /* 时长 in minutes: moving the start or the end changes 时长, only 时长 moves the end: an end he did not touch stays put, and so
+     does the stretch after it */
   var du=f.live||f.clock?null:el('input',{id:'f-dur',type:'number',inputmode:'numeric',min:'1',step:'1',value:''});
   function durSync(){var a=fromInput(st.value),b=fromInput(en.value);du.value=!isNaN(a)&&!isNaN(b)&&b>a?String(Math.round((b-a)/60000)):'';}
   if(du){
     durSync();
-    st.addEventListener('input',function(){var a=fromInput(st.value),m=parseInt(du.value,10);if(!isNaN(a)&&m>0)en.value=toInput(a+m*60000);else durSync();});
-    en.addEventListener('input',durSync);
+    st.addEventListener('input',durSync);en.addEventListener('input',durSync);
     du.addEventListener('input',function(){var a=fromInput(st.value),m=parseInt(du.value,10);if(!isNaN(a)&&m>0&&m<=24*60)en.value=toInput(a+m*60000);});
   }
   var del=f.id?el('button',{class:'btn danger del',type:'button',text:'删除这一段',onclick:function(){deleteEdit();}}):null;
@@ -2839,7 +2841,8 @@ function closeSheet(after){
 }
 function render(){
   var now=Date.now(),m=document.getElementById('main'),top=m.scrollTop,changed=view!==lastView;
-  if(!dayKey)dayKey=dkey(now);if(!statKey)statKey=dkey(now);
+  /* a page still on today when the day turns goes along with it */
+  var today=dkey(now);if(!dayKey||dayKey===shownDay)dayKey=today;if(!statKey||statKey===shownDay)statKey=today;shownDay=today;
   m.textContent='';
   var nodes=view==='now'?viewNow(now):view==='log'?viewLog(now):view==='stats'?viewStats(now):viewSetup();
   nodes.forEach(function(n){m.appendChild(n);});
@@ -2853,7 +2856,7 @@ function render(){
 }
 function tick(){
   var now=Date.now(),r=running(),c=document.getElementById('clock'),idle=idleSince(now);
-  if(c)paintClock(c,r?now-r.s:idle?now-idle:0);
+  if(c)paintClock(c,r?now-heroFrom(now,r):idle?now-idle:0);
 }
 /* nothing is redrawn or reloaded under a sheet, the settings page, or a field that is being typed in or picked from */
 function quiet(){var f=document.activeElement;return !planOpen&&!editing&&!checkin&&!exporting&&!syncEdit&&!itemEdit&&!snapView&&!pickOpen&&view!=='setup'&&!(f&&/^(INPUT|SELECT|TEXTAREA)$/.test(f.tagName));}

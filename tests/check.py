@@ -1021,6 +1021,18 @@ with sync_playwright() as p:
     ctx,pg,rl=at(10.5,DAY(done=(1,)),[NIGHT,('course',10,None)]); 
     for x in rl.rows: x['end']=x['end'] or I(int(datetime.datetime.fromisoformat(x['start']).timestamp()*1000)+18*10**5)
     pg.goto(BASE); go(pg,1500); ok(pg.locator('#strip').count()==1 and tx(pg,'.phead h2')=='接下来','way back: end times in the plan',tx(pg,'main')); bye(ctx,pg,'24 back')
+    # the clock of the second one ticks from its own start, not from that of the record
+    ctx,pg,rl=at(20,DAY(done=(1,3,4,5,6)),[NIGHT,('course',19.5,None)]); pg.locator('#plan-extra .prow').first.click(); go(pg,400); pg.click('#plan-sheet .do'); go(pg)
+    pg.clock.run_for(5000); go(pg); ok(tx(pg,'#clock').replace('\n','').startswith('0:00'),'the second one: its clock starts at zero and stays there',tx(pg,'#clock')); bye(ctx,pg,'24 clock')
+    # 修改这一段: 开始 alone moves neither the end nor the stretch after it; 时长 does move the end
+    for to,h in (('14:32',14.53),('13:52',13.87)):
+        ctx,pg,rl=at(20,DAY(done=(1,)),[NIGHT,('gym',14.2,18),('life',18,19)]); pg.click('.tabs button:nth-child(2)'); go(pg); pg.locator('.row.entry',has_text='运动').click(); go(pg,400)
+        d=pg.input_value('#f-start')[:11]; e=pg.input_value('#f-end'); pg.fill('#f-start',d+to); go(pg,100); ok(pg.input_value('#f-end')==e and pg.input_value('#f-dur')==str(1080-int(to[:2])*60-int(to[3:])),'开始 '+to+': the end stays, 时长 follows',(pg.input_value('#f-end'),pg.input_value('#f-dur')))
+        pg.click('#overlay .btn.primary'); go(pg); ok([(k,round(a,2),b) for k,a,b in E(pg)[1:]]==[('gym',h,18),('life',18,19)],'saved: the next one is where it was',E(pg)); bye(ctx,pg,'24 start '+to)
+    ctx,pg,rl=at(20,DAY(done=(1,)),[NIGHT,('gym',14.2,18)]); pg.click('.tabs button:nth-child(2)'); go(pg); pg.locator('.row.entry',has_text='运动').click(); go(pg,400); pg.fill('#f-dur','60'); go(pg,100); ok(pg.input_value('#f-end').endswith('T15:12'),'时长 moves the end',pg.input_value('#f-end')); bye(ctx,pg,'24 duration')
+    # left open over night: 记录 goes along to the new day, a day he turned to stays
+    ctx,pg,rl=at(23.5,DAY(done=(1,)),[NIGHT]); pg.click('.tabs button:nth-child(2)'); go(pg); a=tx(pg,'main .nav'); pg.clock.run_for(9*3600000); go(pg); ok('今天' in a and '今天' in tx(pg,'main .nav') and tx(pg,'main .nav')!=a,'next morning: 记录 shows the new day',(a,tx(pg,'main .nav')))
+    pg.locator('.nav .round').first.click(); go(pg); a=tx(pg,'main .nav'); pg.clock.run_for(3*60000); go(pg); ok('今天' not in a and tx(pg,'main .nav')==a,'the day before stays when chosen',tx(pg,'main .nav')); bye(ctx,pg,'24 day turns')
     # small phone, dark
     ctx,pg,rl=at(12.8,DAY(GP,done=(1,2,3)),[NIGHT,('life',11.8,None)],size=(320,640)); ok(pg.evaluate("document.documentElement.scrollWidth<=innerWidth"),'320 px: nothing sticks out'); bye(ctx,pg,'24 small')
 
