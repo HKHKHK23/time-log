@@ -567,6 +567,7 @@ html.night body{background:#000}
 .fill .temp-grid button{min-height:76px;font-size:.8235rem}
 .outs{display:flex;justify-content:space-evenly;gap:4px}
 .outs .btn{padding-left:8px;padding-right:8px;white-space:nowrap}
+.fill .yours{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;overflow-wrap:anywhere}
 .fill .say{margin:14px 0 2px}
 .fill .or{color:var(--mute);font-size:.8824rem;margin:14px 0 0}
 .fill .err{color:var(--warn);font-size:.8824rem;margin-top:8px}
@@ -2926,11 +2927,11 @@ function stageLine(now,r){
   if(tlOn)box.appendChild(el('button',{class:'ln did day',type:'button',id:'line-day',onclick:function(){view='review';statMode='day';statKey=dayKey=dk;shareText=null;render();}},dot(),el('span',{class:'what',text:eve?'今天的时间线':'昨天的时间线'}),el('span',{class:'act',text:'看'})));
   else if(d&&!(just&&just.id===d.id))box.appendChild(el('button',{class:'ln did',type:'button',id:'line-did','aria-label':'刚做完的：'+didName(d)+'，'+hm(d.s)+'–'+hm(d.e)+'，点一下可以改',onclick:function(){openEdit(d);}},dot(),el('span',{class:'what',text:didName(d)}),el('span',{class:'val',text:hm(d.s)+'–'+hm(d.e)})));
   /* in the evening, and once he is in bed, also what does not agree. 3.6: the gaps are all there all day; an older plan shows only the one just above */
-  var late=new Date(now).getHours()>=21||new Date(now).getHours()<DAY_HOUR||r&&isSleep(r.k)&&now-r.s<36e5,near=gaps.filter(function(g){return g.e===(r?r.s:now);})[0],show=late?toCheck(now):tk1?gaps:near?[near]:[],odd=show.some(function(g){return g.clash;});
+  var late=new Date(now).getHours()>=21||new Date(now).getHours()<DAY_HOUR||r&&isSleep(r.k)&&now-r.s<36e5,near=gaps.filter(function(g){return g.e===(r?r.s:now);})[0],show=late?toCheck(now):tk1?gaps:near?[near]:[],odd=show.some(function(g){return g.clash;}),wt=show.length&&show.every(function(g){return !g.clash&&withSaid(g).said;});
   if(show.length){
     var sum=show.reduce(function(t,g){return t+g.e-g.s;},0),one=show.length===1;
     box.appendChild(el('button',{class:'ln gap',type:'button',id:'line-gap',onclick:function(){openFill(show);}},
-      el('span',{class:'what',text:odd?'有 '+show.length+' 段要你看一眼':one?'有 '+lateText(sum)+'没记':show.length+' 段没记，共 '+lateText(sum)}),el('span',{class:'act',text:odd?'看一眼':'补上'})));
+      el('span',{class:'what',text:odd?'有 '+show.length+' 段要你看一眼':wt?'写的'+(one?'那句':' '+show.length+' 句')+'还没分段':one?'有 '+lateText(sum)+'没记':show.length+' 段没记，共 '+lateText(sum)}),el('span',{class:'act',text:odd?'看一眼':wt?'看':'补上'})));
   }
   for(i=0;i<x.name.length;i++)len+=x.name.charCodeAt(i)>255?1:.56;
   if(x.t){c=el('span',{class:'clock',id:'clock'});paintClock(c,now-x.t);}
@@ -3161,9 +3162,9 @@ function accCard(key,now){
 }
 /* ---------- the empty stretches: one tap, or one sentence ----------
    3.6: what happened outside the plan is asked about as soon as the App is opened. One tap when it was one thing; a sentence when it was
-   several, which comes back as a list of times he can put right before it is kept. The relay's AI cuts the sentence when it can (an older relay
-   answers why:'empty'); splitSaid does it here when not. Times he said are kept as his, the others as worked out */
-var GAPASK_KEY='tt.gapask',GAP_OFF='tt.gapoff',GAP_MIN=15*6e4,gapAt=0,fillNo=0;
+   several, which comes back as a list of times he can put right before it is kept. Only the relay's AI cuts a sentence. The phone does not guess at
+   what words mean (it took plans and "did not" for things done): without the relay it keeps his words and nothing else, see SAID_KEY */
+var GAPASK_KEY='tt.gapask',GAP_OFF='tt.gapoff',GAP_MIN=15*6e4,gapAt=0;
 function gapOff(){try{return localStorage.getItem(GAP_OFF)==='1';}catch(x){return false;}}
 /* what has been asked once and was closed is not asked again by itself, unless an hour more of it has passed. The row on the front page stays */
 function gapsDue(now){
@@ -3176,125 +3177,83 @@ function gapsDue(now){
 }
 function askGap(){
   var now=Date.now(),j=just&&just.mood&&entryOf(just.id);if(!quiet()||view!=='now'||sheetShown||closing||document.hidden||j&&now-j.e<5*6e4)return;
-  if(now-gapAt<10*6e4)return;                                                    /* what is left waits for the next time */
+  if(askSaid(now)||now-gapAt<10*6e4)return;                                                    /* what is left waits for the next time */
   var l=gapsDue(now);if(!l.length)return;
   var m=readMap(GAPASK_KEY);l.forEach(function(g){m[g.s]={t:now,s:g.s,e:g.e};});saveMap(GAPASK_KEY,m);
   gapAt=now;openFill(l);
 }
-/* ---- a sentence cut into pieces without any help ---- */
-var CN_NUM={'零':0,'〇':0,'一':1,'两':2,'二':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9};
-function cnNum(t){
-  return t.replace(/([有做了写看玩睡吃喝聊]|休息)一点(?![半钟多到至左0-9零一二三四五])/g,'$1些').replace(/[零〇一两二三四五六七八九十]+(?=\s*(点|分|刻|个?半?个?小时|个钟))/g,function(w){
-    var i=w.indexOf('十');if(i<0)return w.split('').map(function(c){return CN_NUM[c];}).join('');
-    return String((i?CN_NUM[w[i-1]]:1)*10+(w[i+1]?CN_NUM[w[i+1]]:0));
-  }).replace(/(点\s*(?:过)?)([零〇一二三四五六七八九十]+)(?!分|刻)/g,function(m,a,w){var i=w.indexOf('十');return a+(i<0?w.split('').map(function(c){return CN_NUM[c];}).join(''):(i?CN_NUM[w[i-1]]:1)*10+(w[i+1]?CN_NUM[w[i+1]]:0));});
+/* ---- a sentence that waits ----
+   Kept from the moment he sends it until its pieces are on the screen: start -> {s,e,x: his words,t}. It is never a record by itself */
+var SAID_KEY='tt.said',saidAt=0;
+function saidDrop(a,b){var m=readMap(SAID_KEY);Object.keys(m).forEach(function(k){if(m[k].s<b&&m[k].e>a)delete m[k];});saveMap(SAID_KEY,m);}
+/* the stretch as his words cover it, when some are waiting for it: the longest part that nothing has been recorded in since */
+function withSaid(g){
+  var m=readMap(SAID_KEY),p=Object.keys(m).map(function(k){return m[k];}).filter(function(x){return x.s<g.e&&x.e>g.s;})[0];
+  return p?{s:Math.max(g.s,p.s),e:Math.min(g.e,p.e),said:p.x}:g;
 }
-var SAID_TIME=/(凌晨|早上|今早|上午|中午|下午|傍晚|晚上)?\s*(\d{1,2})\s*(?:[:：]\s*(\d{2})|点\s*(半|[13]\s*刻|钟|\d{1,2}\s*分?)?)\s*(多|左右)?/g;
-/* the clock time he said, as a moment inside the stretch: the first that is not before `from`, else the first there is; 0 when it fits nowhere */
-function saidAt(m,g,from){
-  var h=+m[2],mi=m[3]?+m[3]:!m[4]||m[4]==='钟'?0:m[4]==='半'?30:/刻/.test(m[4])?parseInt(m[4],10)*15:parseInt(m[4],10),w=m[1]||'',hs=h>12?[h]:/下午|傍晚|晚上/.test(w)?[h<12?h+12:h===12&&w==='晚上'?0:h]:/凌晨|早上|今早|上午/.test(w)?[h%12]:[h%12,h%12+12],best=0,any=0;
-  if(h>24||mi>59)return 0;
-  [ymd(new Date(g.s)),addDays(ymd(new Date(g.s)),1)].forEach(function(d){hs.forEach(function(x){
-    var p=parts(d),t=new Date(p[0],p[1]-1,p[2],x,mi).getTime();if(t<g.s&&g.s-t<6e4)t=g.s;if(t>g.e&&t-g.e<6e4)t=g.e;
-    if(t<g.s||t>g.e)return;if(!any||t<any)any=t;if(t>=from&&(!best||t<best))best=t;});});
-  return best||any;
+function saidFree(p,now){
+  var at=p.s,best=null;function put(b){if(b-at>=5*6e4&&(!best||b-at>best.e-best.s))best={s:at,e:b,said:p.x};}
+  entries.forEach(function(e){var en=endOf(e,now);if(en<=at||e.s>=p.e)return;put(Math.min(e.s,p.e));at=Math.max(at,en);});if(at<p.e)put(p.e);
+  return best;
 }
-var SAID_EST=[[/咖啡|喝水|倒水|厕所/,10],[/洗漱|刷牙|化妆|换衣/,15],[/洗澡|洗了澡/,25],[/电话|邮件|快递|外卖|消息/,15],[/做饭|备菜/,60],[/饭|餐|吃(?!鸡)|热了|lunch|dinner|breakfast/i,40],[/洗碗|收拾|打扫|洗衣/,20],[/买|超市/,40],[/散步|走走/,30],[/健身|运动|跑步|打球|锻炼|gym/i,75],[/午睡|午休|午觉|睡/,60]];
-/* not something he did: what he did not do, means to do, feels, does not remember, or what somebody else did. Better an empty stretch than a made-up one */
-var SAID_NOT=/没(?!事|多久|过多久|一会)|不(想|去|用|是|记得|知道|清楚|确定|健身|运动|出|吃|睡|学|写|洗|做|打|看|玩)|[睡吃学看写做]不[着下进完了]|记不|忘(?!.*好像)|差点|错过|取消|跳过|放弃|本来|打算|计划|准备(去|要)|考虑|待会|等会(?!议)|等下(?!课|班)|晚点|回头再|^\s*(我|那我)?(再|过|再过)?一会|一会儿?\s*(再|去|要|就|还)|马上|快要|即将|要去|该去|将要|^\s*我?(就|又|现在|正|也)?\s*(要|该)|想(健身|运动|去|出|吃|睡|学|写|洗|做|打|看|玩)|接下来|明天(要|去|再|想|会)|可能(会|去|要)|应该(会|去|要)|感觉|觉得|心情|今天是|什么都|跟你说|做了什么|干了什么|别问|随便|n't|\bnot\b|going to|\bwill\b/i;
-var SAID_OTHER=/^\s*(我的?)?(室友|朋友|同学|老师|导师|邻居|我?妈妈?|我?爸爸?|对象|女朋友|男朋友|他们?|她们?|别人)(?!.*一起)[^我和跟]*$/;
-/* a thing none of the kinds knows is only believed when it has a verb in it */
-var SAID_DO=/跑|倒|喂|遛|煮|烧|切|擦|贴|送|接|骑|唱|跳|抄|背|试|订|存|排|考|约|谈|讨论|改|写|做|打|去|来|看|听|读|开|修|弄|整|办|买|洗|聊|说|玩|填|查|回|搬|收|取|拿|寄|坐|走|见|陪|练|画|拍|学|教|等|找|算|装|发|带|逛|喝|吃|睡|刷|搞|忙|剪|理|会议|报告|简历|论文|作业|ppt|gym|meeting|email|work|study|shower/i;
-/* the item, or null when the words name nothing he could have done */
-function saidItem(n){
-  var by=function(g){return items.filter(function(i){return !i.gone&&!i.hidden&&i.group===g;})[0];},it=null;
-  if(/饭|餐|咖啡|吃(?!鸡)|lunch|dinner|breakfast/i.test(n))it=by('做饭吃饭');
-  else if(/王者|游戏|开黑|吃鸡|抖音|手机|视频|电影|剧|动漫|直播|聊天|小红书|B站|躺|发呆|歇/i.test(n))it=by('娱乐');
-  else if(/gym|跑了?步|跑了.*(公里|圈)|骑车|游泳/i.test(n))it=by('运动');
-  else if(/洗了?澡|洗漱|厕所|收拾|打扫|洗衣|洗碗|快递|买|超市|电话|邮件|消息|出门|路上|坐车/.test(n))it=by('杂事');
-  if(it)return it;it=itemForSlot(n);
-  return it&&(it.group!=='杂事'||n.indexOf(it.name)>=0)||SAID_DO.test(n)?it||itemOf('misc'):null;
+/* -> the pieces, [] when he named nothing he did, null when there is no telling yet */
+function readSaid(g,text,then){
+  var its=items.filter(function(i){return !i.gone&&!i.hidden;}),done=false;function end(l){if(!done){done=true;then(l);}}
+  if(!sync.url||navigator.onLine===false){end(null);return;}
+  setTimeout(function(){end(null);},2e4);
+  planCall(sync.url,{op:'ai',fill:{s:g.s,e:g.e,text:text,items:its.map(function(i){return i.name;})}}).then(function(r){
+    if(!r||!r.ok||!Array.isArray(r.list)){end(null);return;}
+    var at=g.s,l=[];r.list.forEach(function(x){if(!x)return;var s=Math.max(at,+x.s||0),e=Math.min(g.e,+x.e||0),it=its[x.i];if(!it||e-s<6e4)return;at=e;l.push({s:s,e:e,k:it.id,n:String(x.n||it.name).slice(0,20),sure:x.sure===true});});
+    end(l);
+  }).catch(function(){end(null);});
 }
-/* -> [{s,e,k,n,sure}] in order, inside g, without overlaps; .off when something he said has a time that does not fit */
-var DUR_UNIT='(?:个?\\s*半?\\s*个?\\s*小时|hours?|hrs?)',DUR_MIN='(?:分钟?|刻钟?|mins?|minutes?)';
-function splitSaid(text,s,e){
-  var g={s:s,e:e},l=[],from=s,cur,off=false,pend=null,out;
-  cnNum(String(text||'')).replace(/过了一会儿?/g,'，').split(/[，,。；;！!？?、\n]+|然后|接着|之后|后来|随后|(?=就一直|一直)/).forEach(function(c){
-    if(SAID_NOT.test(c)||SAID_OTHER.test(c))return;
-    var flex=/一直|到现在|到刚/.test(c),ts=[],m,dur=0,o={},wrong=false;
-    SAID_TIME.lastIndex=0;while((m=SAID_TIME.exec(c))){
-      if(!m[1]&&!m[3]&&!/点/.test(m[0]))continue;                                 /* a bare number is no time */
-      var rest=c.slice(m.index+m[0].length),t=saidAt(m,g,ts.length&&ts[0].t||from);
-      if(t)ts.push({t:t,to:/(到|至|-|–|~)\s*(大概|大约|差不多|快)?\s*$/.test(c.slice(0,m.index))||/^\s*(之?以?前|结束|才?吃完|才?做完|才?打完|为止)/.test(rest)});else wrong=true;
-    }
-    c=c.replace(SAID_TIME,function(x){return /点|[:：]/.test(x)?' ':x;}).replace(/(打|做|玩|弄|看|睡|搞|学|忙|吃|聊|写|改)(.+)\1到(?=\s|大概|差不多)/,'$1$2 ').replace(/^\s*(之?以?前|以?后)|\s(之?以?前|以后)/g,' ');
-    if((m=new RegExp('(\\d+(?:\\.\\d+)?)\\s*(个?\\s*(半)?\\s*个?\\s*小时|hours?|hrs?)\\s*(半|(\\d+)\\s*(?:分钟?|mins?|minutes?))?','i').exec(c)))dur=Math.round(+m[1]*60)+(m[3]||m[4]==='半'?30:0)+(+m[5]||0);
-    else if(/半\s*个?\s*小时/.test(c))dur=30;
-    else if((m=/(\d+)\s*(分钟?|刻钟?|mins?|minutes?)/i.exec(c)))dur=+m[1]*(/刻/.test(m[2])?15:1);
-    c=c.replace(new RegExp('\\d+(?:\\.\\d+)?\\s*'+DUR_UNIT+'\\s*(?:半|\\d+\\s*'+DUR_MIN+')?|半\\s*个?\\s*小时|\\d+\\s*'+DUR_MIN,'gi'),' ').replace(/(打|做|玩|弄|看|睡|搞|学|忙|吃|聊|写|改)?到(现在|刚才|刚刚|这会儿?)/g,' ').replace(/大概|大约|差不多|好像|左右|(花|用)了(?=\s|$)|\s+(到|至|-|–|~)(?=\s|$)|(到|至)\s*$|^\s*(从|到|至|在|-|–|~)\s*(?=\s)|从\s*$|就一直|一直/g,' ').replace(/\s+/g,' ').trim();
-    var was;do{was=c;c=c.replace(/^(嗯+|呃+|额|啊|哦|呢|就是说?|那个|我|又|就|再|先是?|去|回来|以后|今天|刚刚|刚才|的时候|早上|起床以?后?|起来|开始|从|到|在(?!家)|是|也|都|的)\s*/,'').replace(/\s*(了|吧|啦|呢|嘛|啊|这样子?|来着|的话|从|到|至|多)$/,'');}while(c!==was);
-    c=c.replace(/^(的话\s*|剩下的?\s*(时间)?(都|就)?(在)?)/,'').replace(/^我?(起床|醒来?|起来)$/,'').replace(/([\u4e00-\u9fa5])\s+(?=[\u4e00-\u9fa5])/g,'$1');
-    if(wrong){off=true;return;}                                                  /* said for another time than the one asked about */
-    if(ts.length){if(ts[0].to)o.e=ts[0].t;else{o.s=ts[0].t;if(ts[1])o.e=ts[1].t;}}
-    if(o.e&&o.s&&o.e<=o.s)o.e=0;
-    var prev=l[l.length-1];
-    if(!c||!/[\u4e00-\u9fa5A-Za-z]/.test(c)||prev&&!o.s&&(dur||o.e)&&/^[\u4e00-\u9fa5]$/.test(c)){   /* only a time, or 吃了 40 分钟: it goes with what was said before */
-      if(o.s&&!o.e&&!dur){pend=o.s;from=o.s;return;}                             /* 三点之后，… */
-      if(prev){if(o.e&&!prev.e)prev.e=o.e;if(o.s&&!prev.s&&!prev.e)prev.s=o.s;if(dur&&!prev.dur&&!prev.e)prev.dur=dur;if(flex)prev.flex=true;if(o.e)from=o.e;}
-      return;
-    }
-    var it=saidItem(c),est=SAID_EST.filter(function(x){return x[0].test(c);})[0];if(!it){off=off||2;return;}
-    if(pend&&!o.s){o.s=pend;if(o.e&&o.e<=o.s)o.e=0;}pend=null;
-    if(prev&&prev.k===it.id&&it.group==='做饭吃饭'&&!/咖啡/.test(prev.n)&&!o.s&&!dur&&!flex){if(o.e)prev.e=o.e;return;}
-    l.push({n:c.slice(0,16),k:it.id,s:o.s||0,e:o.e||0,dur:dur,est:est?est[1]:45,known:!!est,flex:flex});from=o.e||o.s||from;
-  });
-  function done(r){r.off=off;return r;}
-  if(!l.length)return done([]);
-  var z=l[l.length-1];if(!z.e&&!z.dur&&!z.known)z.flex=true;                      /* the last thing, when nothing says how long, went on until the end */
-  /* what he told out of order goes where its clock time says, with what followed it */
-  var chunks=[];l.forEach(function(p,i){if(!i||p.s)chunks.push({s:p.s||(i?0:s),i:i,l:[]});chunks[chunks.length-1].l.push(p);});
-  chunks.sort(function(a,b){return a.s-b.s||a.i-b.i;});l=[];chunks.forEach(function(c){l=l.concat(c.l);});
-  var runs=[];l.forEach(function(p){if(!cur||p.s||cur[cur.length-1].e){cur=[];runs.push(cur);}cur.push(p);});
-  runs=runs.filter(function(r,i){var two=i&&r[0].s&&runs[i-1][0].s===r[0].s;if(two){off=true;r.forEach(function(p){p.x=1;});}return !two;});   /* two things at the same moment: the first he said */
-  var at=s,known=true;
-  runs.forEach(function(run,i){
-    var a=Math.max(at,run[0].s||at),tight=run[run.length-1].e,end=Math.min(tight||e,runs[i+1]&&runs[i+1][0].s||e),sum=0,fl=0;if(run[0].s)known=true;
-    if(end-a<6e4){run.forEach(function(p){p.x=1;});off=true;return;}
-    run.forEach(function(p){p.w=(p.dur||p.est)*6e4;if(p.flex&&!p.dur)fl++;else sum+=p.w;});
-    if(fl){var rest=Math.max(end-a-sum,(end-a)*.2)/fl;run.forEach(function(p){if(p.flex&&!p.dur)p.w=rest;});sum=run.reduce(function(t,p){return t+p.w;},0);}
-    var f=sum>end-a?(end-a)/sum:1;at=a;
-    run.forEach(function(p,j){
-      var lastOne=j===run.length-1,to=lastOne&&(tight||fl&&f===1&&p.flex)?end:at+Math.round(p.w*f/6e4)*6e4,k2=!!(lastOne&&tight||p.dur&&known&&f===1||lastOne&&p.flex);
-      p.s=at;p.e=Math.min(end,to);p.sure=known&&k2;known=k2;at=p.e;
-    });
-  });
-  out=l.filter(function(p){return !p.x&&p.e-p.s>=6e4;}).map(function(p){return {s:p.s,e:p.e,k:p.k,n:p.n,sure:p.sure};});
-  return done(out);
+/* the words that wait are read when the App is open and the relay answers; what they became is put to him, like any other sentence */
+function askSaid(now){
+  var m=readMap(SAID_KEY),r=running(),l=[],left;
+  if(!Object.keys(m).length||r&&(isSleep(r.k)||itemOf(r.k).group==='学习')||now-saidAt<3*6e4||navigator.onLine===false)return false;
+  Object.keys(m).sort().forEach(function(k){var g=saidFree(m[k],now);if(g)l.push(g);else delete m[k];});saveMap(SAID_KEY,m);
+  l=l.slice(0,3);left=l.length;if(!left)return false;
+  saidAt=now;
+  l.forEach(function(g){readSaid(g,g.said,function(x){
+    if(x){g.read=1;if(x.length)g.ed=x;else g.err=SAID_NONE;}
+    if(--left||!(l=l.filter(function(g){return g.read;})).length||!quiet()||view!=='now'||sheetShown||closing||document.hidden)return;
+    l=l.filter(function(g){return !entries.some(function(e){return e.s<g.e&&endOf(e,Date.now())>g.s;});});if(!l.length)return;
+    gapAt=Date.now();openFill(l);
+  });});
+  return true;
 }
 /* ---- the sheet ---- */
-var filling=null;
-function openFill(list){if(closing)return;filling={list:list,i:0,ids:[],was:entries.map(plain)};renderSheet();}
-function fillSay(g,text){
-  var f=filling,mine=splitSaid(text,g.s,g.e),done=false,its;f.said=text;f.err='';f.wait=true;
-  function show(l){
-    if(done)return;done=true;if(filling!==f||f.list[f.i]!==g||!f.wait)return;f.wait=false;
-    if(l.length){f.ed=l;f.off=l.off;}else f.err=l.off&&l.off!==2?'说的钟点不在这段时间里，改一下，或者从下面点一个':'没听出做了什么，换个说法，或者从下面点一个';
-    refreshSheet();
+var filling=null,SAID_NONE='没听出做了什么，换个说法，或者从下面点一个';
+function openFill(list){if(closing)return;filling={list:list.map(function(g){return g.said||g.run||g.clash?g:withSaid(g);}),i:0,ids:[],keys:[],was:entries.map(plain)};fillLoad();renderSheet();}
+function fillLoad(){var f=filling,g=f.list[f.i];f.ed=g.ed||null;f.err=g.err||'';f.said=g.said||'';f.wait=false;if(g.read)saidDrop(g.s,g.e);}
+function fillSay(g,text,on){
+  var f=filling,m;f.said=text;f.err='';
+  function keepWords(){m=readMap(SAID_KEY);m[g.s]={s:g.s,e:g.e,x:text,t:Date.now()};saveMap(SAID_KEY,m);f.keys.push(g.s);m=readMap(GAPASK_KEY);m[g.s]={t:Date.now(),s:g.s,e:g.e};saveMap(GAPASK_KEY,m);}
+  function later(){
+    var run=g.run&&entryOf(g.run);if(run&&run.e==null){snapshot(true);entries=entries.filter(function(e){return e!==run;});f.cut=1;lastSw=null;setBegun('');persist();keepWords();}
+    f.kept=(f.kept||0)+1;saidAt=Date.now();haptic();on();
   }
-  if(!sync.url||navigator.onLine===false||Date.now()<fillNo){show(mine);return;}
-  refreshSheet();its=items.filter(function(i){return !i.gone&&!i.hidden;});setTimeout(function(){show(mine);},12000);
-  planCall(sync.url,{op:'ai',fill:{s:g.s,e:g.e,text:text,items:its.map(function(i){return i.name;})}}).then(function(r){
-    if(!r||!r.ok||!Array.isArray(r.list)){if(!r||r.why!=='error')fillNo=Date.now()+36e5;show(mine);return;}
-    var at=g.s,l=[];r.list.forEach(function(x){var s=Math.max(at,+x.s||0),e=Math.min(g.e,+x.e||0),it=its[x.i];if(!it||e-s<6e4)return;at=e;l.push({s:s,e:e,k:it.id,n:String(x.n||it.name).slice(0,20),sure:x.sure===true});});
-    show(l.length||!r.list.length?l:mine);                                        /* nothing in it: the AI found nothing he did, and that is not overruled here */
-  },function(){show(mine);});
+  saidDrop(g.s,g.e);if(!g.run)keepWords();                                       /* closed while it is being read: his words are still there */
+  if(!sync.url||navigator.onLine===false){later();return;}
+  f.wait=true;refreshSheet();
+  readSaid(g,text,function(l){
+    if(filling!==f||f.list[f.i]!==g||!f.wait)return;f.wait=false;if(!l){later();return;}
+    saidDrop(g.s,g.e);if(l.length)f.ed=l;else f.err=SAID_NONE;refreshSheet();
+  });
 }
 function fillSheet(){
   var f=filling,g=f.list[f.i],n=f.list.length;
   function on(){
-    f.ed=null;f.said='';f.err='';f.wait=false;
-    if(++f.i<n){refreshSheet();return;}
-    var ids=f.ids;closeSheet(function(){if(!ids.length)return;toast('补好了 '+ids.length+' 段',{label:'撤销',fn:function(){entries=f.cut?f.was.map(function(x){return cleanEntry(x);}).filter(Boolean):entries.filter(function(e){return ids.indexOf(e.id)<0;});persist();[SRC_KEY,DID_KEY].forEach(function(k){var m=readMap(k);ids.forEach(function(i){delete m[i];});saveMap(k,m);});render();}});setTimeout(offerKnock,5000);});                      /* after its 撤销 has gone */
+    if(++f.i<n){fillLoad();refreshSheet();return;}
+    var ids=f.ids,kept=f.kept?'写的'+(f.kept>1?' '+f.kept+' 句':'这句')+'先存着，分好再给你看':'';
+    closeSheet(function(){
+      if(!ids.length&&!kept)return;
+      toast(ids.length?'补好了 '+ids.length+' 段'+(kept?'，'+kept:''):kept,!ids.length&&!f.cut?null:{label:'撤销',fn:function(){
+        entries=f.cut?f.was.map(function(x){return cleanEntry(x);}).filter(Boolean):entries.filter(function(e){return ids.indexOf(e.id)<0;});persist();
+        [SRC_KEY,DID_KEY].forEach(function(k){var m=readMap(k);ids.forEach(function(i){delete m[i];});saveMap(k,m);});
+        if(f.cut){var m=readMap(SAID_KEY);f.keys.forEach(function(k){delete m[k];});saveMap(SAID_KEY,m);}
+        render();}});
+      setTimeout(offerKnock,5000);});                                            /* after its 撤销 has gone */
   }
   /* what is to be kept of this stretch: [{s,e,k,n,how}]. A stretch that something was left running through is replaced */
   function keep(l){
@@ -3304,10 +3263,10 @@ function fillSheet(){
     if(z&&z.e===g.e&&now-g.e<10*6e4&&(run||!entries.some(function(e){return endOf(e,now)>g.e;})))z.e=now;   /* he has been writing since */
     var by={};
     l.forEach(function(x){var id=uid()+f.ids.length,o={id:id,k:x.k,s:x.s,e:x.e};if(x.n&&x.n!==itemOf(x.k).name)o.n=x.n;entries.push(o);f.ids.push(id);if(o.n)nameDid(id,x.n);(by[x.how]=by[x.how]||[]).push(id);});
-    persist();Object.keys(by).forEach(function(h){srcSet(by[h],h);});haptic();on();
+    saidDrop(g.s,g.e);persist();Object.keys(by).forEach(function(h){srcSet(by[h],h);});haptic();on();
   }
   function put(it,how){keep([{s:g.s,e:g.e,k:it.id,how:how||'b'}]);}
-  var day=dkey(g.s)===dkey(Date.now())?'':'昨天 ',cnt=n>1?'第 '+(f.i+1)+' 段，一共 '+n+' 段':'',gs=g.clash||g.run?null:guess(g);
+  var dk=dkey(g.s),td=dkey(Date.now()),day=dk===td?'':dk===addDays(td,-1)?'昨天 ':parts(dk)[1]+' 月 '+parts(dk)[2]+' 日 ',cnt=n>1?'第 '+(f.i+1)+' 段，一共 '+n+' 段':'',gs=g.clash||g.run?null:guess(g);
   /* two sources that do not agree: he says which one is right */
   if(g.clash){
     var end=function(change){
@@ -3322,7 +3281,7 @@ function fillSheet(){
   }
   var when=el('div',{class:'when'},day+hm(g.s)+'–'+hm(g.e),el('small',{text:lateText(g.e-g.s)+(g.run?'，记的是'+itemOf((entryOf(g.run)||{}).k).name:'')}));
   if(f.ed)return fillCheck(f,g,day,keep);
-  var say=sayBox('分好',function(t){fillSay(g,t);}),inp=say.querySelector('input');
+  var say=sayBox('分好',function(t){fillSay(g,t.trim(),on);}),inp=say.querySelector('input');
   inp.maxLength=300;inp.placeholder='写一句，做了几件都行';inp.setAttribute('aria-label','写一句这段时间做了什么');if(f.said){inp.value=f.said;say.querySelector('button').hidden=false;}
   return el('div',{class:'sheet fill',id:'fill',role:'dialog','aria-modal':'true','aria-labelledby':'sheet-title'},
     shead('这段时间在做什么？',cnt,tbBack('关闭')),when,
@@ -3355,7 +3314,7 @@ function fillCheck(f,g,day,keep){
         el('div',null,el('div',{class:'nm'},x.n,x.sure||x.own?null:el('span',{class:'est',text:'估的'})),el('div',{class:'ts'},time(i,'s'),'到',time(i,'e'))),
         l.length>1?el('button',{class:'rm',type:'button','aria-label':'去掉 '+x.n,onclick:function(){l.splice(i,1);refreshSheet();}},icon(ICONS.x)):el('span'));
     })),
-    f.off?el('div',{class:'or',id:'fill-off',text:f.off===2?'有一句没听懂，没列进来':'有一句的钟点对不上，没列进来'}):null,
+    f.said?el('div',{class:'or yours',id:'fill-said',text:'你写的：'+f.said}):null,
     none>=5*6e4?el('div',{class:'or',id:'fill-none',text:'还有 '+lateText(none)+'没说到，先空着'}):null,
     el('div',{class:'cta'},el('button',{class:'btn block primary',type:'button',id:'fill-ok',text:'就这样记下',onclick:once(function(){keep(l.map(function(x){return {s:x.s,e:x.e,k:x.k,n:x.n,how:x.sure||x.own?'b':'g'};}));})})));
 }
@@ -3498,9 +3457,9 @@ function viewReview(now){
     }
     function gapRow(s,e){
       if(e-s<5*60000)return;
-      var g={s:s,e:e},gs=stageOn()&&now-e<3*864e5?guess(g):null,seen=gs?'':phoneSaw(g);if(gs)inf++;else open++;
-      line('gap'+(gs?' inf':''),s,e,e-s,el('span',{class:'what',style:gs?'--c:'+colorOf(gs.k):null},el('span',null,gs?'多半是'+itemOf(gs.k).name:'未记录',gs?el('span',{class:'tagx',text:'推断'}):null),
-        el('small',{class:'meta'},el('span',{text:durShort(e-s)}),gs||seen?el('span',{text:gs?gs.why:seen}):null)),gs?'确认':'补上',function(){if(stageOn())openFill([g]);else openNew(s,e);});
+      var g={s:s,e:e},wt=stageOn()?withSaid(g).said:'',gs=stageOn()&&!wt&&now-e<3*864e5?guess(g):null,seen=gs?'':phoneSaw(g);if(gs)inf++;else open++;
+      line('gap'+(gs?' inf':''),s,e,e-s,el('span',{class:'what',style:gs?'--c:'+colorOf(gs.k):null},el('span',null,gs?'多半是'+itemOf(gs.k).name:'未记录',gs||wt?el('span',{class:'tagx',text:gs?'推断':'待分段'}):null),
+        el('small',{class:'meta'},el('span',{text:durShort(e-s)}),wt||gs||seen?el('span',{text:wt?'你写的：'+wt:gs?gs.why:seen}):null)),gs?'确认':wt?'看':'补上',function(){if(stageOn())openFill([g]);else openNew(s,e);});
       if(gs)rows[rows.length-1].style.setProperty('--c',colorOf(gs.k));
     }
     day.forEach(function(e){
@@ -4369,7 +4328,7 @@ setInterval(tick,1000);
 setInterval(function(){fetchWake();fetchWorks();fetchPhone();accSend();askGap();askProbe();if(quiet()){dropSlips();autoMorning();render();}if(planOn()&&Date.now()-plan.at>3e5)fetchPlan();if(Date.now()-checkedAt>18e5)checkNew();},60000);
 window.addEventListener('storage',function(ev){if(ev.key!==LS_KEY&&ev.key!==null)return;if(holdingSlider()){slDeferred.storage=true;return;}if(syncFromStorage()){sheetShown=false;render();}});
 document.addEventListener('touchstart',function(){},{passive:true});
-window.addEventListener('online',function(){scheduleSync(500);fetchPlan();});
+window.addEventListener('online',function(){saidAt=0;scheduleSync(500);fetchPlan();setTimeout(askGap,1500);});
 /* 1.33: one-time repair of the night of 12-14 (杂事 left running, then split by hand into three 睡觉).
    Applied only while those records still hold exactly what they held at 11:11 on 12-15 */
 (function(){
@@ -4568,7 +4527,7 @@ if('serviceWorker' in navigator){try{
   navigator.serviceWorker.register('sw.js');
 }catch(err){}}
 if(navigator.storage&&navigator.storage.persist){try{navigator.storage.persist().then(function(){},function(){});}catch(err){}}
-if(/[?&]tt_test=1/.test(location.search))window.__tt={entries:function(){return entries.map(plain);},items:function(){return items;},dkey:dkey,dayStart:dayStart,dayEnd:dayEnd,addDays:addDays,splitSaid:splitSaid};
+if(/[?&]tt_test=1/.test(location.search))window.__tt={entries:function(){return entries.map(plain);},items:function(){return items;},dkey:dkey,dayStart:dayStart,dayEnd:dayEnd,addDays:addDays};
 })();
 </script>
 </body>
