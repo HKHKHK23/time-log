@@ -463,49 +463,89 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 #tankfull .bar{display:flex;align-items:center;justify-content:space-between;flex:none;min-height:52px;padding:0 8px 0 20px;font-weight:700}
 #tankfull .bar button{min-height:44px;padding:0 14px;font-weight:600}
 #tank{touch-action:pan-y}
-#tank .tname{z-index:1;position:absolute;left:50%;top:44%;transform:translateX(-50%);padding:8px 16px;border-radius:12px;background:rgba(6,14,18,.72);color:#fff;font-weight:700}
+#tank .tname{z-index:1;position:absolute;left:50%;top:40%;transform:translateX(-50%);padding:8px 16px;border-radius:12px;background:rgba(6,14,18,.72);color:#fff;font-weight:700}
 #tankfull .pick{display:flex;gap:18px}
 #tankfull .bar .pick button{position:relative;padding:0;color:#a9bcc4}
 #tankfull .pick button[aria-pressed="true"]{color:inherit;font-weight:700}
 #tankfull .pick button[aria-pressed="true"]::after{content:"";position:absolute;left:0;right:0;bottom:7px;height:2px;border-radius:1px;background:currentColor}
 #tankfull iframe{flex:1;min-height:0;width:100%;border:0}
-/* ---- 3.2 the front page: one picture, one wheel, one round button. Always dark, the picture fades into the ground ---- */
-.app.stage{position:relative;overflow:hidden;background:#000;color:var(--ink);color-scheme:dark;
-  --bg:#000;--surface:#1c1c1e;--ink:#fff;--mute:#a6b0b6;--hair:rgba(84,84,88,.62);--fill:rgba(118,118,128,.3);--warn:#ff6b63;--act:#fff;--on-act:#07131d;--raise:#2a2a2e}
-.app.stage~#overlay,.app.stage~.toast{color:var(--ink);color-scheme:dark;--surface:#1c1c1e;--ink:#f2f2f7;--mute:#9d9da4;--hair:rgba(84,84,88,.62);--fill:rgba(118,118,128,.26);--warn:#ff6b63;--act:#4a4a50;--on-act:#fff;--raise:#2a2a2e}
-.app.stage~.toast{top:calc(env(safe-area-inset-top) + 62px)}
-.app.stage:has(#top .appt)~.toast{top:calc(env(safe-area-inset-top) + 118px)}
-.app.stage .tabs{display:none}
-.app.stage #tank{position:absolute;left:0;right:0;top:0;height:76%}
+/* ---- 3.4 the front page: the picture above, below it the day as a line from top to bottom: done, now, next. Nothing on it is dragged
+   up or down: a stroke down at the lower edge is the iPhone's own Reachability. 回顾 and 设置 (.rev) wear the same dark, and #top keeps
+   its button in one place: the way in is the way out */
+.app.stage,.app.rev{position:relative;overflow:hidden;background:#000;color:var(--ink);color-scheme:dark;
+  --bg:#000;--surface:#1c1c1e;--ink:#fff;--mute:#a6b0b6;--hair:rgba(84,84,88,.62);--fill:rgba(118,118,128,.3);--warn:#ff6b63;--act:#fff;--on-act:#07131d;--raise:#2a2a2e;--bar:rgba(20,20,22,.92);--listen:#8fd9c4}
+html.night{background:#000;color-scheme:dark}
+html.night body{background:#000}
+.app.rev{--act:#4a4a50;--on-act:#fff}
+.app.stage~#overlay,.app.stage~.toast,.app.rev~#overlay,.app.rev~.toast{color:var(--ink);color-scheme:dark;--bg:#000;--surface:#1c1c1e;--ink:#f2f2f7;--mute:#9d9da4;--hair:rgba(84,84,88,.62);--fill:rgba(118,118,128,.26);--warn:#ff6b63;--act:#4a4a50;--on-act:#fff;--raise:#2a2a2e;--bar:rgba(20,20,22,.92);--listen:#8fd9c4}
+.app.stage~.toast,.app.rev~.toast{top:calc(env(safe-area-inset-top) + 62px)}
+.app.stage .tabs,.app.rev .tabs{display:none}
+.app.stage #tank{position:absolute;left:0;right:0;top:0;height:60%;touch-action:pan-y;background:#000}
+.app.stage #tank::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:38%;background:linear-gradient(transparent,#000)}
 .app.stage #tank .tcap{left:16px;bottom:auto;top:calc(env(safe-area-inset-top) + 68px);border-radius:10px}
-#top{display:none}
-.app.stage #top{display:flex;flex-direction:column;gap:12px;position:absolute;left:0;right:0;top:0;z-index:1;padding:calc(env(safe-area-inset-top) + 10px) 16px 34px 24px;background:linear-gradient(rgba(3,24,36,.62),transparent);pointer-events:none}
+#top,#treat{display:none}
+.app.stage #top,.app.rev #top{display:flex;align-items:center;gap:6px;padding:calc(env(safe-area-inset-top) + 10px) 16px 10px 24px}
+.app.stage #top{position:absolute;left:0;right:0;top:0;z-index:1;padding-bottom:30px;background:linear-gradient(#000,transparent);pointer-events:none}
 .app.stage:not(.tank) #top{background:none}
 #top button{pointer-events:auto}
-#top .tl{display:flex;align-items:center;justify-content:space-between;font-weight:600}
-#top .rv{width:44px;height:44px;border-radius:22px;background:rgba(4,28,42,.5);display:grid;place-items:center}
-#top .rv svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-#top .appt{width:auto;align-self:flex-start;max-width:100%;min-height:44px;margin-left:-8px;background:rgba(4,28,42,.86)}
-#top .appt span{color:#d5e0e6}
-.app.stage main,.app.stage main.lit{position:absolute;left:0;right:0;bottom:0;height:auto;max-height:100%;z-index:1;gap:16px;padding:104px 22px calc(env(safe-area-inset-bottom) + 22px) 26px;background:linear-gradient(transparent,#000 104px);--mute:#a6b0b6}
+#top .day{flex:1;min-width:0;font-weight:600}
+.app.rev #top .day{font-size:1.4118rem;font-weight:700;letter-spacing:-.01em}
+#top .rv{flex:none;min-width:76px;min-height:44px;padding:0 18px;border-radius:22px;background:rgba(58,66,76,.78);font-weight:600;text-align:center}
+#top .btn.tb.gear{background:none;flex:none}
+.app.rev{display:flex;flex-direction:column}
+.app.rev #top{flex:none}
+.app.rev main,.app.rev main.lit{flex:1;height:auto;min-height:0;padding-top:12px;padding-bottom:calc(env(safe-area-inset-bottom) + 28px);background:none}
+.app.rev main .subtop,.app.rev main .subtop+h1{display:none}
+.app.stage main,.app.stage main.lit{position:absolute;left:0;right:0;bottom:0;height:auto;max-height:100%;z-index:1;gap:12px;padding:64px 0 calc(env(safe-area-inset-bottom) + 10px);background:linear-gradient(transparent,rgba(0,0,0,.62) 64px,#000 200px);--mute:#a6b0b6;pointer-events:none}
+.app.stage main>*{pointer-events:auto}
+.app.stage main .status:empty{display:none}
 .app.stage main.enter{animation-name:fade}
-.app.stage .just{background:rgba(28,28,30,.94);margin:0 -10px 0 -14px}
-.stagehero{display:flex;align-items:center;gap:16px;min-height:184px}
-.wheel{flex:1;min-width:0;align-self:stretch;overflow:hidden;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none;border-radius:12px;-webkit-mask:linear-gradient(transparent,#000 14px,#000 calc(100% - 14px),transparent);mask:linear-gradient(transparent,#000 14px,#000 calc(100% - 14px),transparent)}
-.wheel .roll{height:100%;display:flex;flex-direction:column;justify-content:center;gap:2px}
-.wheel button{display:block;width:100%;text-align:left;min-width:0}
-.wheel .ws{flex:none;min-height:48px;font-size:1.2353rem;font-weight:600;color:#7f8990;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.wheel .ws:empty{visibility:hidden}
-.wheel .wc{flex:none;min-height:60px}
-.wheel .name{font-size:1.7rem;font-weight:700;letter-spacing:-.01em;line-height:1.2;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
-.wheel .name.long{font-size:1.3rem}
-.wheel .clock{display:block;font-size:2.7rem;margin:4px 0 2px}
-.wheel .since{display:block;color:#b9c3c9;font-size:.9412rem;margin-top:4px;font-variant-numeric:tabular-nums}
-.btn.go.rd{flex:none;width:104px;height:104px;min-height:0;border-radius:52px;padding:6px;font-size:1.2941rem;color:#07131d}
+.app.stage .just{background:rgba(28,28,30,.94);margin:0 14px}
+.app.stage .catch{gap:16px;padding:30px 24px 12px}
+.line{position:relative;display:flex;flex-direction:column}
+.ln{position:relative;display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:0 18px 0 56px;text-align:left}
+.ln::before{content:"";position:absolute;left:30px;top:0;bottom:0;width:2px;background:rgba(255,255,255,.2)}
+.ln:first-child::before{top:50%}.ln:last-child::before{bottom:50%}
+.ln.gap::before{background:repeating-linear-gradient(rgba(255,255,255,.5) 0 4px,transparent 4px 9px)}
+.ln:first-child.gap::before{top:0}
+.ln .dot{position:absolute;left:24px;top:50%;margin-top:-7px;width:14px;height:14px;border-radius:7px;background:#000;border:2px solid #8b98a3}
+.ln .what{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ln .val{flex:none;color:var(--mute);font-size:.8824rem;font-variant-numeric:tabular-nums}
+.ln.did{min-height:44px;color:var(--mute)}.ln.did .dot{background:#6d7b86;border-color:#6d7b86}
+.ln.gap{min-height:44px;color:var(--mute);font-size:.9412rem}
+.ln .act{flex:none;min-width:44px;font-size:.9412rem;font-weight:600;text-align:right;color:var(--ink)}
+.ln.fix .val{color:#fff;font-weight:600}
+.ln.more .dot{border-style:dashed}
+.ln.more .val{min-width:0;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ln.more svg{flex:none;width:18px;height:18px;margin-left:-6px;fill:none;stroke:var(--mute);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ln.now{min-height:128px;padding-top:6px;padding-bottom:6px}
+.ln.now .dot{left:19px;margin-top:-12px;width:24px;height:24px;border-radius:12px;border:3px solid var(--dot,#8b98a3)}
+.ln.now.live .dot{background:var(--dot);box-shadow:0 0 0 6px color-mix(in srgb,var(--dot) 28%,transparent)}
+.ln.now .body{flex:1;min-width:0;text-align:left;display:block}
+.ln.now .tag{display:block;font-size:.8824rem;font-weight:600;color:var(--dot,var(--mute))}
+.ln.now .tag.ink{color:#c9cfd4}
+.ln.now .name{font-size:1.5294rem;font-weight:700;letter-spacing:-.01em;line-height:1.2;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.ln.now .name.long{font-size:1.2353rem}
+.ln.now .clock{display:block;font-size:2.6rem;margin:3px 0 2px}
+.ln.now .since{display:block;color:#b9c3c9;font-size:.8824rem;margin-top:2px;font-variant-numeric:tabular-nums}
+.btn.go.rd{flex:none;width:92px;height:92px;min-height:0;border-radius:46px;padding:6px;font-size:1.2353rem;color:#07131d}
 .btn.go.rd.ink{color:#fff}
 .btn.go.rd span{text-align:center;display:block}
-@media (max-width:350px){.btn.go.rd{width:88px;height:88px;font-size:1.1rem}.stagehero{gap:10px}.wheel .name{font-size:1.4rem}.wheel .name.long{font-size:1.15rem}}
-@media (max-height:600px){.stagehero{min-height:150px}.wheel .ws{min-height:36px}}
+/* what the picture has to say, and what can be done with it, stands on it only when there is a reason */
+.app.stage.tank #treat{display:flex;justify-content:center;position:absolute;left:16px;right:16px;top:25%;z-index:2;pointer-events:none}
+#treat:empty{display:none!important}
+#treat .tip{pointer-events:auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;max-width:100%;padding:8px;border-radius:26px;background:rgba(6,14,20,.8);color:#fff;animation:tin2 .24s var(--ease)}
+#treat .tip span{padding:0 6px 0 12px;font-weight:600;font-size:.9412rem}
+#treat button{min-height:44px;padding:0 18px;border-radius:22px;background:rgba(255,255,255,.2);font-weight:600}
+#treat button.do{background:#fff;color:#07131d;font-weight:700}
+@keyframes tin2{from{opacity:0;transform:translateY(8px)}}
+/* the empty stretches of the day, one after the other */
+.fill .when{display:block;font-size:1.7647rem;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.01em;margin:2px 0 0}
+.fill .when small{display:block;font-size:.9412rem;font-weight:400;color:var(--mute);letter-spacing:0;margin-top:2px}
+.fill .temp-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.fill .temp-grid button{min-height:76px;font-size:.8235rem}
+.fill .foot{display:flex;justify-content:space-between;gap:10px;margin-top:6px}
+@media (max-width:350px){.btn.go.rd{width:80px;height:80px;font-size:1.0588rem}.ln{padding-right:12px}.ln.now .name{font-size:1.2941rem}}
 /* 忘了切换: one question, one track, one button */
 .catch .when{position:relative;display:block;text-align:center;font-size:clamp(52px,16vw,68px);font-weight:650;letter-spacing:-.02em;line-height:1.1;font-variant-numeric:tabular-nums}
 .catch .when input{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;-webkit-appearance:none;appearance:none}
@@ -513,10 +553,6 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 .catch .sl b,.catch .sl .span{transition:none}
 .catch .ends{display:flex;justify-content:space-between;color:var(--mute);font-size:.8235rem;margin-top:-10px;font-variant-numeric:tabular-nums}
 .catch .still{align-self:center;font-weight:600;font-size:1rem;padding:0 18px}
-.app.stage .catch{gap:16px}
-.how-box{border-left:3px solid var(--hair);padding:2px 0 2px 12px;margin:2px 0 6px}
-.how-box b{display:block;font-weight:600;overflow-wrap:anywhere}
-.how-box .how{-webkit-line-clamp:12;margin-top:2px}
 /* Increase Contrast: stronger secondary text and lines */
 @media (prefers-contrast: more){
   :root,main.lit{--mute:#4f4f54;--hair:rgba(60,60,67,.36);--fill:rgba(118,118,128,.2)}
@@ -536,7 +572,8 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 </head>
 <body>
 <div class="app">
-  <button id="tank" type="button" aria-label="打开鱼缸"></button>
+  <button id="tank" type="button" aria-label="鱼缸"></button>
+  <div id="treat"></div>
   <div id="top"></div>
   <main id="main"></main>
   <nav class="tabs" id="tabs" aria-label="页面"></nav>
@@ -546,7 +583,7 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 (function(){var r=document.documentElement,f=parseFloat(getComputedStyle(r).fontSize)||17;if(f>24)r.style.fontSize='24px';else if(f<15)r.style.fontSize='15px';})();
 (function(){
 'use strict';
-var APP_VERSION='3.3';
+var APP_VERSION='3.4';
 var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=4,PRE2='tt.v1.pre2';
 /* dark enough that white text on a filled tile stays readable */
 /* each activity colour is a pair: the first is used for marks in charts, the pair makes a gradient on the
@@ -1150,11 +1187,15 @@ function undoAct(res){return res&&res.undo?{label:'撤销',fn:function(){aiSend(
 var SLOT_HINTS=[[/实验|GBA/,'实验室'],[/驾照/,'驾照'],[/支线/,'支线'],[/专业课|讲义|复习|考试|课|道题/,'专业课']];
 var SLOT_GROUPS=[['睡觉',/睡|上床|午休/],['做饭吃饭',/饭|餐|吃|厨/],['运动',/运动|健身|走走|散步|跑步|游泳|锻炼|球/],
   ['学习',/学习|论文|作业|求职|阅读|播客/],['娱乐',/自由|娱乐|休息|游戏|放松/],['杂事',/[\s\S]/]];
+/* 3.4: a name that says nothing (给一组比对算分) is looked up in what it says to do, before it counts as 杂事 */
+var SLOT_STUDY=/专业课|复习|考试|讲义|错题|BIO|FOG|QM|EVO/;
 function itemForSlot(name){
   name=String(name||'');var ok=function(it){return !it.gone&&!it.hidden;},hit=null;
   items.forEach(function(it){if(!hit&&ok(it)&&name.indexOf(it.name)>=0)hit=it;});
   SLOT_HINTS.forEach(function(h){if(!hit&&h[0].test(name))items.forEach(function(it){if(!hit&&ok(it)&&it.name.indexOf(h[1])>=0)hit=it;});});
-  SLOT_GROUPS.forEach(function(g){if(!hit&&g[1].test(name))items.forEach(function(it){if(!hit&&ok(it)&&it.group===g[0])hit=it;});});
+  SLOT_GROUPS.forEach(function(g){
+    if(!hit&&g[0]==='杂事'&&plan.rows.some(function(r){return r.name===name&&SLOT_STUDY.test(r.plan||'');}))items.forEach(function(it){if(!hit&&ok(it)&&it.name.indexOf('专业课')>=0)hit=it;});
+    if(!hit&&g[1].test(name))items.forEach(function(it){if(!hit&&ok(it)&&it.group===g[0])hit=it;});});
   return hit;
 }
 function planPull(id,start,sw){
@@ -1359,7 +1400,7 @@ function catchEnd(id,at){
   var r=entryOf(id),now=Date.now();if(!r||r.e!=null){render();return;}
   var on=catchOwn(r),sh=planShot(),nm=chainTitle(on,r);
   r.e=at&&at>r.s&&at<now?at:now;ended=null;lastSw=null;stepNo++;persist();
-  if(on&&!isBed(on))markPlan(on.id,'done',true);
+  nameDid(id,nm);if(on&&!isBed(on))markPlan(on.id,'done',true);
   render();
   toast('已记 '+nm+' '+hm(r.s)+'–'+hm(r.e),{label:'撤销',fn:function(){
     var x=entryOf(id);if(!x)return;if(running()){toast('已经开始记别的了，到「回顾」里改');return;}
@@ -1731,6 +1772,7 @@ function saveJustMood(){
 }
 function openJust(e,next,sw,fromOdd){
   if(!e||e.e==null)return;
+  var nm=(sw||lastSw||{}).what;if(nm&&(sw||lastSw).pid===e.id)nameDid(e.id,nm);
   var now=Date.now();
   var useSw=sw||lastSw;
   var canSw=useSw&&useSw.pid===e.id?useSw:null;
@@ -2217,13 +2259,13 @@ function swapSheet(){
   var now=Date.now(),r=running(),ord=planOn()&&!planOld(now)&&chain();
   var b=ord?chainBuckets(now,r,swapTidy):null;
   var head=el('div',{class:'shead flush'},el('div',{class:'grab'}),
-    el('div',{class:'sh'},el('h3',{id:'sheet-title',text:'换一件'}),
+    el('div',{class:'sh'},el('h3',{id:'sheet-title',text:r?'换一件':'选一件'}),
       ord?el('button',{class:'pill',id:'swap-tidy',type:'button',text:swapTidy?'好了':'整理',onclick:function(){swapTidy=!swapTidy;refreshSheet();}}):null));
   var body=[];
   function pickRow(x){
     var it=itemForSlot(x.name),v=fixed(x)?span_(x):isBed(x)?'':estText(x);
     return el('button',{class:'swap-row'+(fixed(x)?' fix':'')+(aiRes&&aiRes.ids[x.id]?' chg':''),type:'button',onclick:function(){
-      closeSheet(press(function(){var n=Date.now(),o=chainOn(n,running());whKey='';chainGo(x,o&&o!==x&&!isBed(o)?o:null).fn();}));
+      closeSheet(press(function(){var n=Date.now(),o=chainOn(n,running());chainGo(x,o&&o!==x&&!isBed(o)?o:null).fn();}));
     }},chip(it?it.id:null,'s',hasBath(x)?'shower':slotIcon(x.name)),el('span',{class:'what',text:shortName(x)}),v?el('span',{class:'val',text:v}):null);
   }
   function tidyRow(x){
@@ -2250,8 +2292,6 @@ function swapSheet(){
           }}))));
   }
   if(ord){
-    var sel=swapTidy?null:wheelRow(now),how=sel&&!isBed(sel)?planNoteFull(sel):'';
-    if(how)body.push(el('div',{class:'how-box',id:'swap-how'},el('b',{text:shortName(sel)}),el('p',{class:'how',text:how})));
     if(b.order.length){
       body.push(el('div',{class:'swap-sec',text:'今天剩下的'}));
       body.push(el('div',{class:'swap-list',id:'swap-main'},b.order.map(swapTidy?tidyRow:pickRow)));
@@ -2272,7 +2312,7 @@ function swapSheet(){
     var temp=tempItems(r),top4=temp.slice(0,4),rest=temp.slice(4);
     var list=swapMore?top4.concat(rest):top4;
     var grid=el('div',{class:'temp-grid',id:'swap-temp'},list.map(function(it){
-      return el('button',{type:'button',onclick:function(){closeSheet(function(){whKey='';startItem(it.id);});}},chip(it.id,'s'),el('span',{text:it.name}));
+      return el('button',{type:'button',onclick:function(){closeSheet(function(){startItem(it.id);});}},chip(it.id,'s'),el('span',{text:it.name}));
     }));
     if(!swapMore&&rest.length){
       grid.appendChild(el('button',{type:'button',id:'swap-more',onclick:function(){swapMore=true;refreshSheet();}},el('span',{class:'ic s none','aria-hidden':'true'},icon(ICONS.dots)),el('span',{text:'更多'})));
@@ -2474,13 +2514,14 @@ function chainNext(now,on){
   if(bed?now>=bed.s:isNight(now))return bed;
   if(morn)return morn;
   if(meal)return meal;
-  var m=must||em;
+  /* 3.4: the meal comes first when it stands first and is less than an hour away */
+  var m=em&&must&&em.s<must.s&&em.s-now<36e5?em:must||em;
   return m&&later(m,now)&&ex||m||ex||bed;
 }
 /* {k: item for its colour, icon, name, fn}: on is ticked, row begins */
 function chainGo(row,on){
   var nm=shortName(row),it=itemForSlot(row.name),sl=itemOf(sleepId()).gone?null:sleepId();
-  function begin(id,to){var r=running(),w=r&&r.k===bathId()&&begunId()===row.id&&isBed(row)?'洗澡':on?shortName(on):'';startItem(id);if(lastSw){if(w)lastSw.what=w;lastSw.to=to;if(just&&just.id===lastSw.pid){if(w&&just.title!==w){just.title=w;saveJust();render();}}else if(!(checkin&&checkin.odd))switchToast(lastSw);}}
+  function begin(id,to){var r=running(),w=r&&r.k===bathId()&&begunId()===row.id&&isBed(row)?'洗澡':on?shortName(on):'';startItem(id);if(lastSw){if(w){lastSw.what=w;if(lastSw.pid){nameDid(lastSw.pid,w);render();}}lastSw.to=to;if(just&&just.id===lastSw.pid){if(w&&just.title!==w){just.title=w;saveJust();render();}}else if(!(checkin&&checkin.odd))switchToast(lastSw);}}
   function same(sh){var u=function(){planBack(sh);render();};render();toast('现在做 '+nm,{label:'撤销',fn:u});}
   if(isBed(row)){
     if(hasBath(row)&&begunId()!==row.id)return {k:bathId(),icon:'shower',name:'洗澡',fn:function(){
@@ -2642,25 +2683,38 @@ function heroPlan(now,c){
   if(on&&on.e)h.appendChild(el('button',{class:'pline',type:'button',id:'plan-line',onclick:function(){openPlan(on.id);}},bar(on.s,on.e,now),el('span',null,'还有 '+lateText(on.e-now),icon(ICONS.chev))));
   return h;
 }
-/* ---------- 3.2: the front page ----------
-   The picture, a wheel of what could be done, and one round button that says what a tap does. The wheel stands on what the timer
-   is on, or on the next thing of the plan; below it comes the rest of the plan in its order, above it whatever is not planned.
-   Rolling changes nothing by itself. A tap on the name opens the whole list with 整理 */
+/* ---------- 3.4: the front page ----------
+   The day as one line from top to bottom: what was finished last, what the timer is on (or what comes next), and after it the rest of
+   the plan in its order. The order is the plan's own; whoever writes the plan puts the important things from hard to easy. A tap on a row
+   begins it, with 撤销. Everything that is not in the plan is behind the last row. Time nothing is known about stands on the line as a gap */
 function stageOn(){return planOn()&&plan.rows.length>0&&!planMode()&&chain();}
-var whKey='',whAt=0;
-function wheelList(now,r){
-  var on=chainOn(now,r),y=r?null:chainNext(now,null),sl=itemOf(sleepId()).gone?null:sleepId(),home,up=[],down=[],b=chainBuckets(now,r,false);
-  function rowItem(x){var a=chainGo(x,null);return {id:x.id,row:x,k:a.k,name:a.name,sub:fixed(x)?span_(x):isBed(x)?'':estText(x),word:a.k===sl?'睡觉':'',run:function(){var o=chainOn(Date.now(),running());chainGo(x,o&&o!==x&&!isBed(o)?o:null).fn();}};}
+/* the name of what was finished: the record only knows its item. Kept beside the records, {id: {n, t}} */
+var DID_KEY='tt.didname',ROWS_NEXT=3;
+function nameDid(id,n){var m=readMap(DID_KEY);m[id]={n:n,t:Date.now()};saveMap(DID_KEY,m);}
+function didName(e){var m=readMap(DID_KEY)[e.id];return m&&m.n||itemOf(e.k).name;}
+function lastDone(now){var a=dayStart(dkey(now)),x=null;entries.forEach(function(e){if(e.e!=null&&e.e>a&&e.e<=now&&(!x||e.e>x.e))x=e;});return x;}
+/* the empty stretches since he got up, ten minutes and longer */
+function dayGaps(now){
+  var a=dayStart(dkey(now)),z=0,out=[];
+  entries.forEach(function(e){
+    var en=endOf(e,now);if(en<=a)return;
+    if(z&&e.s-z>=6e5)out.push({s:z,e:e.s});
+    z=Math.max(z,en);
+  });
+  if(z&&!running()&&now-z>=6e5)out.push({s:z,e:now});
+  return out;
+}
+/* what the big button is about */
+function nowThing(now,r){
+  var on=chainOn(now,r),y=r?null:chainNext(now,null),sl=itemOf(sleepId()).gone?null:sleepId();
   if(r){
     var t=heroFrom(now,r),est=on&&!isBed(on)?estText(on):'';
-    home={id:'',row:on,k:r.k,name:chainTitle(on,r),t:t,sub:hm(t)+' 开始'+(est?'，'+est:''),word:'结束',run:function(){endNow(r.id,on&&!isBed(on)?on:null,on&&isBed(on)?'洗澡':'');}};
-    if(on&&isBed(on))down.push(rowItem(on));
-  }else if(y&&!soft(y,now)){home=rowItem(y);home.id='';}
-  else if(!y&&sl&&isNight(now))home={id:'',k:sl,name:'睡觉',sub:openRows(now).some(function(x){return !extra(x)&&!past(x,now);})?'':'今天的都做完了',word:'睡觉',run:function(){startItem(sl);}};
-  else home={id:'',k:null,name:planOld(now)?'没有在记录':openRows(now).some(function(x){return !extra(x)&&!isBed(x)&&!past(x,now);})?'现在没有必做的':'必做的都做完了',sub:planOld(now)?(navigator.onLine===false?'没有网络，安排没取到':'今天的安排还没写好'):'上下拨，选一件',word:'选一件',pick:true};
-  b.order.concat(b.ex).forEach(function(x){if(x!==y||home.pick)down.push(rowItem(x));});
-  tempItems(r).forEach(function(it){if(!home.pick&&!r&&home.k===sl&&it.id===sl)return;up.unshift({id:'i:'+it.id,k:it.id,name:it.name,sub:'',word:isSleep(it.id)?'睡觉':'',run:function(){startItem(it.id);}});});
-  return {all:up.concat([home],down),home:up.length,on:r?home.name:''};
+    return {row:on,k:r.k,tag:'现在在做',name:chainTitle(on,r),t:t,sub:hm(t)+' 开始'+(est?'，'+est:''),word:'结束',run:function(){endNow(r.id,on&&!isBed(on)?on:null,on&&isBed(on)?'洗澡':'');}};
+  }
+  if(y&&!soft(y,now)){var a=chainGo(y,null);return {row:y,k:a.k,tag:'接下来',name:a.name,sub:fixed(y)?span_(y):isBed(y)?'':estText(y),word:a.k===sl?'睡觉':'开始',run:a.fn};}
+  if(!y&&sl&&isNight(now))return {row:null,k:sl,tag:'接下来',name:'睡觉',sub:openRows(now).some(function(x){return !extra(x)&&!past(x,now);})?'':'今天的都做完了',word:'睡觉',run:function(){startItem(sl);}};
+  if(planOld(now))return {row:null,k:null,tag:'现在',name:'没有在记录',sub:navigator.onLine===false?'没有网络，安排没取到':'今天的安排还没写好',word:'选一件',pick:true};
+  return {row:null,k:null,tag:'现在',name:openRows(now).some(function(x){return !extra(x)&&!isBed(x)&&!past(x,now);})?'现在没有必做的':'必做的都做完了',sub:'想做什么，从下面挑',word:'选一件',pick:true};
 }
 /* what is not in the plan, the usual ones first */
 function tempItems(r){
@@ -2668,53 +2722,80 @@ function tempItems(r){
   ['娱乐','杂事','做饭吃饭','睡觉'].forEach(function(nm){var hit=all.filter(function(it){return it.name===nm&&out.indexOf(it)<0;})[0];if(hit)out.push(hit);});
   return out.concat(all.filter(function(it){return out.indexOf(it)<0;}));
 }
-/* the thing the wheel stands on, for the sheet */
-function wheelRow(now){if(!stageOn())return null;var r=running(),w=wheelList(now,r),hit=null;w.all.forEach(function(x,i){if(x.id===whKey&&(whKey||i===w.home))hit=x;});return hit&&hit.row||null;}
-function stageHero(now,r){
-  if(whKey&&now-whAt>2*6e4)whKey='';
-  var w=wheelList(now,r),n=w.home,STEP=52,roll=el('div',{class:'roll'}),box=el('div',{class:'wheel',id:'wheel',role:'group',tabindex:'0','aria-label':'上下拨，换一件事'+(w.all[w.home+1]?'。后面是 '+w.all.slice(w.home+1).map(function(x){return x.name;}).join('、'):'')},roll),h=el('section',{class:'stagehero'+(r?' live':' idle'),id:'hero'},box),btn=null;
-  w.all.forEach(function(x,i){if(whKey&&x.id===whKey)n=i;});if(n===w.home)whKey='';
-  function go(i){i=Math.max(0,Math.min(w.all.length-1,i));if(i===n)return false;n=i;whKey=i===w.home?'':w.all[i].id;whAt=Date.now();haptic();paint();return true;}
-  function side(x,d){return el('button',{class:'ws',type:'button',tabindex:'-1','data-d':String(d),text:x?x.name:'','aria-label':x?'换到 '+x.name:null,'aria-hidden':x?null:'true'});}
-  function paint(){
-    var x=w.all[n],len=0,c=null,i;roll.textContent='';for(i=0;i<x.name.length;i++)len+=x.name.charCodeAt(i)>255?1:.56;
-    if(x.t){c=el('span',{class:'clock',id:'clock'});paintClock(c,Date.now()-x.t);}
-    var sub=[x.sub,r&&n!==w.home?'现在在做 '+w.on:''].filter(Boolean).join('，');
-    roll.appendChild(side(w.all[n-1],-1));
-    roll.appendChild(el('button',{class:'wc',type:'button',id:'wheel-mid','aria-label':x.name+(sub?'，'+sub:'')+'，看全部和整理'},el('span',{class:'name'+(len>7.6?' long':''),id:'now-name',text:x.name}),c,sub?el('span',{class:'since',text:sub}):null));
-    roll.appendChild(side(w.all[n+1],1));
-    var word=x.word==='结束'||x.pick?x.word:r?'换成它':x.word||'开始';
-    var b=el('button',{class:'btn go rd'+(x.k&&isInk(x.k)?' ink':''),style:x.k?'--g:'+goBg(x.k):'',type:'button',id:'go-next','aria-label':x.pick?'选一件开始':word==='结束'?'结束 '+x.name:r?'换成 '+x.name:'开始 '+x.name,
-      onclick:x.pick?openPick:press(function(){whKey='';x.run();})},el('span',{text:word}));
-    if(btn)btn.replaceWith(b);else h.appendChild(b);btn=b;tint(x.k);
+function stageLine(now,r){
+  var x=nowThing(now,r),d=lastDone(now),gaps=dayGaps(now),b=chainBuckets(now,r,false),rest=b.order.concat(b.ex).filter(function(o){return o!==x.row;}),box=el('section',{class:'line',id:'hero'}),len=0,i,c=null;
+  function dot(){return el('span',{class:'dot','aria-hidden':'true'});}
+  if(d&&!(just&&just.id===d.id))box.appendChild(el('button',{class:'ln did',type:'button',id:'line-did','aria-label':'刚做完的：'+didName(d)+'，'+hm(d.s)+'–'+hm(d.e)+'，点一下可以改',onclick:function(){openEdit(d);}},dot(),el('span',{class:'what',text:didName(d)}),el('span',{class:'val',text:hm(d.s)+'–'+hm(d.e)})));
+  /* in the evening, and once he is in bed, all of them at once; before that only the one just above */
+  var late=new Date(now).getHours()>=21||new Date(now).getHours()<DAY_HOUR||r&&isSleep(r.k)&&now-r.s<36e5,near=gaps.filter(function(g){return g.e===(r?r.s:now);})[0],show=late?gaps:near?[near]:[];
+  if(show.length){
+    var sum=show.reduce(function(t,g){return t+g.e-g.s;},0),one=show.length===1&&show[0]===near;
+    box.appendChild(el('button',{class:'ln gap',type:'button',id:'line-gap',onclick:function(){openFill(show);}},
+      el('span',{class:'what',text:one?'空着 '+lateText(sum):'今天空着 '+show.length+' 段，共 '+lateText(sum)}),el('span',{class:'act',text:'补上'})));
   }
-  var y0=null,base=0,moved=false,pid=null,dragged=0;
-  function shift(d){roll.style.transform=d?'translateY('+d.toFixed(1)+'px)':'';}
-  function drop(){y0=null;if(!moved)return;moved=false;dragged=Date.now();roll.style.transition='transform .2s var(--ease)';shift(0);setTimeout(function(){roll.style.transition='';},220);endSlide(true);}
-  box.addEventListener('pointerdown',function(ev){if(y0!=null||ev.button)return;y0=ev.clientY;base=n;moved=false;pid=ev.pointerId;});
-  box.addEventListener('pointermove',function(ev){
-    if(y0==null||ev.pointerId!==pid)return;var d=ev.clientY-y0;
-    if(!moved){if(Math.abs(d)<8)return;moved=true;beginSlide(drop);try{box.setPointerCapture(pid);}catch(err){}}
-    var to=Math.max(0,Math.min(w.all.length-1,base-Math.round(d/STEP)));go(to);
-    var rest=d-(base-n)*STEP;shift(Math.max(-STEP/2,Math.min(STEP/2,rest)));
+  for(i=0;i<x.name.length;i++)len+=x.name.charCodeAt(i)>255?1:.56;
+  if(x.t){c=el('span',{class:'clock',id:'clock'});paintClock(c,now-x.t);}
+  var ink=x.k&&isInk(x.k),how=x.row&&!isBed(x.row)&&planNoteFull(x.row),inner=[el('span',{class:'tag'+(ink?' ink':''),text:x.tag}),el('span',{class:'name'+(len>8.2?' long':''),id:'now-name',text:x.name}),c,x.sub||how?el('span',{class:'since',text:(x.sub||'看做法')+(how?' ›':'')}):null];
+  box.appendChild(el('div',{class:'ln now'+(r?' live':' idle'),style:x.k?'--dot:'+(ink?'#8b98a3':colorOf(x.k)):''},dot(),
+    x.pick?el('div',{class:'body'},inner):el('button',{class:'body',type:'button',id:'line-now','aria-label':x.tag+'：'+x.name+(x.sub?'，'+x.sub:'')+(x.row?'，看做法':r?'，改时间':''),onclick:function(){if(x.row)openPlan(x.row.id);else if(r)openEdit(r);}},inner),
+    el('button',{class:'btn go rd'+(ink?' ink':''),style:x.k?'--g:'+goBg(x.k):'',type:'button',id:'go-next','aria-label':x.pick?'选一件开始':x.word==='结束'?'结束 '+x.name:'开始 '+x.name,onclick:x.pick?openPick:press(x.run)},el('span',{text:x.word}))));
+  /* an appointment is never pushed off the page by what stands before it */
+  var ahead=function(o){return fixed(o)&&fixEnd(o)>now;},next=rest.slice(0,ROWS_NEXT),fx=rest.filter(ahead)[0];if(fx&&next.indexOf(fx)<0)next[next.length-1]=fx;
+  next.forEach(function(o){
+    var nm=shortName(o),far=o.s-now,v=fixed(o)?hm(o.s)+(!ahead(o)?'':far>=6e4?'，还有 '+lateText(far):far>-6e4?'，马上到':'，到点了'):isBed(o)?'':estText(o);
+    box.appendChild(el('button',{class:'ln next'+(ahead(o)?' fix':''),type:'button','data-id':o.id,'aria-label':(r?'换成 ':'开始 ')+nm+(v?'，'+v:''),onclick:press(function(){
+      var n=Date.now(),q=chainOn(n,running());chainGo(o,q&&q!==o&&!isBed(q)?q:null).fn();})},
+      dot(),el('span',{class:'what',text:nm}),el('span',{class:'val',text:v}),el('span',{class:'act',text:r?'换成它':'开始'})));
   });
-  box.addEventListener('pointerup',function(ev){
-    if(y0==null||ev.pointerId!==pid)return;if(moved){drop();return;}y0=null;
-  });
-  box.addEventListener('pointercancel',function(ev){if(ev.pointerId===pid)drop();});
-  /* a tap on a neighbour rolls to it, on the name opens the list */
-  box.addEventListener('click',function(ev){
-    if(Date.now()-dragged<350)return;var t=ev.target.closest&&ev.target.closest('button');if(!t)return;
-    if(t.dataset.d)go(n+ +t.dataset.d);else openSwap(false);
-  });
-  var turned=0;box.addEventListener('wheel',function(ev){ev.preventDefault();var t=Date.now();if(t-turned<120||Math.abs(ev.deltaY)<4)return;turned=t;go(n+(ev.deltaY>0?1:-1));},{passive:false});
-  box.addEventListener('keydown',function(ev){var d={ArrowUp:-1,ArrowDown:1}[ev.key];if(!d)return;ev.preventDefault();go(n+d);});
-  paint();return h;
+  box.appendChild(el('button',{class:'ln more',type:'button',id:'line-more',onclick:openPick},dot(),el('span',{class:'what',text:'别的事，随你挑'}),
+    el('span',{class:'val','data-n':String(rest.length-next.length),text:''}),icon(ICONS.chev)));
+  moreText(box);return box;
 }
+/* the last row says what is behind it */
+function moreText(box){
+  var v=box.querySelector('.more .val'),n=+v.dataset.n;v.textContent=n?'还有 '+n+' 件':tempItems(running()).slice(0,2).map(function(it){return it.name;}).join('、')+'…';
+}
+/* as many of the next things as leave the picture its place, whatever the size of the phone and of the text */
+function stageFit(){
+  var app=document.querySelector('.app.stage'),box=document.querySelector('.app.stage .line'),j=document.getElementById('just');if(!box)return;
+  var room=app.clientHeight*.6-(j?j.offsetHeight+12:0),more=box.querySelector('.more .val'),l;
+  while(box.offsetHeight>room&&(l=[].filter.call(box.querySelectorAll('.next'),function(x){return !x.classList.contains('fix');})).length>(j?0:1)){l[l.length-1].remove();more.dataset.n=String(+more.dataset.n+1);}
+  moreText(box);
+}
+/* the same button in the same place on every page: into 回顾, and one step back from wherever he is */
 function stageTop(now){
-  var t=document.getElementById('top');t.textContent='';if(!stageOn()||view!=='now')return;
-  t.appendChild(el('div',{class:'tl'},el('span',{id:'top-day',text:dayLabel(dkey(now))}),el('button',{class:'rv',type:'button',id:'go-review','aria-label':'回顾和设置',onclick:function(){view='review';setupSub=null;whKey='';render();}},icon(ICONS.stats))));
-  var a=chainAppt(now,running());if(a)t.appendChild(a);
+  var t=document.getElementById('top'),v=view,sub=setupSub;t.textContent='';if(!stageOn())return;
+  function go(to,s){return function(){if(closing)return;view=to;setupSub=s;exportText=null;shareText=null;confirmSnap=-1;if(to==='now')fetchPlan();render();};}
+  t.appendChild(el('span',{class:'day',id:'top-day',text:v==='now'?dayLabel(dkey(now)):v==='review'?'回顾':sub==='items'?'项目':sub==='data'?'数据和其他':'设置'}));
+  if(v==='review')t.appendChild(el('button',{class:'btn tb gear',type:'button',id:'gear-open','aria-label':'设置',onclick:go('setup',null)},icon(ICONS.gear)));
+  t.appendChild(v==='now'?el('button',{class:'rv',type:'button',id:'go-review',text:'回顾',onclick:go('review',null)})
+    :el('button',{class:'rv',type:'button',id:'go-back',text:'返回',onclick:v==='review'?go('now',null):sub?go('setup',null):go('review',null)}));
+}
+/* the strip with the time and the battery belongs to the phone; it takes the colour of the page */
+function nightBar(on){
+  document.documentElement.classList.toggle('night',on);
+  [].forEach.call(document.querySelectorAll('meta[name="theme-color"]'),function(m){if(!m.dataset.c)m.dataset.c=m.content;m.content=on?'#000000':m.dataset.c;});
+}
+/* ---------- the empty stretches, one tap each ---------- */
+var filling=null;
+function openFill(list){if(closing)return;filling={list:list,i:0,ids:[]};renderSheet();}
+function fillSheet(){
+  var f=filling,g=f.list[f.i],n=f.list.length;
+  function on(){
+    if(++f.i<n){refreshSheet();return;}
+    var ids=f.ids;closeSheet(function(){if(!ids.length)return;toast('补好了 '+ids.length+' 段',{label:'撤销',fn:function(){entries=entries.filter(function(e){return ids.indexOf(e.id)<0;});persist();render();}});});
+  }
+  function put(it){
+    /* the time may have been filled from another page meanwhile */
+    if(entries.some(function(e){return e.s<g.e&&endOf(e,Date.now())>g.s;})){on();return;}
+    var id=uid();entries.push({id:id,k:it.id,s:g.s,e:g.e});persist();f.ids.push(id);haptic();on();
+  }
+  return el('div',{class:'sheet fill',id:'fill',role:'dialog','aria-modal':'true','aria-labelledby':'sheet-title'},
+    shead('这段时间在做什么？',n>1?'第 '+(f.i+1)+' 段，一共 '+n+' 段':'',tbBack('关闭')),
+    el('div',{class:'when'},hm(g.s)+'–'+hm(g.e),el('small',{text:lateText(g.e-g.s)})),
+    el('div',{class:'temp-grid',id:'fill-items'},tempItems(null).map(function(it){return el('button',{type:'button',onclick:once(function(){put(it);})},chip(it.id,'s'),el('span',{text:it.name}));})),
+    el('div',{class:'foot'},el('button',{class:'btn sm bare',type:'button',id:'fill-edit',text:'做了几件，分开记',onclick:function(){var s=g.s,e=g.e;closeSheet(function(){openNew(s,e);});}}),
+      n>1?el('button',{class:'btn sm bare',type:'button',id:'fill-skip',text:'跳过这段',onclick:once(on)}):null));
 }
 function tint(id){var m=document.getElementById('main');m.style.setProperty('--c',id?colorOf(id):'transparent');}
 function viewNow(now){
@@ -2732,7 +2813,7 @@ function viewNow(now){
   }
   tint(r?r.k:null);
   if(stageOn()){
-    out.push(justCard(now),cu?catchHero(cu,now):stageHero(now,r));
+    out.push(justCard(now),cu?catchHero(cu,now):stageLine(now,r));
     return out.filter(Boolean);
   }
   var h2=cu?catchHero(cu,now):heroNow(now,r,c,idle);
@@ -2783,8 +2864,7 @@ function viewReview(now){
   if(backupDue(now))out.push(el('div',{class:'quiet',id:'backup-due'},
     el('span',{class:'qt',text:lastBackup?Math.floor((now-lastBackup)/864e5)+' 天没有备份了':'用了一周多，还没有备份过'}),
     el('button',{class:'btn sm primary',type:'button',text:'现在备份',onclick:doBackup})));
-  var gear=el('button',{class:'btn tb gear',id:'gear-open',type:'button','aria-label':'设置',onclick:function(){if(closing)return;view='setup';setupSub=null;exportText=null;shareText=null;confirmSnap=-1;render();}},icon(ICONS.gear));
-  out.push(el('div',{class:'ptop'},el('h1',{text:'回顾'}),gear));
+  if(!stageOn())out.push(el('div',{class:'ptop'},el('h1',{text:'回顾'}),el('button',{class:'btn tb gear',id:'gear-open',type:'button','aria-label':'设置',onclick:function(){if(closing)return;view='setup';setupSub=null;exportText=null;shareText=null;confirmSnap=-1;render();}},icon(ICONS.gear))));
   var seg=el('div',{class:'seg',role:'group','aria-label':'统计范围'});
   [['day','日'],['week','周'],['month','月']].forEach(function(x){
     seg.appendChild(el('button',{type:'button','aria-pressed':statMode===x[0]?'true':'false',text:x[1],onclick:function(){statMode=x[0];statKey=dkey(Date.now());dayKey=statKey;shareText=null;render();}}));
@@ -3091,6 +3171,7 @@ function viewSetup(){
     el('button',{class:'row',id:'setup-items',type:'button',onclick:function(){setupSub='items';render();}},chip('course','s'),el('span',{class:'what',text:'项目'}),el('span',{class:'val',text:live().length+' 个'}),el('span',{class:'go',text:'›'})),
     el('div',{class:'row'},el('span',{class:'what',text:'学习后问精力和开心'}),sw),
     el('div',{class:'row'},el('span',{class:'what',text:'首屏显示背景'}),ts),
+    el('button',{class:'row',id:'setup-tank',type:'button',onclick:tankOpen},el('span',{class:'what',text:'背景的设置和记录本'}),el('span',{class:'val',text:backNow().name}),el('span',{class:'go',text:'›'})),
     el('button',{class:'row',id:'setup-data',type:'button',onclick:function(){setupSub='data';render();}},el('span',{class:'what',text:'数据和其他'}),el('span',{class:'val'+(ds.warn?' warn':''),id:'data-sync-state',text:ds.text}),el('span',{class:'go',text:'›'})));
   return [
     backBar('回顾',function(){view='review';setupSub=null;render();}),
@@ -3408,7 +3489,7 @@ function refreshSheet(){
 }
 function renderSheet(){
   if(holdingSlider()){slDeferred.sheet=true;return;}
-  var o=document.getElementById('overlay'),card=editing?editSheet():checkin?checkinSheet():exporting?exportSheet():syncEdit?syncSheet():itemEdit?itemSheet():snapView?snapSheet():planOpen?planSheet():swapOpen?swapSheet():null;
+  var o=document.getElementById('overlay'),card=editing?editSheet():checkin?checkinSheet():exporting?exportSheet():syncEdit?syncSheet():itemEdit?itemSheet():snapView?snapSheet():planOpen?planSheet():swapOpen?swapSheet():filling?fillSheet():null;
   if(!card){o.textContent='';sheetShown=false;return;}
   var first=!sheetShown;
   var sc=el('div',{class:'scrim'+(sheetShown?' still':''),onclick:function(ev){if(ev.target===sc)dismiss(card);}},card);
@@ -3440,7 +3521,7 @@ function closeSheet(after){
   if(closing)return;
   var sc=document.querySelector('#overlay .scrim');
   var oddDone=checkin&&checkin.odd&&!checkin.undone?checkin:null;
-  function done(){closing=false;openState=null;discardArmed=false;planOpen=null;editing=null;checkin=null;exporting=null;syncEdit=false;itemEdit=null;snapView=false;swapOpen=false;swapTidy=false;swapMore=false;confirmSnap=-1;confirmDel=false;if(oddDone)openJust(entryOf(oddDone.id),oddDone.next,oddDone.sw,true);render();if(after)after();applyUpdate();}
+  function done(){closing=false;openState=null;discardArmed=false;planOpen=null;editing=null;checkin=null;exporting=null;syncEdit=false;itemEdit=null;snapView=false;swapOpen=false;swapTidy=false;swapMore=false;filling=null;confirmSnap=-1;confirmDel=false;if(oddDone)openJust(entryOf(oddDone.id),oddDone.next,oddDone.sw,true);render();if(after)after();applyUpdate();}
   if(!sc||reduced()){done();return;}
   closing=true;sc.classList.add('out');setTimeout(done,180);
 }
@@ -3448,19 +3529,19 @@ function render(){
   if(holdingSlider()){slDeferred.render=true;return;}
   if(view==='log'||view==='stats')view='review';
   var now=Date.now(),m=document.getElementById('main'),top=m.scrollTop,changed=view!==lastView;
-  var app=document.querySelector('.app');if(app){app.classList.toggle('notabs',view==='setup');app.classList.toggle('stage',view==='now'&&stageOn());}
+  var app=document.querySelector('.app');var deep=stageOn();if(app){app.classList.toggle('notabs',view==='setup');app.classList.toggle('stage',view==='now'&&deep);app.classList.toggle('rev',view!=='now'&&deep);nightBar(deep);}
   /* a page still on today when the day turns goes along with it */
   var today=dkey(now);if(!statKey||statKey===shownDay)statKey=today;dayKey=statKey;shownDay=today;
   m.textContent='';
   var nodes=view==='now'?viewNow(now):view==='review'?viewReview(now):viewSetup();
   nodes.forEach(function(n){m.appendChild(n);});
   m.appendChild(el('div',{class:'status',id:'status'}));m.classList.toggle('lit',view==='now');
-  renderStatus();renderTabs();stageTop(now);
-  if(!sheetShown||(!planOpen&&!editing&&!checkin&&!exporting&&!syncEdit&&!itemEdit&&!snapView&&!swapOpen))renderSheet();
+  renderStatus();renderTabs();stageTop(now);stageFit();
+  if(!sheetShown||(!planOpen&&!editing&&!checkin&&!exporting&&!syncEdit&&!itemEdit&&!snapView&&!swapOpen&&!filling))renderSheet();
   m.scrollTop=changed?0:top;
   if(changed){m.classList.remove('enter');void m.offsetWidth;m.classList.add('enter');lastView=view;}
   var r=running();document.title=r?itemOf(r.k).name+' · 时间记录':'时间记录';
-  tankSync(now);
+  tankSync(now);treatDraw();
   applyUpdate();
 }
 function tick(){
@@ -3469,6 +3550,7 @@ function tick(){
   if(holdingSlider()){if(just&&!justPolicy(entryOf(just.id),now,just).show)slDeferred.dismiss=true;return;}
   if(just&&!justValid(now)&&quiet())render();
   if(!tk.f&&document.querySelector('.app.tank'))tankPlay();
+  treatDraw();
 }
 /* ---------- 2.3 the fish tank ----------
    tank/index.html is a page of its own with its own save. This page only tells it what happened and when: 起床 (last night ends),
@@ -3564,7 +3646,7 @@ function tankDraw(now,go){
 function tankStill(){
   var b=backNow(),box=document.getElementById('tank'),im=box.querySelector('img'),src='',cap=b.k==='tank'?tankGet('.cap'):null,c=box.querySelector('.tcap');
   try{src=localStorage.getItem(b.pre+'.still')||'';}catch(x){}
-  box.style.background=b.bg;box.setAttribute('aria-label','打开'+b.name);
+  box.style.background=b.bg;box.setAttribute('aria-label',b.name);
   if(!src&&im){im.remove();im=null;}
   if(src&&(!im||im.src!==src)){if(!im){im=el('img',{alt:'',onload:function(){this.hidden=this.naturalWidth>this.naturalHeight&&box.clientWidth<box.clientHeight;}});box.insertBefore(im,box.firstChild);}im.src=src;}
   var txt=cap&&cap.d===dkey(Date.now())?cap.t:'';
@@ -3611,7 +3693,7 @@ function tankDrop(){
   try{f.contentWindow.__fx.save();}catch(err){}
   f.remove();applyUpdate();
 }
-/* tapped: the whole picture; the names in its bar change which one it is, here and on 今天 */
+/* 设置 → 背景的设置和记录本: the whole picture with its own settings, notebook and codes; the names in its bar change which one it is */
 function tankOpen(){
   if(tk.open||closing)return;tk.open=true;tankDrop();
   var app=document.querySelector('.app'),f=null,
@@ -3619,12 +3701,38 @@ function tankOpen(){
     load=function(){var b=backNow();if(f){save();f.remove();}f=el('iframe',{src:b.url+'?app=1',title:b.name});box.appendChild(f);
       box.setAttribute('aria-label',b.name);[].forEach.call(pick.children,function(x){x.setAttribute('aria-pressed',x.value===b.k?'true':'false');});},
     done=function(){if(!tk.open)return;tk.open=false;document.removeEventListener('keydown',esc);
-      save();box.remove();app.inert=false;document.getElementById('tank').focus();render();},
+      save();box.remove();app.inert=false;render();var g=document.getElementById('setup-tank');if(g)g.focus();},
     esc=function(ev){if(ev.key==='Escape')done();},
     pick=el('div',{class:'pick',role:'group','aria-label':'背景'},BACKS.map(function(b){return el('button',{type:'button',value:b.k,text:b.name,onclick:function(){if(b.k===backNow().k)return;backSet(b.k);load();}});})),
     b=el('button',{type:'button',id:'tank-done',text:'完成',onclick:done}),
     box=el('div',{id:'tankfull',role:'dialog','aria-modal':'true'},el('div',{class:'bar'},pick,b));
   load();document.addEventListener('keydown',esc);document.body.appendChild(box);app.inert=true;b.focus();
+}
+/* ---------- 3.4: what the picture can do, on 今天 itself ----------
+   A picture may answer __fx.feed() (a treat, only to look at: it ticks nothing), __fx.feedLabel (what the button says, 喂鱼 when there is none),
+   __fx.tap(x,y) (touched there, both from 0 to 1) and __fx.line() (one short sentence about how it stands). What it does not
+   answer is not offered. The treat comes up by itself once something of ten minutes or more is finished, for three minutes */
+var FED_KEY='tt.fed';
+function fxOf(){try{return tk.f&&!tk.rest&&tk.f.classList.contains('on')&&tk.f.contentWindow.__fx||null;}catch(x){return null;}}
+function feedDue(now){
+  var e=lastDone(now),fed='';try{fed=localStorage.getItem(FED_KEY)||'';}catch(x){}
+  return e&&now-e.e<18e4&&e.e-e.s>=6e5&&!isSleep(e.k)&&fed!==e.id?e.id:'';
+}
+function treatDraw(){
+  var box=document.getElementById('treat'),now=Date.now(),x=fxOf(),on=document.querySelector('.app.stage.tank')&&x&&!document.querySelector('#hero.catch'),due=on&&x.feed?feedDue(now):'',tip=on&&tk.tip>now,
+    line=tip&&x.line?String(x.line()||'').slice(0,24):'',key=!on||!tip&&!due?'':[tip?'tip':'due',due,line,backNow().k].join('|');
+  if(box.dataset.key===key)return;box.dataset.key=key;box.textContent='';if(!key)return;
+  var label=x.feed&&(x.feedLabel||'喂鱼'),i=0;while(BACKS[i].k!==backNow().k)i++;var other=BACKS[(i+1)%BACKS.length];
+  box.appendChild(el('div',{class:'tip',role:'group','aria-label':backNow().name},
+    tip?line?el('span',{text:line}):null:el('span',{text:'做完一件了'}),
+    label?el('button',{class:'do',type:'button',id:'treat-feed',text:label,onclick:function(){
+      try{fxOf().feed();}catch(err){}haptic();tk.tip=0;if(due)try{localStorage.setItem(FED_KEY,due);}catch(err){}treatDraw();}}):null,
+    tip?el('button',{type:'button',id:'treat-back',text:'换'+other.name,onclick:function(){tk.tip=0;backSet(other.k);tankSync(Date.now());treatDraw();}}):null));
+}
+function tankTap(ev){
+  var r=document.getElementById('tank').getBoundingClientRect(),x=fxOf();
+  if(x&&x.tap&&ev&&ev.clientX)try{x.tap((ev.clientX-r.left)/r.width,(ev.clientY-r.top)/r.height);}catch(err){}
+  if(document.querySelector('.app.stage')){tk.tip=tk.tip>Date.now()?0:Date.now()+7000;treatDraw();}
 }
 /* a backup brings its tank along; one that has come further is not replaced */
 function tankRestore(t){
@@ -3634,24 +3742,25 @@ function tankRestore(t){
 function shelterSince(){try{return Number(localStorage.getItem(SHELTER+'.since'))||0;}catch(x){return 0;}}
 /* the shelter has nothing to bring along but the day it began; the earlier one stays */
 function shelterRestore(t){var c=shelterSince();if(!(t>0)||t>Date.now()||(c&&c<=t))return;try{localStorage.setItem(SHELTER+'.since',String(t));}catch(x){}}
-/* a tap opens the picture, a clear stroke to the side brings the next one, whose name stands there for a moment */
+/* a tap touches the picture, a clear stroke to the side brings the next one, whose name stands there for a moment */
 (function(){
   var box=document.getElementById('tank'),at=null,slid=0;
   box.addEventListener('pointerdown',function(ev){at=ev.isPrimary?{x:ev.clientX,y:ev.clientY}:null;});
   box.addEventListener('pointercancel',function(){at=null;});
   box.addEventListener('pointerup',function(ev){
     if(!at||closing)return;var dx=ev.clientX-at.x,dy=ev.clientY-at.y,n=BACKS.length,i,t;at=null;
+    if(Math.max(Math.abs(dx),Math.abs(dy))>12)slid=Date.now();
     if(Math.abs(dx)<60||Math.abs(dx)<2*Math.abs(dy))return;
-    slid=Date.now();for(i=0;BACKS[i].k!==backNow().k;)i++;
+    for(i=0;BACKS[i].k!==backNow().k;)i++;
     backSet(BACKS[(i+(dx<0?1:n-1))%n].k);
     t=box.querySelector('.tname');if(t)t.remove();box.appendChild(t=el('span',{class:'tname',text:backNow().name}));setTimeout(function(){t.remove();},1800);
-    tankSync(Date.now());
+    tk.tip=0;tankSync(Date.now());treatDraw();
   });
-  box.addEventListener('click',function(){if(Date.now()-slid>400)tankOpen();});
+  box.addEventListener('click',function(ev){if(Date.now()-slid>400)tankTap(ev);});
 })();
 
 /* nothing is redrawn or reloaded under a sheet, the settings page, or a field that is being typed in or picked from */
-function quiet(){var f=document.activeElement;return !holdingSlider()&&!planOpen&&!editing&&!checkin&&!exporting&&!syncEdit&&!itemEdit&&!snapView&&!swapOpen&&!tk.open&&view!=='setup'&&!(f&&/^(INPUT|SELECT|TEXTAREA)$/.test(f.tagName));}
+function quiet(){var f=document.activeElement;return !holdingSlider()&&!planOpen&&!editing&&!checkin&&!exporting&&!syncEdit&&!itemEdit&&!snapView&&!swapOpen&&!filling&&!tk.open&&view!=='setup'&&!(f&&/^(INPUT|SELECT|TEXTAREA)$/.test(f.tagName));}
 function homeScreen(){try{return navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;}catch(err){return false;}}
 /* a newer copy has been fetched: switch to it at a moment when nothing is being typed or edited */
 var updateReady=null;

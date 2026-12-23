@@ -12747,7 +12747,7 @@ function getPlantGrowK() {
     if (/前上床$/.test(taskNames.sleep)) taskNames.sleep = DEFAULT_NAMES.sleep;
     playApp();
     refreshCheckinUI();
-    window.__fx = { play: playApp, water: startWaterChange, save: saveState, pause: function (v) { embedOff = !!v; }, lost: function () { return voxelContextLost; } };
+    window.__fx = { play: playApp, water: startWaterChange, save: saveState, pause: function (v) { embedOff = !!v; }, lost: function () { return voxelContextLost; }, feed: function () { spawnFood(24); }, line: function () { var n = sim.totalStable || 0; return "水质" + computeWaterQuality().label + (n ? "，已稳定 " + n + " 天" : ""); } };
     wakeIdleUI();
     if (Q.menu === '1') openMenu();
     // 启动时立刻同步绘制首帧（含时钟与日期），避免首帧 RAF 前截图缺失时钟
