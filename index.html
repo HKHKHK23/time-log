@@ -466,6 +466,7 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 /* ---- 3.2 the front page: one picture, one wheel, one round button. Always dark, the picture fades into the ground ---- */
 .app.stage{position:relative;overflow:hidden;background:#000;color:var(--ink);color-scheme:dark;
   --bg:#000;--surface:#1c1c1e;--ink:#fff;--mute:#a6b0b6;--hair:rgba(84,84,88,.62);--fill:rgba(118,118,128,.3);--warn:#ff6b63;--act:#fff;--on-act:#07131d;--raise:#2a2a2e}
+.app.stage~#overlay,.app.stage~.toast{color:var(--ink);color-scheme:dark;--surface:#1c1c1e;--ink:#f2f2f7;--mute:#9d9da4;--hair:rgba(84,84,88,.62);--fill:rgba(118,118,128,.26);--warn:#ff6b63;--act:#4a4a50;--on-act:#fff;--raise:#2a2a2e}
 .app.stage .tabs{display:none}
 .app.stage #tank{position:absolute;left:0;right:0;top:0;height:76%}
 .app.stage #tank .tcap{left:16px;bottom:auto;top:calc(env(safe-area-inset-top) + 68px);border-radius:10px}
@@ -1338,7 +1339,7 @@ function catchUp(now){
   try{var k=JSON.parse(localStorage.getItem(KEEP_KEY)||'null');if(k&&k.id===r.id&&now-k.t<3*36e5)return null;}catch(x){}
   var d=now-r.s;if(isSleep(r.k))return d>=14*36e5?r:null;
   var on=catchRow(r);
-  if(on!==undefined)return d>=(on?Math.max(2*36e5,((estMin(on)||60)+90)*6e4):4*36e5)?r:null;
+  if(on!==undefined)return d>=(on?Math.max(2*36e5,((estMin(on)||60)+90)*6e4):r.k==='gym'?2.5*36e5:4*36e5)?r:null;
   var c=planOn()&&!planOld(now)?curRow():null,ci=c&&c.s<=now?itemForSlot(c.name):null;
   if(ci&&ci.id===r.k&&(!c.e||now<c.e+LAPSE)&&r.s>=c.s-36e5)return null;
   if(d>=4*36e5)return r;
@@ -2647,7 +2648,7 @@ function wheelList(now,r){
     home={id:'',row:on,k:r.k,name:chainTitle(on,r),t:t,sub:hm(t)+' 开始'+(est?'，'+est:''),word:'结束',run:function(){endNow(r.id,on&&!isBed(on)?on:null,on&&isBed(on)?'洗澡':'');}};
     if(on&&isBed(on))down.push(rowItem(on));
   }else if(y&&!soft(y,now)){home=rowItem(y);home.id='';}
-  else if(!y&&sl&&isNight(now))home={id:'',k:sl,name:'睡觉',sub:'今天的都做完了',word:'睡觉',run:function(){startItem(sl);}};
+  else if(!y&&sl&&isNight(now))home={id:'',k:sl,name:'睡觉',sub:openRows(now).some(function(x){return !extra(x)&&!past(x,now);})?'':'今天的都做完了',word:'睡觉',run:function(){startItem(sl);}};
   else home={id:'',k:null,name:planOld(now)?'没有在记录':openRows(now).some(function(x){return !extra(x)&&!isBed(x)&&!past(x,now);})?'现在没有必做的':'必做的都做完了',sub:planOld(now)?(navigator.onLine===false?'没有网络，安排没取到':'今天的安排还没写好'):'上下拨，选一件',word:'选一件',pick:true};
   b.order.concat(b.ex).forEach(function(x){if(x!==y||home.pick)down.push(rowItem(x));});
   tempItems(r).forEach(function(it){if(!home.pick&&!r&&home.k===sl&&it.id===sl)return;up.unshift({id:'i:'+it.id,k:it.id,name:it.name,sub:'',word:isSleep(it.id)?'睡觉':'',run:function(){startItem(it.id);}});});
