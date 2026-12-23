@@ -1225,6 +1225,44 @@ with sync_playwright() as p:
     ctx,pg,rl=at(15+21/60,F4(m_plan='约 1 小时'),[LATE])
     ok(go_label(pg)=='开始 午饭' and '起床流程' not in tx(pg,'main'),'27 s18 15:21 lunch no morning',(go_label(pg),tx(pg,'main'))); bye(ctx,pg,'27 s18b')
 
+    # ---------- 28 (3.3) the background: the tank unless another one is chosen; the tank's account goes on behind it ----------
+    LS=lambda pg,k: pg.evaluate("k=>localStorage.getItem(k)",k)
+    SH="()=>{const f=document.querySelector('#tank iframe,#tankfull iframe');return !!(f&&f.contentWindow&&f.contentWindow.__shelter)}"
+    def wait_js(pg,js,s=25):
+        for _ in range(s*4):
+            if pg.evaluate(js): return True
+            pg.wait_for_timeout(250)
+        return False
+    def choose(pg,k): pg.click('#tank'); pg.wait_for_timeout(300); pg.click('#tankfull .pick button[value=%s]'%k); pg.wait_for_timeout(300)
+    DAY28=[NT,('misc',8.2,13.5)]
+    ctx,pg,rl=at(13.6,ORD((1,)),DAY28,tank=True)
+    ok(tank_until(pg,lambda t:t['wake']) and LS(pg,'tt.back') is None and pg.get_attribute('#tank','aria-label')=='打开鱼缸','nothing chosen: the tank')
+    n0=pg.evaluate("[...document.querySelectorAll('.app button')].filter(b=>b.offsetParent).length"); choose(pg,'shelter')
+    ok(LS(pg,'tt.back')=='shelter' and float(LS(pg,'tt.shelter.since'))==T(0,5*60) and wait_js(pg,SH),'one tap in the opened picture: the shelter, counted from this morning',LS(pg,'tt.shelter.since'))
+    pg.click('#tank-done'); go(pg,300); ok(pg.get_attribute('#tank','aria-label')=='打开避难所' and pg.evaluate("[...document.querySelectorAll('.app button')].filter(b=>b.offsetParent).length")==n0,'今天 has no button more')
+    wait_js(pg,SH); a=LS(pg,'tt.v1'); d0=json.loads(LS(pg,'tt.shelter.seen'))['done']; pg.click('#go-next'); go(pg,300); pg.clock.fast_forward(50*60000); pg.wait_for_timeout(300); pg.click('#go-next'); go(pg,300)
+    ok(any(x['k']=='study' for x in pg.evaluate(SV)['q'] or []),'the tank behind it has the work of the day waiting',pg.evaluate(SV))
+    ok(wait_js(pg,"()=>JSON.parse(localStorage.getItem('tt.shelter.seen')).done>%d"%d0),'the shelter shows it'); pg.click('#just-undo'); go(pg,500)
+    ok(not any(x['k']=='study' for x in pg.evaluate(SV)['q'] or []),'撤销 takes it out of the line',pg.evaluate(SV)); ok(wait_js(pg,"()=>JSON.parse(localStorage.getItem('tt.shelter.seen')).done==%d"%d0),'and out of the shelter')
+    pg.clock.run_for(1000); pg.click('#go-next'); go(pg,300); choose(pg,'tank'); ok(tank_until(pg,lambda t:t['study'] and t['wake']) and LS(pg,'tt.back')=='tank','back to the tank: it has missed nothing'); pg.click('#tank-done'); bye(ctx,pg,'28 day')
+    # a stroke to the side on the picture brings the next one; up and down, a short one, or a tap do not; it lives like the tank does
+    def stroke(pg,dx,dy=0):
+        b=pg.locator('#tank').bounding_box(); x,y=b['x']+b['width']/2,b['y']+b['height']*.45; pg.mouse.move(x-dx/2,y-dy/2); pg.mouse.down(); pg.mouse.move(x,y); pg.mouse.move(x+dx/2,y+dy/2); pg.mouse.up(); pg.wait_for_timeout(200)
+    nm=lambda pg: pg.get_attribute('#tank','aria-label')
+    ctx,pg,rl=at(13.6,ORD((1,)),DAY28,tank=True); tank_until(pg,lambda t:t['wake']); a=LS(pg,'tt.v1'); stroke(pg,20,-160); ok(nm(pg)=='打开鱼缸' and LS(pg,'tt.back') is None,'up and down: not another picture',nm(pg))
+    if pg.locator('#tankfull').count(): pg.click('#tank-done'); go(pg,300)
+    stroke(pg,-160); ok(nm(pg)=='打开避难所' and pg.locator('#tankfull').count()==0 and tx(pg,'#tank')=='避难所','to the side: the shelter, named, not opened',(nm(pg),tx(pg,'#tank')))
+    FR="()=>{try{return document.querySelector('#tank iframe').contentWindow.__fx.frames()}catch(e){return -1}}"
+    ok(wait_js(pg,SH) and wait_js(pg,"()=>(%s)()>3"%FR),'it moves'); f0=pg.evaluate(FR); pg.wait_for_timeout(1500); ok(pg.evaluate(FR)>f0,'and goes on moving'); ok(LS(pg,'tt.v1')==a,'the records are as they were')
+    pg.evaluate("document.querySelector('#tank iframe').contentWindow.document.getElementById('glCanvas').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()"); pg.wait_for_timeout(300); pg.clock.run_for(1000); pg.wait_for_timeout(500); ok(wait_js(pg,"()=>{const f=document.querySelector('#tank iframe');return !!(f&&f.contentWindow.__fx&&!f.contentWindow.__fx.lost())}"),'the drawing surface taken away: made anew')
+    stroke(pg,160); ok(nm(pg)=='打开鱼缸' and LS(pg,'tt.back')=='tank','back the other way'); bye(ctx,pg,'28 stroke')
+    # the shelter page only reads the records; a page that cannot be loaded leaves the rest as it was
+    SHB=";localStorage.setItem('tt.back','shelter');localStorage.setItem('tt.shelter.since','%d');"%T(0,5*60)
+    ctx,pg,rl=at(13.6,ORD((1,)),DAY28,tank=True,init=SHB); wait_js(pg,SH); a=LS(pg,'tt.v1'); pg.evaluate("document.querySelector('#tank iframe').contentWindow.__fx.play()"); pg.wait_for_timeout(500); ok(LS(pg,'tt.v1')==a,'the records are not touched'); bye(ctx,pg,'28 read only')
+    ctx,pg,rl=at(13.6,ORD((1,)),DAY28,tank=True,init="Object.defineProperty(navigator,'serviceWorker',{value:undefined});"+SHB); pg.route('**/shelter/**',lambda r:r.fulfill(status=404,body='no')); pg.evaluate("localStorage.removeItem('tt.shelter.still')"); pg.goto(BASE); pg.clock.run_for(30000); pg.wait_for_timeout(500); pg.clock.run_for(5000)
+    ok(not bar(pg) and go_label(pg)=='开始 专业课 1','no shelter to be had: the page as before'); pg.click('#go-next'); go(pg); pg.clock.fast_forward(50*60000); pg.wait_for_timeout(300); pg.click('#go-next'); go(pg,300); ok(any(x['k']=='study' for x in pg.evaluate(SV)['q'] or []),'and the tank still gets its share'); bye(ctx,pg,'28 no shelter')
+    ctx,pg,rl=at(13.6,ORD((1,)),DAY28,tank=True,init=";localStorage.setItem('tt.back','nowhere');"); ok(tank_until(pg,lambda t:t['wake']),'an unknown name in tt.back: the tank'); bye(ctx,pg,'28 unknown')
+
     br.close()
 print('passed',passed,'failed',len(fails)); [print(' -',f) for f in fails]
 sys.exit(1 if fails else 0)

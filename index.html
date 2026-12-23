@@ -462,11 +462,18 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 #tankfull{position:fixed;inset:0;z-index:5;background:#0b1a23;color:#eaf6fa;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
 #tankfull .bar{display:flex;align-items:center;justify-content:space-between;flex:none;min-height:52px;padding:0 8px 0 20px;font-weight:700}
 #tankfull .bar button{min-height:44px;padding:0 14px;font-weight:600}
+#tank{touch-action:pan-y}
+#tank .tname{z-index:1;position:absolute;left:50%;top:44%;transform:translateX(-50%);padding:8px 16px;border-radius:12px;background:rgba(6,14,18,.72);color:#fff;font-weight:700}
+#tankfull .pick{display:flex;gap:18px}
+#tankfull .bar .pick button{position:relative;padding:0;color:#a9bcc4}
+#tankfull .pick button[aria-pressed="true"]{color:inherit;font-weight:700}
+#tankfull .pick button[aria-pressed="true"]::after{content:"";position:absolute;left:0;right:0;bottom:7px;height:2px;border-radius:1px;background:currentColor}
 #tankfull iframe{flex:1;min-height:0;width:100%;border:0}
 /* ---- 3.2 the front page: one picture, one wheel, one round button. Always dark, the picture fades into the ground ---- */
 .app.stage{position:relative;overflow:hidden;background:#000;color:var(--ink);color-scheme:dark;
   --bg:#000;--surface:#1c1c1e;--ink:#fff;--mute:#a6b0b6;--hair:rgba(84,84,88,.62);--fill:rgba(118,118,128,.3);--warn:#ff6b63;--act:#fff;--on-act:#07131d;--raise:#2a2a2e}
 .app.stage~#overlay,.app.stage~.toast{color:var(--ink);color-scheme:dark;--surface:#1c1c1e;--ink:#f2f2f7;--mute:#9d9da4;--hair:rgba(84,84,88,.62);--fill:rgba(118,118,128,.26);--warn:#ff6b63;--act:#4a4a50;--on-act:#fff;--raise:#2a2a2e}
+.app.stage~.toast{top:calc(env(safe-area-inset-top) + 62px)}
 .app.stage .tabs{display:none}
 .app.stage #tank{position:absolute;left:0;right:0;top:0;height:76%}
 .app.stage #tank .tcap{left:16px;bottom:auto;top:calc(env(safe-area-inset-top) + 68px);border-radius:10px}
@@ -538,7 +545,7 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 (function(){var r=document.documentElement,f=parseFloat(getComputedStyle(r).fontSize)||17;if(f>24)r.style.fontSize='24px';else if(f<15)r.style.fontSize='15px';})();
 (function(){
 'use strict';
-var APP_VERSION='3.2';
+var APP_VERSION='3.3';
 var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=4,PRE2='tt.v1.pre2';
 /* dark enough that white text on a filled tile stays readable */
 /* each activity colour is a pair: the first is used for marks in charts, the pair makes a gradient on the
@@ -2018,7 +2025,7 @@ function buildCsv(a,b){
   return rows.map(function(r){return r.map(csvCell).join(',');}).join('\n')+'\n';
 }
 /* the sync address travels with a backup, so a copy restored on a new home-screen icon syncs again by itself */
-function buildJson(){loadSync();var o={v:DATA_V,exportedAt:new Date().toISOString(),items:items,entries:entries.map(plain)};if(sync.url)o.sync=sync.url;var ts=tankSave();if(ts)o.tank=ts;return JSON.stringify(o,null,1);}
+function buildJson(){loadSync();var o={v:DATA_V,exportedAt:new Date().toISOString(),items:items,entries:entries.map(plain)};if(sync.url)o.sync=sync.url;var ts=tankSave();if(ts)o.tank=ts;var sh=shelterSince();if(sh)o.shelter=sh;return JSON.stringify(o,null,1);}
 function saveFile(name,text,type){
   var blob=new Blob([text],{type:type});
   try{
@@ -2046,7 +2053,7 @@ function readImport(file){
     try{
       var o=JSON.parse(String(fr.result)),old=!(Number(o.v)>=4),list=(o.entries||[]).map(function(x){return cleanEntry(x,old);}).filter(Boolean),it=cleanItems(o.items);
       if(!list.length&&!it){toast('这个文件里没有可用的记录');return;}
-      importData={entries:list,items:it,sync:typeof o.sync==='string'&&/^https:\/\/\S+$/.test(o.sync)?o.sync:'',tank:typeof o.tank==='string'?o.tank:''};render();
+      importData={entries:list,items:it,sync:typeof o.sync==='string'&&/^https:\/\/\S+$/.test(o.sync)?o.sync:'',tank:typeof o.tank==='string'?o.tank:'',shelter:Number(o.shelter)||0};render();
     }catch(err){toast('读不了这个文件，请选从这里导出的 JSON');}
   };
   fr.onerror=function(){toast('读不了这个文件');};
@@ -2057,7 +2064,7 @@ function applyImport(){
   importData.entries.forEach(function(e){byId[e.id]=e;});
   entries=Object.keys(byId).map(function(k){return byId[k];});fixRunning();
   if(importData.items){items=importData.items;distinctColors();familyColors();itemsU=Date.now();}
-  var n=importData.entries.length,url=importData.sync;tankRestore(importData.tank);importData=null;
+  var n=importData.entries.length,url=importData.sync;tankRestore(importData.tank);shelterRestore(importData.shelter);importData=null;
   loadSync();if(url&&!sync.url){sync.url=url;sync.err='';saveSync();}
   persist();markSync(allDays());render();toast('已导入 '+n+' 条');
 }
@@ -3077,12 +3084,12 @@ function viewSetup(){
 
   /* 3.6 Settings home: 4 rows + version + top-left back to 回顾 */
   var sw=el('button',{class:'switch',id:'ask-switch',type:'button',role:'switch','aria-checked':askState?'true':'false','aria-label':'学习后问精力和开心',onclick:function(){askState=!askState;sw.setAttribute('aria-checked',askState?'true':'false');writeLocal();}});
-  var ts=el('button',{class:'switch',id:'tank-switch',type:'button',role:'switch','aria-checked':tankOn()?'true':'false','aria-label':'首屏显示鱼缸',onclick:function(){var v=!tankOn();tankPut('.on',v?1:0);ts.setAttribute('aria-checked',v?'true':'false');}});
+  var ts=el('button',{class:'switch',id:'tank-switch',type:'button',role:'switch','aria-checked':tankOn()?'true':'false','aria-label':'首屏显示背景',onclick:function(){var v=!tankOn();tankPut('.on',v?1:0);ts.setAttribute('aria-checked',v?'true':'false');}});
   var ds=syncHomeState();
   var home=el('div',{class:'group'},
     el('button',{class:'row',id:'setup-items',type:'button',onclick:function(){setupSub='items';render();}},chip('course','s'),el('span',{class:'what',text:'项目'}),el('span',{class:'val',text:live().length+' 个'}),el('span',{class:'go',text:'›'})),
     el('div',{class:'row'},el('span',{class:'what',text:'学习后问精力和开心'}),sw),
-    el('div',{class:'row'},el('span',{class:'what',text:'首屏显示鱼缸'}),ts),
+    el('div',{class:'row'},el('span',{class:'what',text:'首屏显示背景'}),ts),
     el('button',{class:'row',id:'setup-data',type:'button',onclick:function(){setupSub='data';render();}},el('span',{class:'what',text:'数据和其他'}),el('span',{class:'val'+(ds.warn?' warn':''),id:'data-sync-state',text:ds.text}),el('span',{class:'go',text:'›'})));
   return [
     backBar('回顾',function(){view='review';setupSub=null;render();}),
@@ -3466,8 +3473,25 @@ function tick(){
    tank/index.html is a page of its own with its own save. This page only tells it what happened and when: 起床 (last night ends),
    the 必做 of the day, 运动 of half an hour, 睡觉. What is to be ticked waits in tt.tank.q with its time, so a phone locked right
    after 睡觉 still gets that night when it is opened next. 3.2: the tank runs as long as 今天 is on the screen; a
-   still picture stands in while it loads. Nothing here is needed by the records: without the tank the page is as before */
-var TANK='tt.tank',TANK_SAVE='cyberAquarium.v3',TANK_URL='tank/index.html',tk={f:null,t0:0,off:0,timer:0,open:false,begun:null,water:false,bad:0,fail:0,shot:0,redo:0,fr:-1,frAt:0};
+   still picture stands in while it loads. Nothing here is needed by the records: without the tank the page is as before.
+   3.3: another picture can stand there. BACKS lists them, tt.back holds the one chosen, none chosen is the tank. Each is a page
+   that answers window.__fx and draws on #glCanvas, and keeps its still under its own prefix. tankNote keeps the tank's account
+   whatever is shown, so it has missed nothing when it comes back; tankDraw is the picture. The shelter needs no account: it reads tt.v1 */
+var TANK='tt.tank',TANK_SAVE='cyberAquarium.v3',tk={f:null,t0:0,off:0,timer:0,open:false,begun:null,water:false,bad:0,fail:0,shot:0,redo:0,fr:-1,frAt:0,sig:null};
+var BACK_KEY='tt.back',SHELTER='tt.shelter',BACKS=[
+  {k:'tank',name:'鱼缸',url:'tank/index.html',pre:TANK,bg:'#174f68'},
+  {k:'shelter',name:'避难所',url:'shelter/index.html',pre:SHELTER,bg:'#12181b'}
+];
+function backNow(){var k='';try{k=localStorage.getItem(BACK_KEY)||'';}catch(x){}return BACKS.filter(function(b){return b.k===k;})[0]||BACKS[0];}
+function backSet(k){
+  if(k===backNow().k)return;
+  tankDrop();tk.bad=tk.fail=tk.redo=tk.off=0;tk.sig=null;tk.water=false;
+  try{
+    localStorage.setItem(BACK_KEY,k);
+    /* the shelter counts from the day it was first chosen */
+    if(k==='shelter'&&!shelterSince())localStorage.setItem(SHELTER+'.since',String(dayStart(dkey(Date.now()))));
+  }catch(x){}
+}
 function tankGet(k){try{return JSON.parse(localStorage.getItem(TANK+k)||'null');}catch(x){return null;}}
 function tankPut(k,v){try{if(v==null)localStorage.removeItem(TANK+k);else localStorage.setItem(TANK+k,JSON.stringify(v));}catch(x){}}
 function tankSave(){try{return localStorage.getItem(TANK_SAVE)||'';}catch(x){return '';}}
@@ -3494,9 +3518,14 @@ function tankGone(k,id){
   var e=entryOf(id);return !e||(k!=='sleep'&&e.e==null)||(k==='exercise'?e.k!=='gym':!isSleep(e.k)||(e.e!=null&&e.e-e.s<3*36e5));
 }
 function tankSync(now){
-  var app=document.querySelector('.app'),on=view==='now'&&tankOn()&&!(tk.bad&&now-tk.bad<36e5);
-  app.classList.toggle('tank',on);
-  if(!on){if(tk.f&&view!=='now'&&tankOn())tankRest(true);else tankDrop();return;}
+  var on=view==='now'&&tankOn(),bad=tk.bad&&now-tk.bad<36e5,go=on&&tankNote(now);
+  document.querySelector('.app').classList.toggle('tank',on&&!bad);
+  if(on&&!bad)tankDraw(now,go);
+  else if(tk.f&&view!=='now'&&tankOn())tankRest(true);
+  else tankDrop();
+}
+/* the tank's account: what is to be ticked, what is to be taken back. True when the tank should be seen doing it */
+function tankNote(now){
   var day=dkey(now),log=tankGet('.log'),q=tankGet('.q')||[],f=tankFacts(now),changed=false,go=false;
   if(!log||log.d!==day){log={d:day,k:{}};changed=true;}
   ['wake','study','exercise','sleep'].forEach(function(k){
@@ -3518,15 +3547,24 @@ function tankSync(now){
   if(changed){tankPut('.log',log);tankPut('.q',q.length?q:null);}
   /* 开始 on the 必做 of the day: the water is changed at once, before anything is finished */
   var r=running(),b=r?begunId():'',row=b?plan.rows.filter(function(x){return x.id===b;})[0]:null,key=row?b+'|'+begunAt(b):'';
-  if(tk.begun!==null&&key&&key!==tk.begun&&tankMust(row)){tk.water=true;go=true;}
+  if(tk.begun!==null&&key&&key!==tk.begun&&tankMust(row)&&backNow().k==='tank'){tk.water=true;go=true;}
   tk.begun=key;
-  tankStill();
-  if(q.length||go){tk.off=now+13000;tk.fail=tk.redo=0;}
-  tankPlay();
+  return go||q.length>0;
+}
+function tankDraw(now,go){
+  var r=running(),last=entries[entries.length-1],sig;
+  if(backNow().k!=='tank'){
+    /* begun, ended or taken back: a picture that had given up is tried again */
+    sig=(r?r.id:'')+'|'+entries.length+'|'+(last?last.id+last.k+last.e:'');go=sig!==tk.sig;tk.sig=sig;
+  }else if(go)tk.off=now+13000;
+  if(go)tk.fail=tk.redo=0;
+  tankStill();tankPlay();
 }
 function tankStill(){
-  var box=document.getElementById('tank'),im=box.querySelector('img'),src='',cap=tankGet('.cap'),c=box.querySelector('.tcap');
-  try{src=localStorage.getItem(TANK+'.still')||'';}catch(x){}
+  var b=backNow(),box=document.getElementById('tank'),im=box.querySelector('img'),src='',cap=b.k==='tank'?tankGet('.cap'):null,c=box.querySelector('.tcap');
+  try{src=localStorage.getItem(b.pre+'.still')||'';}catch(x){}
+  box.style.background=b.bg;box.setAttribute('aria-label','打开'+b.name);
+  if(!src&&im){im.remove();im=null;}
   if(src&&(!im||im.src!==src)){if(!im){im=el('img',{alt:'',onload:function(){this.hidden=this.naturalWidth>this.naturalHeight&&box.clientWidth<box.clientHeight;}});box.insertBefore(im,box.firstChild);}im.src=src;}
   var txt=cap&&cap.d===dkey(Date.now())?cap.t:'';
   if(txt&&!c){c=el('span',{class:'tcap'});box.appendChild(c);}
@@ -3537,24 +3575,24 @@ function tankPlay(){
   if(document.hidden||tk.open)return;
   if(tk.f){if(tk.rest)tankRest(false);return;}
   var now=Date.now();if(now-tk.fail<6e5)return;
-  tk.t0=now;tk.shot=0;tk.fr=-1;tk.rest=false;tk.f=el('iframe',{src:TANK_URL+'?embed=1',title:'鱼缸',tabindex:'-1','aria-hidden':'true'});
+  tk.t0=now;tk.shot=0;tk.fr=-1;tk.rest=false;tk.f=el('iframe',{src:backNow().url+'?embed=1',title:backNow().name,tabindex:'-1','aria-hidden':'true'});
   document.getElementById('tank').appendChild(tk.f);tk.timer=setInterval(tankTick,250);
 }
 function tankTick(){
-  var w=null,x=null,now=Date.now();if(!tk.f||tk.rest||document.hidden)return;
+  var w=null,x=null,now=Date.now(),b=backNow(),fish=b.k==='tank';if(!tk.f||tk.rest||document.hidden)return;
   try{w=tk.f.contentWindow;x=w.__fx;}catch(err){}
   /* no answer: no network and never opened before, or the page is broken. Without a picture to show the strip goes away for an hour */
-  if(!x){if(now-tk.t0>20000){tankDrop();if(!document.querySelector('#tank img')){tk.bad=now;render();}else tk.fail=now;}return;}
+  if(!x){if(now-tk.t0>20000){tankDrop();if(!document.querySelector('#tank img')){tk.bad=now;render();}else{tk.fail=now;tankStill();}}return;}
   if(!tk.shot){tk.shot=now+8000;tk.frAt=now;w.requestAnimationFrame(function(){w.requestAnimationFrame(function(){if(tk.f)tk.f.classList.add('on');});});}
-  if(tankGet('.q')){x.play();tk.off=now+13000;tk.shot=Math.max(tk.shot,tk.off);}
-  if(tk.water){tk.water=false;x.water();tk.off=now+13000;tk.shot=Math.max(tk.shot,tk.off);}
-  tankNews(w);
+  if(fish&&tankGet('.q')){x.play();tk.off=now+13000;tk.shot=Math.max(tk.shot,tk.off);}
+  if(fish&&tk.water){tk.water=false;x.water();tk.off=now+13000;tk.shot=Math.max(tk.shot,tk.off);}
+  if(fish)tankNews(w);
   /* it has to move: when no new frame came for 8 seconds, or the phone took the drawing surface away, the tank is made anew */
-  var fr=-1,lost=false;try{fr=w.__aquarium.frames;lost=x.lost();}catch(err){}
+  var fr=-1,lost=false;try{fr=fish?w.__aquarium.frames:x.frames();lost=x.lost();}catch(err){}
   if(fr!==tk.fr){if(tk.fr>=0&&now-tk.t0>6e4)tk.redo=0;tk.fr=fr;tk.frAt=now;}
-  if(lost||now-tk.frAt>8000){var again=tk.redo++<3;tankDrop();if(!again){tk.redo=0;tk.fail=now;}tankPlay();return;}
+  if(lost||now-tk.frAt>8000){var again=tk.redo++<3;tankDrop();if(!again){tk.redo=0;tk.fail=now;tankStill();}tankPlay();return;}
   /* now and then a picture of it, for the next time it has to load */
-  if(now>tk.shot){tk.shot=now+3e5;tankShoot(w,function(u){if(u)try{localStorage.setItem(TANK+'.still',u);}catch(err){}});}
+  if(now>tk.shot){tk.shot=now+3e5;tankShoot(w,function(u){if(u)try{localStorage.setItem(b.pre+'.still',u);if(b===backNow())tankStill();}catch(err){}});}
 }
 /* something new in the tank is named once, for that day */
 function tankNews(w){
@@ -3572,22 +3610,44 @@ function tankDrop(){
   try{f.contentWindow.__fx.save();}catch(err){}
   f.remove();applyUpdate();
 }
-/* tapped: the whole tank, with its own log and settings */
+/* tapped: the whole picture; the names in its bar change which one it is, here and on 今天 */
 function tankOpen(){
   if(tk.open||closing)return;tk.open=true;tankDrop();
-  var done=function(){if(!tk.open)return;tk.open=false;document.removeEventListener('keydown',esc);
-      try{f.contentWindow.__fx.save();}catch(err){}box.remove();app.inert=false;document.getElementById('tank').focus();render();},
-    esc=function(ev){if(ev.key==='Escape')done();},app=document.querySelector('.app'),
-    f=el('iframe',{src:TANK_URL+'?app=1',title:'鱼缸'}),b=el('button',{type:'button',id:'tank-done',text:'完成',onclick:done}),
-    box=el('div',{id:'tankfull',role:'dialog','aria-modal':'true','aria-label':'鱼缸'},el('div',{class:'bar'},el('span',{text:'鱼缸'}),b),f);
-  document.addEventListener('keydown',esc);document.body.appendChild(box);app.inert=true;b.focus();
+  var app=document.querySelector('.app'),f=null,
+    save=function(){try{f.contentWindow.__fx.save();}catch(err){}},
+    load=function(){var b=backNow();if(f){save();f.remove();}f=el('iframe',{src:b.url+'?app=1',title:b.name});box.appendChild(f);
+      box.setAttribute('aria-label',b.name);[].forEach.call(pick.children,function(x){x.setAttribute('aria-pressed',x.value===b.k?'true':'false');});},
+    done=function(){if(!tk.open)return;tk.open=false;document.removeEventListener('keydown',esc);
+      save();box.remove();app.inert=false;document.getElementById('tank').focus();render();},
+    esc=function(ev){if(ev.key==='Escape')done();},
+    pick=el('div',{class:'pick',role:'group','aria-label':'背景'},BACKS.map(function(b){return el('button',{type:'button',value:b.k,text:b.name,onclick:function(){if(b.k===backNow().k)return;backSet(b.k);load();}});})),
+    b=el('button',{type:'button',id:'tank-done',text:'完成',onclick:done}),
+    box=el('div',{id:'tankfull',role:'dialog','aria-modal':'true'},el('div',{class:'bar'},pick,b));
+  load();document.addEventListener('keydown',esc);document.body.appendChild(box);app.inert=true;b.focus();
 }
 /* a backup brings its tank along; one that has come further is not replaced */
 function tankRestore(t){
   if(!t)return;function n(x){try{return +JSON.parse(x).sim.totalStable||0;}catch(err){return -1;}}
   if(n(t)<0||n(t)<=n(tankSave()))return;tankDrop();try{localStorage.setItem(TANK_SAVE,t);}catch(err){}tankPut('.undo',null);tankPut('.n',null);
 }
-document.getElementById('tank').addEventListener('click',tankOpen);
+function shelterSince(){try{return Number(localStorage.getItem(SHELTER+'.since'))||0;}catch(x){return 0;}}
+/* the shelter has nothing to bring along but the day it began; the earlier one stays */
+function shelterRestore(t){var c=shelterSince();if(!(t>0)||t>Date.now()||(c&&c<=t))return;try{localStorage.setItem(SHELTER+'.since',String(t));}catch(x){}}
+/* a tap opens the picture, a clear stroke to the side brings the next one, whose name stands there for a moment */
+(function(){
+  var box=document.getElementById('tank'),at=null,slid=0;
+  box.addEventListener('pointerdown',function(ev){at=ev.isPrimary?{x:ev.clientX,y:ev.clientY}:null;});
+  box.addEventListener('pointercancel',function(){at=null;});
+  box.addEventListener('pointerup',function(ev){
+    if(!at||closing)return;var dx=ev.clientX-at.x,dy=ev.clientY-at.y,n=BACKS.length,i,t;at=null;
+    if(Math.abs(dx)<60||Math.abs(dx)<2*Math.abs(dy))return;
+    slid=Date.now();for(i=0;BACKS[i].k!==backNow().k;)i++;
+    backSet(BACKS[(i+(dx<0?1:n-1))%n].k);
+    t=box.querySelector('.tname');if(t)t.remove();box.appendChild(t=el('span',{class:'tname',text:backNow().name}));setTimeout(function(){t.remove();},1800);
+    tankSync(Date.now());
+  });
+  box.addEventListener('click',function(){if(Date.now()-slid>400)tankOpen();});
+})();
 
 /* nothing is redrawn or reloaded under a sheet, the settings page, or a field that is being typed in or picked from */
 function quiet(){var f=document.activeElement;return !holdingSlider()&&!planOpen&&!editing&&!checkin&&!exporting&&!syncEdit&&!itemEdit&&!snapView&&!swapOpen&&!tk.open&&view!=='setup'&&!(f&&/^(INPUT|SELECT|TEXTAREA)$/.test(f.tagName));}
@@ -3597,7 +3657,7 @@ var updateReady=null;
 function seenUpdate(id){try{return sessionStorage.getItem('tt.seen')===String(id);}catch(err){return false;}}
 function applyUpdate(){
   if(holdingSlider()){if(updateReady)slDeferred.update=true;return;}
-  if(!updateReady||closing||tk.f&&(tankGet('.q')||Date.now()<tk.off)||document.getElementById('toast')||!quiet()||mic.on||mic.busy||aiBusy||aiRes||aiDraft.trim())return; /* a sentence not sent yet, or the answer to it with its 撤销, would be lost */
+  if(!updateReady||closing||tk.f&&(backNow().k==='tank'&&tankGet('.q')||Date.now()<tk.off)||document.getElementById('toast')||!quiet()||mic.on||mic.busy||aiBusy||aiRes||aiDraft.trim())return; /* a sentence not sent yet, or the answer to it with its 撤销, would be lost */
   try{var t=+sessionStorage.getItem('tt.reload')||0;if(Date.now()-t<8000)return;sessionStorage.setItem('tt.reload',String(Date.now()));sessionStorage.setItem('tt.seen',String(updateReady));}catch(err){}
   updateReady=null;location.reload();
 }
@@ -3765,7 +3825,7 @@ function applyWake(ws,we){
 scheduleSync(2000);setTimeout(wakeAsk,800);
 document.addEventListener('visibilitychange',function(){
   if(document.hidden){abortSlide();tankDrop();loadSync();if(Object.keys(sync.pending).length)runSync();return;}
-  scheduleSync(1000);fetchPlan();fetchWake();
+  scheduleSync(1000);fetchPlan();fetchWake();tk.fail=0;
   if(holdingSlider()){slDeferred.storage=true;slDeferred.render=true;checkNew();return;}
   var changed=syncFromStorage();snapshot();
   if(changed){sheetShown=false;render();}else if(quiet())render();else tankSync(Date.now());
