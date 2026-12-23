@@ -9510,11 +9510,13 @@ function getPlantGrowK() {
   var raf = window.requestAnimationFrame || window.webkitRequestAnimationFrame ||
             function (cb) { return setTimeout(function () { cb(perfNow()); }, 16); };
 
+  var embedOff = false;
   function frame(t) {
     raf(frame);
     // 页面切到后台暂停绘制，省电且不空跑 GPU
     if (document.hidden) return;
     if (typeof t !== 'number') t = perfNow();
+    if (Q.embed === '1') { if (embedOff) { last = 0; lastSimT = 0; return; } if (last && t - last < 28) return; }
     var vw = (stageWrap && stageWrap.clientWidth) ? stageWrap.clientWidth : (window.innerWidth || 0);
     var vh = (stageWrap && stageWrap.clientHeight) ? stageWrap.clientHeight : Math.max(240, (window.innerHeight || 0) - 92);
     if (vw > 0 && vh > 0 && (vw !== W || vh !== H)) {
@@ -9616,6 +9618,7 @@ function getPlantGrowK() {
   }
 
   function checkSpeed() {
+    if (Q.embed === '1') return;
     if (!S.autoPerf || document.hidden || perfNow() < graceUntil || S.perf === 'low') { slowSecs = 0; return; }
     if (stats.fps < P.fps * 0.7) slowSecs++;
     else slowSecs = 0;
@@ -10183,6 +10186,7 @@ function getPlantGrowK() {
   var lock = null;
   var hiddenAtRealMs = 0;
   function keepAwake() {
+    if (Q.embed === '1') return;
     try {
       if (navigator.wakeLock && !lock && !document.hidden) {
         navigator.wakeLock.request('screen').then(function (l) {
@@ -10306,6 +10310,7 @@ function getPlantGrowK() {
   var VU = 0.0625;            // 1/16 方块
   var V_PORTRAIT = false;
   var V_TANK_W = 32;
+  function vPortW(asp) { return Q.embed === '1' ? Math.max(12, Math.min(20, Math.round((asp * 24.92 - 0.3) / 2) * 2)) : 12; }
   var V_TANK_H = 16;
   var V_TANK_D = 12;
   var V_LIGHT = [0.52, 0.76, 0.39]; // 朝向灯的方向：上方，稍偏右，稍偏前
@@ -12071,7 +12076,7 @@ function getPlantGrowK() {
     if (!voxelRenderer || !vCamera) return;
     var vw = Math.max(1, w || W || 1280), vh = Math.max(1, h || H || 720), portrait = vw < vh;
     if (vBuiltPortrait !== portrait && !closeupKind) {
-      V_PORTRAIT = portrait; V_TANK_W = portrait ? 12 : 32; V_TANK_H = portrait ? 24 : 16;
+      V_PORTRAIT = portrait; V_TANK_W = portrait ? vPortW(vw / vh) : 32; V_TANK_H = portrait ? 24 : 16;
       buildVoxelTankScene();
     }
     var asp = vw / vh;
@@ -12151,7 +12156,7 @@ function getPlantGrowK() {
       var vw = (stageWrap && stageWrap.clientWidth) ? stageWrap.clientWidth : (window.innerWidth || 1280);
       var vh = (stageWrap && stageWrap.clientHeight) ? stageWrap.clientHeight : Math.max(240, (window.innerHeight || 720) - 92);
       V_PORTRAIT = vw < vh;
-      V_TANK_W = V_PORTRAIT ? 12 : 32;
+      V_TANK_W = V_PORTRAIT ? vPortW(vw / vh) : 32;
       V_TANK_H = V_PORTRAIT ? 24 : 16;
       if (!closeupKind) buildVoxelTankScene();
       updateVoxelCamera(vw, vh);
@@ -12678,7 +12683,7 @@ function getPlantGrowK() {
     if (/前上床$/.test(taskNames.sleep)) taskNames.sleep = DEFAULT_NAMES.sleep;
     playApp();
     refreshCheckinUI();
-    window.__fx = { play: playApp, water: startWaterChange, save: saveState };
+    window.__fx = { play: playApp, water: startWaterChange, save: saveState, pause: function (v) { embedOff = !!v; }, lost: function () { return voxelContextLost; } };
     wakeIdleUI();
     if (Q.menu === '1') openMenu();
     // 启动时立刻同步绘制首帧（含时钟与日期），避免首帧 RAF 前截图缺失时钟
