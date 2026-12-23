@@ -1128,7 +1128,7 @@ with sync_playwright() as p:
     bar=lambda pg: pg.locator('.app.tank').count()==1
     ctx,pg,rl=at(13.6,ORD((1,)),[NT,('misc',8.2,13.5)],tank=True)
     ok(tank_until(pg,lambda t:t['wake'] and not t['study']) and bar(pg),'up: counted by itself, the work of the day is not'); pg.click('#go-next'); pg.wait_for_timeout(2500)
-    ok(tank_until(pg,lambda t:not t['study'],3),'begun: not counted yet'); pg.clock.run_for(50*60000); pg.wait_for_timeout(300)
+    ok(tank_until(pg,lambda t:not t['study'],3),'begun: not counted yet'); pg.clock.fast_forward(50*60000); pg.wait_for_timeout(300)
     pg.click('#go-next'); ok(tank_until(pg,lambda t:t['study']),'ended: counted'); pg.click('#just-undo'); ok(tank_until(pg,lambda t:not t['study'] and t['wake']),'撤销 takes it back in the tank too')
     pg.clock.run_for(1000); pg.click('#go-next'); ok(tank_until(pg,lambda t:t['study']),'ended again: counted again'); bye(ctx,pg,'26 day')
     # the phone is locked right after 睡觉: it waits in line and is counted for the evening it was pressed
@@ -1138,7 +1138,7 @@ with sync_playwright() as p:
     pg.evaluate("window.__h=false;document.dispatchEvent(new Event('visibilitychange'))"); ok(tank_until(pg,lambda t:t['sleep']),'back: counted'); bye(ctx,pg,'26 night')
     # a nap puts the light out while it lasts and is not the night
     ctx,pg,rl=at(18.5,ORD((1,2)),[NT,('life',8.2,18.4)],tank=True); tank_until(pg,lambda t:t['study']); pg.click('#wheel-mid'); go(pg,300); pick_swap(pg,'睡觉'); ok(tank_until(pg,lambda t:t['sleep']),'nap: light out')
-    pg.clock.run_for(40*60000); pg.wait_for_timeout(300); pg.click('#go-next'); ok(tank_until(pg,lambda t:not t['sleep'] and t['study'] and t['wake']),'up after 40 minutes: not the night, the rest is kept'); bye(ctx,pg,'26 nap')
+    pg.clock.fast_forward(40*60000); pg.wait_for_timeout(300); pg.click('#go-next'); ok(tank_until(pg,lambda t:not t['sleep'] and t['study'] and t['wake']),'up after 40 minutes: not the night, the rest is kept'); bye(ctx,pg,'26 nap')
     # off in 设置; not there without a plan; a tank that cannot be loaded leaves the page as it was
     ctx,pg,rl=at(13.6,ORD((1,)),[NT],tank=True); gosetup(pg); go(pg,300); pg.click('#tank-switch'); gonow(pg); go(pg,300)
     ok(not bar(pg) and pg.locator('#tank iframe').count()==0,'switched off: gone'); bye(ctx,pg,'26 off')

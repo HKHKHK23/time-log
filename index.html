@@ -474,6 +474,7 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
   --bg:#000;--surface:#1c1c1e;--ink:#fff;--mute:#a6b0b6;--hair:rgba(84,84,88,.62);--fill:rgba(118,118,128,.3);--warn:#ff6b63;--act:#fff;--on-act:#07131d;--raise:#2a2a2e}
 .app.stage~#overlay,.app.stage~.toast{color:var(--ink);color-scheme:dark;--surface:#1c1c1e;--ink:#f2f2f7;--mute:#9d9da4;--hair:rgba(84,84,88,.62);--fill:rgba(118,118,128,.26);--warn:#ff6b63;--act:#4a4a50;--on-act:#fff;--raise:#2a2a2e}
 .app.stage~.toast{top:calc(env(safe-area-inset-top) + 62px)}
+.app.stage:has(#top .appt)~.toast{top:calc(env(safe-area-inset-top) + 118px)}
 .app.stage .tabs{display:none}
 .app.stage #tank{position:absolute;left:0;right:0;top:0;height:76%}
 .app.stage #tank .tcap{left:16px;bottom:auto;top:calc(env(safe-area-inset-top) + 68px);border-radius:10px}

@@ -167,7 +167,8 @@ const Shelter = (canvas, opt) => {
     if (m.job != job) { m.job = job; m.step = 0; m.go = null; m.wait = 0; }
     if (!m.go) { const p = plan(m); m.go = p[m.step % p.length]; m.way = keepRight(m, path(m.x, m.z, m.go[0], m.go[1])); if (!block[key(m.go[0], m.go[1])]) m.way.push([m.go[0], m.go[1]]); m.wait = m.go[4]; m.hid = false; }
     if (m.way.length != m.left) { m.left = m.way.length; m.stuck = 0; } else m.stuck += dt; if (m.stuck > 1.6) { m.stuck = 0; m.free = 1.2; } m.free = Math.max(0, (m.free || 0) - dt); // 一格走了 1.6 秒还没到就是互相让住了，先不让
-    if (m.way.length && !m.free && behind(m)) { m.pose = 'stand'; m.tool = null; }
+    m.hold = Math.max(0, (m.hold || 0) - dt); if (m.way.length && !m.free && !m.hold && behind(m)) m.hold = .5; // 一等就等半秒，不一格走一格停
+    if (m.way.length && !m.free && m.hold) { const c = m.go[5] == 'crate'; m.pose = c ? 'carry' : 'stand'; m.tool = c ? 'crate' : null; if (c) m.t -= dt; }
     else if (m.way.length) { const [x, z] = m.way[0], dx = x - m.x, dz = z - m.z, d = Math.hypot(dx, dz), v = dt * (m.go[5] == 'crate' ? 1.9 : 2.5); if (d < v || d < .02) { m.x = x; m.z = z; m.way.shift(); } else { m.x += dx / d * v; m.z += dz / d * v; turn(m, Math.atan2(dx, dz), dt * 9); } m.pose = m.go[5] == 'crate' ? 'carry' : 'walk'; m.tool = m.go[5]; }
     else { turn(m, m.go[2], dt * 7); m.pose = m.go[3]; m.tool = m.pose == 'hammer' ? 'hammer' : m.pose == 'sweep' ? 'broom' : null; m.wait -= dt; if (m.pose == 'gone') m.hid = true; else if (m.wait <= 0) { m.step++; m.go = null; } }
   }
