@@ -1,6 +1,7 @@
 /* Offline shell. Each file is answered from the cache at once and refreshed from the network in the
    background. When the page itself has changed, open windows are told, and they reload at a quiet moment. */
-var CACHE = 'tt-shell-v5';
+var CACHE = 'tt-shell-v6';
+var KNOCK = 'tt-knock'; /* the time of the last question from the lock screen; the page reads it */
 var FILES = ['./', 'index.html', 'manifest.webmanifest', 'app-icon-180.png', 'app-icon-512.png'];
 function tell(id) {
   return self.clients.matchAll({type: 'window', includeUncontrolled: true}).then(function (list) {
@@ -23,7 +24,7 @@ self.addEventListener('install', function (e) {
 });
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (keys) {
-    var old = keys.filter(function (k) { return k !== CACHE; });
+    var old = keys.filter(function (k) { return k !== CACHE && k !== KNOCK; });
     return Promise.all(old.map(function (k) { return caches.delete(k); })).then(function () {
       return self.clients.claim();
     }).then(function () {
@@ -62,4 +63,21 @@ self.addEventListener('fetch', function (e) {
   });
   e.waitUntil(work.then(function (w) { return w.fresh; }));
   e.respondWith(work.then(function (w) { return w.hit || w.fresh; }));
+});
+/* 3.5: three times a day the relay knocks, with nothing in the message. iOS wants something shown every time */
+self.addEventListener('push', function (e) {
+  var now = Date.now();
+  e.waitUntil(caches.open(KNOCK).then(function (c) { return c.put('t', new Response(String(now))); }).catch(function () {}).then(function () {
+    return self.registration.showNotification('现在在做什么？', {body: '点一下就能答完', tag: 'knock', icon: 'app-icon-180.png'});
+  }).then(function () { return wake(); }));
+});
+function wake() {
+  return self.clients.matchAll({type: 'window', includeUncontrolled: true}).then(function (l) {
+    l.forEach(function (c) { c.postMessage({type: 'tt-knock'}); });
+    return l;
+  });
+}
+self.addEventListener('notificationclick', function (e) {
+  e.notification.close();
+  e.waitUntil(wake().then(function (l) { return l.length ? l[0].focus() : self.clients.openWindow('./'); }));
 });

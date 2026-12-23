@@ -453,7 +453,7 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 .app.tank{display:flex;flex-direction:column}
 .app.tank #tank{display:block}
 .app.tank main{height:auto;flex:1;min-height:0;padding-top:20px}
-#tank img,#tank iframe{position:absolute;left:-3.5%;top:-1%;width:107%;height:107%;border:0;pointer-events:none}
+#tank img,#tank iframe{position:absolute;left:0;top:0;width:100%;height:100%;border:0;pointer-events:none}
 #tank img{object-fit:cover}
 #tank iframe{opacity:0;transition:opacity .4s}
 #tank iframe.on{opacity:1}
@@ -514,7 +514,10 @@ html.night body{background:#000}
 .ln.did{min-height:44px;color:var(--mute)}.ln.did .dot{background:#6d7b86;border-color:#6d7b86}
 .ln.gap{min-height:44px;color:var(--mute);font-size:.9412rem}
 .ln .act{flex:none;min-width:44px;font-size:.9412rem;font-weight:600;text-align:right;color:var(--ink)}
-.ln.fix .val{color:#fff;font-weight:600}
+/* an appointment: its whole name above, the time and how long until then below */
+.ln.fix{display:grid;grid-template-columns:minmax(0,1fr) auto;row-gap:2px;align-content:center;min-height:62px}
+.ln.fix .val{grid-area:2/1;color:#fff;font-weight:600}
+.ln.fix .act{grid-area:1/2/3/3}
 .ln.more .dot{border-style:dashed}
 .ln.more .val{min-width:0;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ln.more svg{flex:none;width:18px;height:18px;margin-left:-6px;fill:none;stroke:var(--mute);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -529,8 +532,25 @@ html.night body{background:#000}
 .ln.now .clock{display:block;font-size:2.6rem;margin:3px 0 2px}
 .ln.now .since{display:block;color:#b9c3c9;font-size:.8824rem;margin-top:2px;font-variant-numeric:tabular-nums}
 .btn.go.rd{flex:none;width:92px;height:92px;min-height:0;border-radius:46px;padding:6px;font-size:1.2353rem;color:#07131d}
-.btn.go.rd.ink{color:#fff}
+.btn.go.rd.ink{background:#e4eaee;color:#07131d}
 .btn.go.rd span{text-align:center;display:block}
+.ln.quick{gap:8px;padding-right:12px;overflow:hidden;min-height:56px}
+.ln.quick .q{flex:none;min-height:44px;padding:0 13px;border-radius:22px;background:rgba(255,255,255,.13);font-size:.9412rem;font-weight:600;white-space:nowrap}
+.ln.quick .q.all{display:flex;align-items:center;margin-left:auto;padding:0 2px 0 6px;background:none;color:var(--mute);font-weight:400}
+.ln.quick .q.all svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ln.quick .dot{border-style:dashed}
+.ln.now .btns{flex:none;display:flex;flex-direction:column;align-items:center}
+.ln.now .ps{min-width:92px;min-height:44px;margin-bottom:-6px;text-align:center;font-weight:600;color:#dfe6ea}
+.accbar{display:flex;gap:2px;height:10px;margin-top:8px}
+.accbar i{display:block;min-width:3px;border-radius:3px}
+.accbar .t,.acc .k.t{background:#4ea1ff}.accbar .a,.acc .k.a{background:#3ecf9b}.accbar .b,.acc .k.b{background:#c79bff}.accbar .n,.acc .k.n{background:rgba(142,142,147,.5)}
+.fill .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.fill .guess{min-height:64px}.fill .guess small{display:block;font-weight:400;opacity:.8}
+.probe{min-height:78%}
+.say [hidden]{display:none}
+.say{display:flex;gap:10px;align-items:center;margin-top:12px}
+.say input{flex:1;min-width:0;min-height:48px;padding:0 14px;border-radius:14px;border:0;background:var(--fill);color:var(--ink);font:inherit}
+.say input::placeholder{color:var(--mute);font-size:.9412rem}
 /* what the picture has to say, and what can be done with it, stands on it only when there is a reason */
 .app.stage.tank #treat{display:flex;justify-content:center;position:absolute;left:16px;right:16px;top:25%;z-index:2;pointer-events:none}
 #treat:empty{display:none!important}
@@ -734,7 +754,7 @@ function resetState(){items=DEFAULT_ITEMS.map(function(x){return Object.assign({
 function loadLocal(){
   var raw=null;
   try{raw=localStorage.getItem(LS_KEY);}catch(err){}
-  lastRaw=raw;if(!raw)return;
+  lastRaw=raw;srcShot();if(!raw)return;
   /* 2.0 keeps the format; the records as 1.50 left them are still kept once, listed under 自动快照 */
   try{if(!localStorage.getItem(PRE2))localStorage.setItem(PRE2,JSON.stringify({t:Date.now(),raw:raw}));}catch(e0){}
   try{
@@ -754,7 +774,7 @@ function loadLocal(){
     fixRunning();
     var g=group(entries);Object.keys(g).forEach(function(k){savedSig[k]=JSON.stringify(g[k]);});
     var recolored=distinctColors();if(familyColors())recolored=true;if(recolored)itemsU=Date.now();
-    if(ver<DATA_V||recolored)writeLocal();
+    srcShot();if(ver<DATA_V||recolored)writeLocal();
   }catch(err){
     /* never write over records that could not be read: keep the raw text under another key */
     loadErr=true;resetState();
@@ -816,8 +836,26 @@ function backupDue(now){
   var first=entries[0].s;entries.forEach(function(e){if(e.s<first)first=e.s;});
   return now-(lastBackup||first)>7*864e5;
 }
+/* 3.5: where each record comes from. Kept beside the records: SRC_KEY {id: {s, t}}, s = a the band, t he tapped it as it happened, b he put it in
+   afterwards, g worked out from the phone or the band and confirmed by him. Decided here, in the one place every change passes: what is within ten minutes of now is as it happened */
+var SRC_KEY='tt.src',srcWas={},SRC_NAME={a:'手环记的',t:'当时点的',b:'后来补的',g:'推断的，你确认过',m:'自动补的，起床到第一件事'};
+function srcShot(){srcWas={};entries.forEach(function(e){srcWas[e.id]=[e.k,e.s,e.e];});}
+function srcOf(e){var m=readMap(SRC_KEY)[e.id];return m&&m.s||'';}
+function srcSet(ids,v){var m=readMap(SRC_KEY);ids.forEach(function(i){m[i]={s:v,t:Date.now()};});saveMap(SRC_KEY,m);}
+function srcMark(){
+  var now=Date.now(),L=6e5,m=null;function put(id,v){m=m||readMap(SRC_KEY);m[id]={s:v,t:now};}
+  function moved(a,b){return a!==b&&Math.abs((a==null?now:a)-(b==null?now:b))>=6e4;}
+  entries.forEach(function(e){
+    var p=srcWas[e.id];
+    if(!p){put(e.id,e.e==null&&now-e.s<=L?'t':'b');return;}
+    if(p[2]!=null&&e.e==null)return;                                             /* taken back: it runs again */
+    var end=e.e!=null&&(p[2]==null?now-e.e>L:moved(p[2],e.e)&&now-e.e>L),beg=moved(p[1],e.s)&&now-e.s>L,kind=p[0]!==e.k&&now-endOf(e,now)>L;
+    if(end||beg||kind)put(e.id,'b');
+  });
+  if(m)saveMap(SRC_KEY,m);srcShot();
+}
 function persist(){
-  sortEntries();
+  sortEntries();srcMark();
   var g=group(entries),now=Date.now(),keys={},changed=[];
   Object.keys(g).forEach(function(k){keys[k]=1;});Object.keys(savedSig).forEach(function(k){keys[k]=1;});
   Object.keys(keys).forEach(function(k){
@@ -1080,7 +1118,7 @@ function undoPlan(sw,now){
     if(!n||n.e!=null)return null;
     if(sw.nidK&&n.k!==sw.nidK)return null;
     if(sw.nidS!=null&&n.s!==sw.nidS)return null;
-    if(n.n||n.en||n.en0||n.hp||n.hp0)return null;
+    if(n.n&&n.n!==sw.said||n.en||n.en0||n.hp||n.hp0)return null;
   }
   if(sw.pid){if(!p||p.e==null)return null;}
   else if(!sw.nid){return {entries:null,remove:[],restore:null};}
@@ -1733,7 +1771,7 @@ function justValid(now){
   if(!just)return null;
   var e=entryOf(just.id);
   var p=justPolicy(e,now,just);
-  if(!p.show){clearJust();return null;}
+  if(!p.show||stageOn()&&now-e.e>(p.mood||p.wake?60:10)*6e4){clearJust();return null;}
   just.wake=p.wake;just.mood=p.mood;
   return e;
 }
@@ -1849,9 +1887,9 @@ function planTitleFor(now,r){
   if(chain()){var on=chainOn(now,r);return on?chainTitle(on,r):'';}
   return '';
 }
-function startItem(id){
+function startItem(id,again){
   var now=Date.now(),r=running();
-  if(r&&r.k===id){toast('正在记录「'+itemOf(id).name+'」');return;}
+  if(r&&r.k===id&&!again){toast('正在记录「'+itemOf(id).name+'」');return;}
   var what=planTitleFor(now,r),prevK=r?r.k:'',ov=overlapIds(r,now);
   var prevJust=just&&(!r||just.id!==r.id)?cloneJust(just):null,prevStep=prevJust?stepNo:null;
   if(r)r.e=now;
@@ -2105,7 +2143,7 @@ function readImport(file){
 function applyImport(){
   var byId={};entries.forEach(function(e){byId[e.id]=e;});
   importData.entries.forEach(function(e){byId[e.id]=e;});
-  entries=Object.keys(byId).map(function(k){return byId[k];});fixRunning();
+  entries=Object.keys(byId).map(function(k){return byId[k];});fixRunning();srcShot();
   if(importData.items){items=importData.items;distinctColors();familyColors();itemsU=Date.now();}
   var n=importData.entries.length,url=importData.sync;tankRestore(importData.tank);shelterRestore(importData.shelter);importData=null;
   loadSync();if(url&&!sync.url){sync.url=url;sync.err='';saveSync();}
@@ -2257,7 +2295,8 @@ function chainBuckets(now,r,includeTop){
 }
 function swapSheet(){
   var now=Date.now(),r=running(),ord=planOn()&&!planOld(now)&&chain();
-  var b=ord?chainBuckets(now,r,swapTidy):null;
+  var tk3=ord&&tasksOnly(now),b=ord?chainBuckets(now,r,swapTidy||tk3):null,cur=tk3?r?chainOn(now,r):nowThing(now,null).row:null;
+  if(tk3&&!swapTidy){var keep=function(x){return x!==cur;};b.order=b.order.filter(keep);b.ex=b.ex.filter(keep);}
   var head=el('div',{class:'shead flush'},el('div',{class:'grab'}),
     el('div',{class:'sh'},el('h3',{id:'sheet-title',text:r?'换一件':'选一件'}),
       ord?el('button',{class:'pill',id:'swap-tidy',type:'button',text:swapTidy?'好了':'整理',onclick:function(){swapTidy=!swapTidy;refreshSheet();}}):null));
@@ -2265,7 +2304,7 @@ function swapSheet(){
   function pickRow(x){
     var it=itemForSlot(x.name),v=fixed(x)?span_(x):isBed(x)?'':estText(x);
     return el('button',{class:'swap-row'+(fixed(x)?' fix':'')+(aiRes&&aiRes.ids[x.id]?' chg':''),type:'button',onclick:function(){
-      closeSheet(press(function(){var n=Date.now(),o=chainOn(n,running());chainGo(x,o&&o!==x&&!isBed(o)?o:null).fn();}));
+      closeSheet(press(function(){if(tk3){goTask(x);return;}var n=Date.now(),o=chainOn(n,running());chainGo(x,o&&o!==x&&!isBed(o)?o:null).fn();}));
     }},chip(it?it.id:null,'s',hasBath(x)?'shower':slotIcon(x.name)),el('span',{class:'what',text:shortName(x)}),v?el('span',{class:'val',text:v}):null);
   }
   function tidyRow(x){
@@ -2317,7 +2356,7 @@ function swapSheet(){
     if(!swapMore&&rest.length){
       grid.appendChild(el('button',{type:'button',id:'swap-more',onclick:function(){swapMore=true;refreshSheet();}},el('span',{class:'ic s none','aria-hidden':'true'},icon(ICONS.dots)),el('span',{text:'更多'})));
     }
-    body.push(el('div',{class:'swap-sec',text:'临时的事'}),grid);
+    body[stageOn()?'unshift':'push'](el('div',{class:'swap-sec',text:'临时的事'}),grid,sayBox('开始',function(t){closeSheet(press(function(){startSaid(t);}));}));
   }
   return el('div',{class:'sheet',id:'swap',role:'dialog','aria-modal':'true','aria-labelledby':'sheet-title'},head,body);
 }
@@ -2450,7 +2489,7 @@ function matchRow(rows,run){
 }
 function bathId(){var it=itemForSlot('洗澡');return it?it.id:null;}
 function hasBath(r){return /洗澡|洗漱/.test(r.name)&&!!bathId();}
-function chainOn(now,run){return run?matchRow(openRows(now),run):null;}
+function chainOn(now,run){var d=run&&readMap(DID_KEY)[run.id];return run&&!(d&&d.free)?matchRow(openRows(now),run):null;}
 /* when this one began: a stretch that follows another of the same item goes on in the same record */
 function begunFrom(r,run){return Math.max(run.s,begunAt(r.id));}
 function isMeal(r){return !!r&&/饭|餐/.test(r.name)&&!/[饭餐][前后]/.test(r.name)&&!fixed(r);}
@@ -2695,26 +2734,26 @@ function didName(e){var m=readMap(DID_KEY)[e.id];return m&&m.n||itemOf(e.k).name
 function lastDone(now){var a=dayStart(dkey(now)),x=null;entries.forEach(function(e){if(e.e!=null&&e.e>a&&e.e<=now&&(!x||e.e>x.e))x=e;});return x;}
 /* the empty stretches since he got up, ten minutes and longer */
 function dayGaps(now){
-  var a=dayStart(dkey(now)),z=0,out=[];
+  var a=dayStart(dkey(now)),z=0,out=[],mg=stageOn()?mornGap(now):null;                /* 晨间 fills itself in */
   entries.forEach(function(e){
     var en=endOf(e,now);if(en<=a)return;
     if(z&&e.s-z>=6e5)out.push({s:z,e:e.s});
     z=Math.max(z,en);
   });
   if(z&&!running()&&now-z>=6e5)out.push({s:z,e:now});
-  return out;
+  return mg?out.filter(function(g){return g.s!==mg.s;}):out;
 }
 /* what the big button is about */
 function nowThing(now,r){
-  var on=chainOn(now,r),y=r?null:chainNext(now,null),sl=itemOf(sleepId()).gone?null:sleepId();
+  var on=chainOn(now,r),y=r?null:taskNext(now),sl=itemOf(sleepId()).gone?null:sleepId();
   if(r){
-    var t=heroFrom(now,r),est=on&&!isBed(on)?estText(on):'';
-    return {row:on,k:r.k,tag:'现在在做',name:chainTitle(on,r),t:t,sub:hm(t)+' 开始'+(est?'，'+est:''),word:'结束',run:function(){endNow(r.id,on&&!isBed(on)?on:null,on&&isBed(on)?'洗澡':'');}};
+    var t=heroFrom(now,r),est=on&&!isBed(on)?willTake(on):'';
+    return {row:on,k:r.k,tag:'现在在做',name:nowName(r,now),t:t,sub:hm(t)+' 开始'+(est?'，'+est:''),word:'结束',pause:on&&!fixed(on)&&isTask(on)&&tasksOnly(now)?function(){pauseNow(r.id);}:null,run:function(){endNow(r.id,on&&!isBed(on)?on:null,on&&isBed(on)?'洗澡':'');}};
   }
-  if(y&&!soft(y,now)){var a=chainGo(y,null);return {row:y,k:a.k,tag:'接下来',name:a.name,sub:fixed(y)?span_(y):isBed(y)?'':estText(y),word:a.k===sl?'睡觉':'开始',run:a.fn};}
+  if(y&&(tasksOnly(now)||!soft(y,now))){var a=chainGo(y,null),tk2=tasksOnly(now),had=tk2&&!fixed(y)&&taskMs(y,now)>=6e4;return {row:y,k:a.k,tag:had?'停在这里':'接下来',name:a.name,sub:fixed(y)?span_(y):isBed(y)?'':taskSub(y,now),word:a.k===sl?'睡觉':had?'接着做':'开始',run:tk2?function(){goTask(y);}:a.fn};}
   if(!y&&sl&&isNight(now))return {row:null,k:sl,tag:'接下来',name:'睡觉',sub:openRows(now).some(function(x){return !extra(x)&&!past(x,now);})?'':'今天的都做完了',word:'睡觉',run:function(){startItem(sl);}};
   if(planOld(now))return {row:null,k:null,tag:'现在',name:'没有在记录',sub:navigator.onLine===false?'没有网络，安排没取到':'今天的安排还没写好',word:'选一件',pick:true};
-  return {row:null,k:null,tag:'现在',name:openRows(now).some(function(x){return !extra(x)&&!isBed(x)&&!past(x,now);})?'现在没有必做的':'必做的都做完了',sub:'想做什么，从下面挑',word:'选一件',pick:true};
+  return {row:null,k:null,tag:'现在',name:tasksOnly(now)?dayRows(now).some(function(x){return isTask(x)&&!fixed(x);})?'今天的任务做完了':'今天没有定任务':openRows(now).some(function(x){return !extra(x)&&!isBed(x)&&!past(x,now);})?'现在没有必做的':'必做的都做完了',sub:'想做什么，从下面挑',word:'选一件',pick:true};
 }
 /* what is not in the plan, the usual ones first */
 function tempItems(r){
@@ -2722,44 +2761,133 @@ function tempItems(r){
   ['娱乐','杂事','做饭吃饭','睡觉'].forEach(function(nm){var hit=all.filter(function(it){return it.name===nm&&out.indexOf(it)<0;})[0];if(hit)out.push(hit);});
   return out.concat(all.filter(function(it){return out.indexOf(it)<0;}));
 }
+/* 3.5: only the few things that were set for today, and appointments, stand on the line. When he begins one, stops in between or ends it
+   is up to him; the clock never moves him on. Meals, a walk, a bath and the like are small buttons in the last row: one tap and it is timed.
+   A plan that still has the morning or bedtime in it is of the older kind and is shown whole, as in 3.4 */
+function isTask(x){return fixed(x)||/^(必做|应做)$/.test(x.lv)&&!extra(x)&&!isBed(x)&&!isMeal(x)&&!/起床|晨间|散步|走走/.test(x.name);}
+function tasksOnly(now){var l=dayRows(now);return stageOn()&&l.some(function(x){return !fixed(x)&&(isTask(x)||x.lv==='生活');})&&!l.some(function(x){return !fixed(x)&&(isBed(x)||/起床|晨间/.test(x.name));});}
+function openTasks(now){return openRows(now).filter(function(x){return isTask(x)&&!past(x,now)&&!(fixed(x)&&fixEnd(x)<=now);});}
+function taskNext(now){
+  if(!tasksOnly(now))return chainNext(now,null);
+  var l=openTasks(now),due=l.filter(function(x){return fixed(x)&&now>=x.s-APPT_LEAD;})[0];
+  if(due||isNight(now))return due||null;                                         /* the plan has no bedtime: 睡觉 is offered from 22:00 */
+  return l.filter(function(x){return !fixed(x);})[0]||null;
+}
+/* the time a thing has had today, in all its pieces */
+function taskMs(row,now){var a=dayStart(dkey(now)),n=shortName(row),m=readMap(DID_KEY),t=0;entries.forEach(function(e){if(e.e!=null&&e.s>=a&&m[e.id]&&m[e.id].n===n)t+=e.e-e.s;});return t;}
+function taskSub(row,now){var t=taskMs(row,now);return t>=6e4?'已做 '+lateText(t):willTake(row);}
+function willTake(row){return estText(row).replace(/^约 /,'预计 ');}
+function nowName(r,now){var on=chainOn(now,r);return on?chainTitle(on,r):didName(r);}
+/* the small things of the day, each a tap away: what is due about now comes first, a meal hours away last */
+function lifeRows(now){
+  var on=chainOn(now,running()),near=[],mid=[],far=[];
+  openRows(now).forEach(function(x){if(x===on||isTask(x)||past(x,now)||eaten(x,now))return;(Math.abs(x.s-now)<75*6e4||isMeal(x)&&x.s<now?near:isMeal(x)?far:mid).push(x);});
+  return near.concat(mid,far);
+}
+/* the time between waking and the first thing he starts has two ends that are known, so it is recorded without a tap, as 晨间. Two hours at most:
+   a longer one is asked about. Looked at once a night: what he deletes does not come again. MORN_KEY {night: {t, id, s, e}} */
+var MORNING='晨间',MORN_KEY='tt.morn',MORN_MAX=2*36e5;
+function lastNight(now){var a=dayStart(dkey(now)),x=null;entries.forEach(function(e){if(e.e!=null&&e.e>a&&isNight_(e,now)&&(!x||e.e>x.e))x=e;});return x;}
+function mornGap(now){
+  var n=lastNight(now),z=null;if(!n||readMap(MORN_KEY)[n.id])return null;
+  entries.forEach(function(e){if(e!==n&&endOf(e,now)>n.e&&(!z||e.s<z.s))z=e;});
+  var to=z?z.s:now;return to-n.e<=MORN_MAX?{night:n,s:n.e,e:to,next:z}:null;
+}
+function autoMorning(){
+  var now=Date.now(),n=lastNight(now),m=readMap(MORN_KEY),k=n&&m[n.id],x;if(!n||!stageOn())return;
+  if(k){                                                                         /* the band has put the waking time right since */
+    x=entryOf(k.id);if(!x||x.s!==k.s||x.e!==k.e||n.e===x.s||n.e>=x.e||entries.some(function(o){return o!==x&&o!==n&&o.s<x.e&&endOf(o,now)>n.e;}))return;
+    x.s=k.s=n.e;persist();srcSet([x.id],'m');saveMap(MORN_KEY,m);return;
+  }
+  var g=mornGap(now);if(!g||!g.next||now-g.next.s<2*6e4||g.e-g.s<5*6e4)return;     /* two minutes: the first tap may be taken back */
+  x={id:uid(),k:itemOf('misc').gone?g.next.k:'misc',s:g.s,e:g.e};entries.push(x);nameDid(x.id,MORNING);
+  m[n.id]={t:now,id:x.id,s:x.s,e:x.e};saveMap(MORN_KEY,m);persist();srcSet([x.id],'m');
+}
+/* for the first thing he does, and for a clock that starts as he does it: offered until it is timed, or he has begun to learn */
+function morningOpen(now){
+  var a=dayStart(dkey(now)),m=readMap(DID_KEY);
+  return new Date(now).getHours()>=DAY_HOUR&&new Date(now).getHours()<14&&!entries.some(function(e){return e.s>=a&&(m[e.id]&&m[e.id].n===MORNING||e.n===MORNING||itemOf(e.k).group==='学习');});
+}
+function lifeBar(now,r,dot){
+  var box=el('div',{class:'ln quick',id:'line-life'},dot),rows=lifeRows(now),used={};
+  function add(name,fn){box.appendChild(el('button',{class:'q',type:'button','aria-label':(r?'换成 ':'开始 ')+name,text:name,onclick:press(fn)}));}
+  if(morningOpen(now))add(MORNING,function(){startSaid(MORNING);});
+  rows.forEach(function(x){var it=itemForSlot(x.name);if(it&&it.group!=='杂事')used[it.id]=1;add(shortName(x),function(){goTask(x);});});
+  tempItems(r).forEach(function(it){if(!isSleep(it.id)&&!used[it.id])add(it.name,function(){startItem(it.id);});});
+  box.appendChild(el('button',{class:'q all',type:'button',id:'line-more','aria-label':'别的事，全部看',onclick:openPick},el('span',{text:'更多'}),icon(ICONS.chev)));
+  return box;
+}
+/* only as many as fit in one row */
+function lifeFit(){var b=document.getElementById('line-life');if(!b)return;var l=b.querySelectorAll('.q:not(.all)'),i=l.length;while(i>1&&b.scrollWidth>b.clientWidth)l[--i].remove();}
+function saidSwitch(r,from,to){
+  if(lastSw){lastSw.what=from;lastSw.to=to;}
+  if(just&&r&&just.id===r.id&&just.title!==from){just.title=from;saveJust();}
+  render();if(lastSw&&document.getElementById('toast'))switchToast(lastSw);
+}
+/* begins a thing from the plan. What was running stops there and stays open: only 结束 ticks */
+function goTask(o){
+  var now=Date.now(),r=running(),nm=r?nowName(r,now):'',it=itemForSlot(o.name)||itemOf('misc');
+  startItem(it.id,true);var n=running();if(!n||r&&n.id===r.id)return;
+  if(r)nameDid(r.id,nm);nameDid(n.id,shortName(o));setBegun(o.id);
+  saidSwitch(r,nm,shortName(o));
+}
+/* 暂停: the record ends, the thing stays on today's list with the time it has had */
+function pauseNow(id){var r=entryOf(id);if(!r||r.e!=null)return;var nm=nowName(r,Date.now());endNow(id,null,nm);nameDid(id,nm);render();}
+/* a thing outside the plan in his own words; the keyboard's microphone writes as well */
+function startSaid(t){
+  t=String(t||'').trim().slice(0,60);if(!t)return;var it=itemForSlot(t)||itemOf('misc'),r=running(),nm=r?nowName(r,Date.now()):'';
+  startItem(it.id,true);var n=running();if(!n||r&&n.id===r.id)return;
+  if(r)nameDid(r.id,nm);n.n=t;if(lastSw)lastSw.said=t;var m=readMap(DID_KEY);m[n.id]={n:t,t:Date.now(),free:1};saveMap(DID_KEY,m);
+  persist();saidSwitch(r,nm,t);
+}
+function sayBox(word,fn){
+  var go=el('button',{class:'btn sm primary',type:'submit',id:'say-go',hidden:true,text:word}),inp=el('input',{type:'text',id:'say',maxlength:'60',placeholder:'或者写一句，也可以用键盘的麦克风说','aria-label':'写一句在做什么',autocomplete:'off',enterkeyhint:'go',oninput:function(){go.hidden=!inp.value.trim();}});
+  return el('form',{class:'say',onsubmit:function(ev){ev.preventDefault();if(inp.value.trim())fn(inp.value);}},inp,go);
+}
 function stageLine(now,r){
-  var x=nowThing(now,r),d=lastDone(now),gaps=dayGaps(now),b=chainBuckets(now,r,false),rest=b.order.concat(b.ex).filter(function(o){return o!==x.row;}),box=el('section',{class:'line',id:'hero'}),len=0,i,c=null;
+  var x=nowThing(now,r),d=lastDone(now),gaps=dayGaps(now),tk1=tasksOnly(now),b=tk1?null:chainBuckets(now,r,false),rest=(tk1?openTasks(now):b.order.concat(b.ex)).filter(function(o){return o!==x.row;}),box=el('section',{class:'line',id:'hero'}),len=0,i,c=null;
   function dot(){return el('span',{class:'dot','aria-hidden':'true'});}
   if(d&&!(just&&just.id===d.id))box.appendChild(el('button',{class:'ln did',type:'button',id:'line-did','aria-label':'刚做完的：'+didName(d)+'，'+hm(d.s)+'–'+hm(d.e)+'，点一下可以改',onclick:function(){openEdit(d);}},dot(),el('span',{class:'what',text:didName(d)}),el('span',{class:'val',text:hm(d.s)+'–'+hm(d.e)})));
   /* in the evening, and once he is in bed, all of them at once; before that only the one just above */
-  var late=new Date(now).getHours()>=21||new Date(now).getHours()<DAY_HOUR||r&&isSleep(r.k)&&now-r.s<36e5,near=gaps.filter(function(g){return g.e===(r?r.s:now);})[0],show=late?gaps:near?[near]:[];
+  var late=new Date(now).getHours()>=21||new Date(now).getHours()<DAY_HOUR||r&&isSleep(r.k)&&now-r.s<36e5,near=gaps.filter(function(g){return g.e===(r?r.s:now);})[0],show=late?toCheck(now):near?[near]:[],odd=show.some(function(g){return g.clash;});
   if(show.length){
-    var sum=show.reduce(function(t,g){return t+g.e-g.s;},0),one=show.length===1&&show[0]===near;
+    var sum=show.reduce(function(t,g){return t+g.e-g.s;},0),one=show.length===1;
     box.appendChild(el('button',{class:'ln gap',type:'button',id:'line-gap',onclick:function(){openFill(show);}},
-      el('span',{class:'what',text:one?'空着 '+lateText(sum):'今天空着 '+show.length+' 段，共 '+lateText(sum)}),el('span',{class:'act',text:'补上'})));
+      el('span',{class:'what',text:odd?'有 '+show.length+' 段要你看一眼':one?'有 '+lateText(sum)+'没记':'今天有 '+show.length+' 段没记，共 '+lateText(sum)}),el('span',{class:'act',text:odd?'看一眼':'补上'})));
   }
   for(i=0;i<x.name.length;i++)len+=x.name.charCodeAt(i)>255?1:.56;
   if(x.t){c=el('span',{class:'clock',id:'clock'});paintClock(c,now-x.t);}
   var ink=x.k&&isInk(x.k),how=x.row&&!isBed(x.row)&&planNoteFull(x.row),inner=[el('span',{class:'tag'+(ink?' ink':''),text:x.tag}),el('span',{class:'name'+(len>8.2?' long':''),id:'now-name',text:x.name}),c,x.sub||how?el('span',{class:'since',text:(x.sub||'看做法')+(how?' ›':'')}):null];
   box.appendChild(el('div',{class:'ln now'+(r?' live':' idle'),style:x.k?'--dot:'+(ink?'#8b98a3':colorOf(x.k)):''},dot(),
     x.pick?el('div',{class:'body'},inner):el('button',{class:'body',type:'button',id:'line-now','aria-label':x.tag+'：'+x.name+(x.sub?'，'+x.sub:'')+(x.row?'，看做法':r?'，改时间':''),onclick:function(){if(x.row)openPlan(x.row.id);else if(r)openEdit(r);}},inner),
-    el('button',{class:'btn go rd'+(ink?' ink':''),style:x.k?'--g:'+goBg(x.k):'',type:'button',id:'go-next','aria-label':x.pick?'选一件开始':x.word==='结束'?'结束 '+x.name:'开始 '+x.name,onclick:x.pick?openPick:press(x.run)},el('span',{text:x.word}))));
+    el('div',{class:'btns'},el('button',{class:'btn go rd'+(ink?' ink':''),style:x.k?'--g:'+goBg(x.k):'',type:'button',id:'go-next','aria-label':x.pick?'选一件开始':x.word==='接着做'?'接着做 '+x.name:x.word==='结束'?'结束 '+x.name:'开始 '+x.name,onclick:x.pick?openPick:press(x.run)},el('span',{text:x.word})),
+      x.pause?el('button',{class:'ps',type:'button',id:'go-pause','aria-label':'暂停 '+x.name+'，没做完，先停下',text:'暂停',onclick:press(x.pause)}):null)));
   /* an appointment is never pushed off the page by what stands before it */
   var ahead=function(o){return fixed(o)&&fixEnd(o)>now;},next=rest.slice(0,ROWS_NEXT),fx=rest.filter(ahead)[0];if(fx&&next.indexOf(fx)<0)next[next.length-1]=fx;
   next.forEach(function(o){
-    var nm=shortName(o),far=o.s-now,v=fixed(o)?hm(o.s)+(!ahead(o)?'':far>=6e4?'，还有 '+lateText(far):far>-6e4?'，马上到':'，到点了'):isBed(o)?'':estText(o);
+    var nm=shortName(o),far=o.s-now,v=fixed(o)?hm(o.s)+(!ahead(o)?'':far>=6e4?'，还有 '+lateText(far):far>-6e4?'，马上到':'，到点了'):isBed(o)?'':taskSub(o,now);
     box.appendChild(el('button',{class:'ln next'+(ahead(o)?' fix':''),type:'button','data-id':o.id,'aria-label':(r?'换成 ':'开始 ')+nm+(v?'，'+v:''),onclick:press(function(){
+      if(tk1){goTask(o);return;}
       var n=Date.now(),q=chainOn(n,running());chainGo(o,q&&q!==o&&!isBed(q)?q:null).fn();})},
       dot(),el('span',{class:'what',text:nm}),el('span',{class:'val',text:v}),el('span',{class:'act',text:r?'换成它':'开始'})));
   });
+  var sl=itemOf(sleepId()).gone?null:sleepId();
+  if(tk1&&sl&&isNight(now)&&x.k!==sl&&!(r&&isSleep(r.k)))box.appendChild(el('button',{class:'ln next bed',type:'button',id:'line-bed',onclick:press(function(){startItem(sl);})},
+    dot(),el('span',{class:'what',text:'睡觉'}),el('span',{class:'act',text:r?'换成它':'开始'})));
+  if(tk1){box.appendChild(lifeBar(now,r,dot()));return box;}
   box.appendChild(el('button',{class:'ln more',type:'button',id:'line-more',onclick:openPick},dot(),el('span',{class:'what',text:'别的事，随你挑'}),
     el('span',{class:'val','data-n':String(rest.length-next.length),text:''}),icon(ICONS.chev)));
   moreText(box);return box;
 }
 /* the last row says what is behind it */
 function moreText(box){
-  var v=box.querySelector('.more .val'),n=+v.dataset.n;v.textContent=n?'还有 '+n+' 件':tempItems(running()).slice(0,2).map(function(it){return it.name;}).join('、')+'…';
+  var v=box.querySelector('.more .val');if(!v)return;var n=+v.dataset.n;v.textContent=n?'还有 '+n+' 件':tempItems(running()).slice(0,2).map(function(it){return it.name;}).join('、')+'…';
 }
 /* as many of the next things as leave the picture its place, whatever the size of the phone and of the text */
 function stageFit(){
-  var app=document.querySelector('.app.stage'),box=document.querySelector('.app.stage .line'),j=document.getElementById('just');if(!box)return;
+  var app=document.querySelector('.app.stage'),box=document.querySelector('.app.stage .line'),j=document.getElementById('just');if(!box)return;lifeFit();
   var room=app.clientHeight*.6-(j?j.offsetHeight+12:0),more=box.querySelector('.more .val'),l;
-  while(box.offsetHeight>room&&(l=[].filter.call(box.querySelectorAll('.next'),function(x){return !x.classList.contains('fix');})).length>(j?0:1)){l[l.length-1].remove();more.dataset.n=String(+more.dataset.n+1);}
+  while(box.offsetHeight>room&&(l=[].filter.call(box.querySelectorAll('.next'),function(x){return !x.classList.contains('fix')&&!x.classList.contains('bed');})).length>(j?0:1)){l[l.length-1].remove();if(more)more.dataset.n=String(+more.dataset.n+1);}
   moreText(box);
 }
 /* the same button in the same place on every page: into 回顾, and one step back from wherever he is */
@@ -2776,23 +2904,190 @@ function nightBar(on){
   document.documentElement.classList.toggle('night',on);
   [].forEach.call(document.querySelectorAll('meta[name="theme-color"]'),function(m){if(!m.dataset.c)m.dataset.c=m.content;m.content=on?'#000000':m.dataset.c;});
 }
+/* ---------- 3.5: is the record right? ----------
+   Three checks. 1 Every record says where it comes from, and time without one stays empty. 2 What the band or the phone says against a
+   record is not settled here: it is shown beside it and he says which is right. 3 At three times a day, not known beforehand, he is asked what
+   he is doing; the answer is held against what the record said at that moment, before he could see it. */
+var CLASH_KEY='tt.clash',PHONE_KEY='tt.phone',PROBE_KEY='tt.probe',ACC_KEY='tt.acc',FUN_APPS=/抖音|TikTok|哔哩|bilibili|小红书|YouTube|Instagram|微博|Netflix|SOUL|快手|王者|游戏|^X$|Twitter/i;
+function clashAdd(id,s,e,k,by,why){
+  var m=readMap(CLASH_KEY);if(m[id])return;
+  var now=Date.now(),hit=entries.filter(function(o){return !isSleep(o.k)&&Math.min(endOf(o,now),e)-Math.max(o.s,s)>=10*6e4;})[0];
+  if(!hit||hit.k===k)return;
+  m[id]={t:now,s:s,e:e,k:k,by:by,why:why,r:hit.id};saveMap(CLASH_KEY,m);
+}
+/* the ones still open; a record changed since then has settled its own */
+function clashes(now){
+  var m=readMap(CLASH_KEY);
+  return Object.keys(m).map(function(i){var c=m[i],o=entryOf(c.r);return !c.done&&now-c.e<3*864e5&&o&&o.k!==c.k&&Math.min(endOf(o,now),c.e)-Math.max(o.s,c.s)>=10*6e4?{s:c.s,e:c.e,clash:i,k:c.k,was:o.k,why:c.why}:null;}).filter(Boolean).sort(function(a,b){return a.s-b.s;});
+}
+/* the phone's own list, through the Mac, one day late: {op:'ai',whoop:'phone'} -> {ok, list:[{s,e,n}]}, one App for ten minutes and more */
+var phoneSeen=0;
+function fetchPhone(){
+  var now=Date.now();if(!sync.url||document.hidden||navigator.onLine===false||now-phoneSeen<30*6e4)return;phoneSeen=now;
+  planCall(sync.url,{op:'ai',whoop:'phone'}).then(function(res){
+    if(!res||!res.ok||!res.list){phoneSeen=now+6*36e5;return;}
+    var l=res.list.filter(function(x){return x&&x.e>x.s&&x.n;}).slice(-200);try{localStorage.setItem(PHONE_KEY,JSON.stringify(l));}catch(x){}
+    l.forEach(function(x){
+      if(!FUN_APPS.test(x.n)||now-x.e>3*864e5)return;
+      entries.forEach(function(o){if(itemOf(o.k).group==='学习'){var a=Math.max(o.s,x.s),b=Math.min(endOf(o,now),x.e);if(b-a>=10*6e4)clashAdd('p'+x.s,a,b,'fun','手机','手机开着'+x.n+' '+lateText(b-a));}});
+    });
+    if(quiet())render();
+  }).catch(function(){});
+}
+function phoneList(){try{return JSON.parse(localStorage.getItem(PHONE_KEY)||'[]')||[];}catch(x){return [];}}
+/* what an empty stretch probably was, with the reason; only when the phone shows it for at least half of the time. The clock and habit are never used:
+   tried on his own days, they were right 6 times in 31 */
+function guess(g){
+  var by={},t=0;phoneList().forEach(function(x){var d=Math.min(g.e,x.e)-Math.max(g.s,x.s);if(d>0&&FUN_APPS.test(x.n)){by[x.n]=(by[x.n]||0)+d;t+=d;}});
+  if(t<(g.e-g.s)/2||t<10*6e4)return null;
+  var n=Object.keys(by).sort(function(a,b){return by[b]-by[a];})[0];
+  return {k:'fun',why:'手机开着'+n+' '+lateText(by[n])};
+}
+/* everything he has to look at: today's empty stretches, what does not agree, and yesterday's empty ones once the phone has something to say */
+function toCheck(now){
+  var y=dayStart(addDays(dkey(now),-1)),a=dayStart(dkey(now)),z=0,old=[];
+  if(phoneList().length)entries.forEach(function(e){var en=endOf(e,now);if(en<=y)return;if(z&&e.s-z>=6e5&&z<a)old.push({s:z,e:e.s});z=Math.max(z,en);});
+  return old.filter(guess).concat(clashes(now),dayGaps(now));
+}
+/* how much of the time he was up has a record, by where it comes from */
+function accDay(key,now){
+  var a=dayStart(key),z=Math.min(dayEnd(key),now),up=0,by={a:0,t:0,b:0,u:0},doubt=key===dkey(now)?catchUp(now):null;
+  entries.forEach(function(e){if(isNight_(e,now)&&dayPart(e,a,dayEnd(key),now))up=Math.max(up,endOf(e,now));});
+  if(!up)entries.forEach(function(e){if(endOf(e,now)>a&&(!up||e.s<up))up=Math.max(e.s,a);});
+  entries.forEach(function(e){if(isSleep(e.k)&&e.s>up&&e.s<z&&(isNight_(e,now)||e.e==null))z=e.s;});
+  if(!up||z-up<6e4)return null;
+  entries.forEach(function(e){var c=clip(e,up,z,now);if(c>0&&e!==doubt)by[{g:'b',m:'a'}[srcOf(e)]||srcOf(e)||'u']+=c;});
+  return {up:z-up,by:by,none:Math.max(0,z-up-by.a-by.t-by.b-by.u)};
+}
+/* a probe: {t the moment asked about, say, rec what the record said then, or '' }. An empty moment is judged once it has been filled */
+function probeHit(p){
+  if(!p.say||p.say==='x')return null;var k=p.rec;
+  if(!k){var now=Date.now(),e=entries.filter(function(o){return o.s<=p.t&&endOf(o,now)>p.t;})[0];if(!e)return null;k=e.k;}
+  return k===p.say;
+}
+function probeAll(){var m=readMap(PROBE_KEY);return Object.keys(m).map(function(i){return m[i];});}
+function probeSum(from,to){var n=0,ok=0;probeAll().forEach(function(p){if(from&&(p.t<from||p.t>=to))return;var h=probeHit(p);if(h==null)return;n++;if(h)ok++;});return {n:n,ok:ok};}
+var ACC_NEED=15,ACC_COVER=.85,ACC_HIT=.9;
+function acc(){try{return JSON.parse(localStorage.getItem(ACC_KEY)||'{}')||{};}catch(x){return {};}}
+function accSave(o){try{localStorage.setItem(ACC_KEY,JSON.stringify(o));}catch(x){}}
+/* three moments a day, one in each third of 11:00 to 22:30. Drawn once and kept: the relay gets the same list, to knock at the same time */
+function probeSlots(){
+  var o=acc(),d=dkey(Date.now()),i,k;
+  if(!o.from){o.from=d;o.slots=[];for(i=0;i<10;i++){k=addDays(d,i);[[660,890],[890,1120],[1120,1350]].forEach(function(w){var p=parts(k),mi=Math.round(w[0]+10+Math.random()*(w[1]-w[0]-20));o.slots.push(new Date(p[0],p[1]-1,p[2],0,mi).getTime());});}accSave(o);}
+  return o.slots||[];
+}
+function probeDone(){return probeAll().filter(function(p){return p.say&&p.say!=='x';}).length>=ACC_NEED;}
+/* the last moment that is due and not older than an hour and a half; not while he sleeps or is learning */
+function probeDue(now,knock){
+  if(acc().off||probeDone()||!stageOn()&&!knock)return null;
+  var m=readMap(PROBE_KEY),s=probeSlots().filter(function(t){return t<=now&&now-t<90*6e4&&!m[t];}).pop();
+  if(!s)return null;
+  var at=knock&&now-knock<90*6e4&&knock>=s?knock:s,e=entries.filter(function(o){return o.s<=at&&endOf(o,now)>at;})[0],r=running();
+  if(e&&isSleep(e.k)||r&&isSleep(r.k)||!knock&&r&&itemOf(r.k).group==='学习')return null;
+  return {slot:s,t:at,rec:e?e.k:''};
+}
+var probing=null;
+function askProbe(){
+  var j=just&&just.mood&&entryOf(just.id);if(!quiet()||view!=='now'||sheetShown||closing||j&&Date.now()-j.e<5*6e4)return;
+  knocked(function(kn){
+    var now=Date.now(),p=probeDue(now,kn);if(!p||!quiet()||sheetShown||closing||view!=='now')return;
+    probing=p;renderSheet();
+  });
+}
+/* the worker leaves the time of its last knock here */
+function knocked(fn){try{caches.open('tt-knock').then(function(c){return c.match('t');}).then(function(r){return r?r.text():'';}).then(function(t){fn(+t||0);},function(){fn(0);});}catch(x){fn(0);}}
+function probeSheet(){
+  var p=probing,now=Date.now(),late=now-p.t>5*6e4;
+  function say(k){
+    var m=readMap(PROBE_KEY);m[p.slot]={t:p.t,say:k,rec:p.rec,at:Date.now()};saveMap(PROBE_KEY,m);haptic();accSend();
+    var hit=probeHit(m[p.slot]),e=entries.filter(function(o){return o.s<=p.t&&endOf(o,Date.now())>p.t;})[0];
+    closeSheet(function(){
+      render();if(k==='x')return;
+      if(hit===false&&e)toast('记的是'+itemOf(p.rec).name+'，和你说的不一样',{label:'改一下',fn:function(){openEdit(e);}});
+      else toast(hit?'和记录对上了':'记下了');
+      offerKnock();
+    });
+  }
+  return el('div',{class:'sheet fill probe',id:'probe',role:'dialog','aria-modal':'true','aria-labelledby':'sheet-title'},
+    shead(late?hm(p.t)+' 那会儿在做什么？':'现在在做什么？','只用来查记得准不准，点一下就好',tbBack('关闭')),
+    el('div',{class:'temp-grid',id:'probe-items'},tempItems(null).map(function(it){return el('button',{type:'button',onclick:once(function(){say(it.id);})},chip(it.id,'s'),el('span',{text:it.name}));})),
+    el('div',{class:'foot'},el('button',{class:'btn sm bare',type:'button',id:'probe-no',text:'不记得了',onclick:once(function(){say('x');})})));
+}
+/* the knock on the lock screen: only when the relay can send one; asked for once, right after an answer */
+function b64(s){s=s.replace(/-/g,'+').replace(/_/g,'/');var b=atob(s+'==='.slice((s.length+3)%4)),u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u;}
+function canKnock(){return 'PushManager' in window&&'Notification' in window&&!!navigator.serviceWorker;}
+function knockKey(){return planCall(sync.url,{op:'ai',knock:'key'}).then(function(r){return r&&r.ok&&r.key||'';},function(){return '';});}
+function offerKnock(){
+  var o=acc();if(o.asked||o.on||!canKnock()||Notification.permission==='denied'||!sync.url)return;
+  knockKey().then(function(key){if(!key)return;o=acc();o.key=key;accSave(o);setTimeout(function(){
+    if(sheetShown||!quiet())return;
+    o.asked=1;accSave(o);toast('每天 3 次，直接在锁屏上问？',[{label:'好',fn:knockOn},{label:'不用',fn:function(){}}]);},3200);});
+}
+/* called from a tap: iOS shows its question only then */
+function knockOn(){
+  var o=acc();if(!canKnock()||!o.key){toast('现在还不能在锁屏上问');return;}
+  Notification.requestPermission().then(function(p){
+    if(p!=='granted'){toast('没有打开，打开 App 时还会问');return;}
+    return navigator.serviceWorker.ready.then(function(g){return g.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64(o.key)});}).then(function(sub){
+      return planCall(sync.url,{op:'ai',knock:'on',to:sub.endpoint,at:probeSlots().filter(function(t){return t>Date.now();})});
+    }).then(function(r){if(!r||!r.ok)throw 0;o=acc();o.on=1;accSave(o);toast('好，会在锁屏上问');if(view==='setup')render();});
+  }).catch(function(){toast('没有打开，打开 App 时还会问');});
+}
+function probeSwitch(v){var o=acc();o.off=v?0:1;accSave(o);if(o.on&&sync.url)planCall(sync.url,{op:'ai',knock:'at',at:v?probeSlots().filter(function(t){return t>Date.now();}):[]}).catch(function(){});}
+/* what the two numbers are goes with the day's data, for the one who writes the advice. An older relay does not know it and changes nothing */
+var accSent='',accNext=0;
+function accLine(key,now){
+  var d=accDay(key,now),w=probeSum(dayStart(key),dayEnd(key)),all=probeSum();if(!d||d.by.u>6e4)return '';
+  function m(x){return Math.round(x/6e4)+' 分钟';}
+  return '醒着 '+m(d.up)+'，有依据 '+Math.round((d.up-d.none)/d.up*100)+'%（自动 '+m(d.by.a)+'，当时点的 '+m(d.by.t)+'，后来补的 '+m(d.by.b)+'），没记 '+m(d.none)+'；抽查当天 '+w.n+' 次对上 '+w.ok+' 次，累计 '+all.n+' 次对上 '+all.ok+' 次';
+}
+/* half an hour apart at most; a relay that does not know it is left alone for three hours */
+function accSend(){
+  var now=Date.now(),t=dkey(now),days={},n=0;if(now<accNext||!sync.url||navigator.onLine===false)return;
+  [addDays(t,-1),t].forEach(function(k){var l=accLine(k,now);if(l){days[k]=l;n++;}});
+  var sig=JSON.stringify(days);if(!n||sig===accSent)return;accSent=sig;accNext=now+18e5;
+  planCall(sync.url,{op:'ai',acc:days}).then(function(r){if(!r||!r.ok){accSent='';accNext=now+3*36e5;}}).catch(function(){accSent='';});
+}
+function accCard(key,now){
+  var d=accDay(key,now);if(!d||d.by.u>6e4||key<(acc().from||'9'))return null;
+  var p=probeSum(),pc=(d.up-d.none)/d.up,bar=el('div',{class:'accbar','aria-hidden':'true'}),leg=el('div',{class:'legend'}),all=[['t','当时点的'],['a','自动记的'],['b','后来补的']];
+  all.forEach(function(x){if(d.by[x[0]]<6e4)return;bar.appendChild(el('i',{class:x[0],style:'flex:'+d.by[x[0]]}));leg.appendChild(el('span',null,el('i',{class:'k '+x[0]}),x[1]+' '+durText(d.by[x[0]])));});
+  if(d.none>=6e4){bar.appendChild(el('i',{class:'n',style:'flex:'+d.none}));leg.appendChild(el('span',null,el('i',{class:'k n'}),'没记 '+durText(d.none)));}
+  return el('section',null,el('h2',{text:'记得准不准'}),el('div',{class:'group acc',id:'acc'},
+    el('div',{class:'stat'},el('div',{class:'head'},el('span',{text:'醒着的 '+durText(d.up)+'里，有记录的'}),el('b',{text:Math.round(pc*100)+'%'})),bar),leg,
+    el('div',{class:'stat',id:'acc-probe'},el('div',{class:'head'},el('span',{text:acc().off&&!p.n?'随机抽查关着':p.n?'随机抽查 '+p.n+' 次，对上':'随机抽查，还没问过'}),p.n?el('b',{text:p.ok+' 次'}):null))));
+}
 /* ---------- the empty stretches, one tap each ---------- */
 var filling=null;
-function openFill(list){if(closing)return;filling={list:list,i:0,ids:[]};renderSheet();}
+function openFill(list){if(closing)return;filling={list:list,i:0,ids:[],was:entries.map(plain)};renderSheet();}
 function fillSheet(){
   var f=filling,g=f.list[f.i],n=f.list.length;
   function on(){
     if(++f.i<n){refreshSheet();return;}
-    var ids=f.ids;closeSheet(function(){if(!ids.length)return;toast('补好了 '+ids.length+' 段',{label:'撤销',fn:function(){entries=entries.filter(function(e){return ids.indexOf(e.id)<0;});persist();render();}});});
+    var ids=f.ids;closeSheet(function(){if(!ids.length)return;toast('补好了 '+ids.length+' 段',{label:'撤销',fn:function(){entries=f.cut?f.was.map(function(x){return cleanEntry(x);}).filter(Boolean):entries.filter(function(e){return ids.indexOf(e.id)<0;});persist();render();}});});
   }
-  function put(it){
+  function put(it,how){
     /* the time may have been filled from another page meanwhile */
     if(entries.some(function(e){return e.s<g.e&&endOf(e,Date.now())>g.s;})){on();return;}
-    var id=uid();entries.push({id:id,k:it.id,s:g.s,e:g.e});persist();f.ids.push(id);haptic();on();
+    var id=uid();entries.push({id:id,k:it.id,s:g.s,e:g.e});persist();if(how)srcSet([id],how);f.ids.push(id);haptic();on();
+  }
+  var day=dkey(g.s)===dkey(Date.now())?'':'昨天 ',cnt=n>1?'第 '+(f.i+1)+' 段，一共 '+n+' 段':'',gs=g.clash?null:guess(g);
+  /* two sources that do not agree: he says which one is right */
+  if(g.clash){
+    var end=function(change){
+      var m=readMap(CLASH_KEY);if(m[g.clash]){m[g.clash].done=1;saveMap(CLASH_KEY,m);}
+      if(change){snapshot(true);var now=Date.now(),id=uid();carve(g.s,g.e,null,now);entries.push({id:id,k:g.k,s:g.s,e:g.e});persist();srcSet([id],'g');f.ids.push(id);f.cut=1;haptic();}
+      on();
+    };
+    return el('div',{class:'sheet fill',id:'fill',role:'dialog','aria-modal':'true','aria-labelledby':'sheet-title'},
+      shead('哪个是对的？',cnt,tbBack('关闭')),
+      el('div',{class:'when'},day+hm(g.s)+'–'+hm(g.e),el('small',{text:'记的是'+itemOf(g.was).name+'，但'+g.why})),
+      el('div',{class:'two'},el('button',{class:'btn',type:'button',id:'clash-keep',text:'记的没错',onclick:once(function(){end(false);})}),el('button',{class:'btn',type:'button',id:'clash-fix',text:'改成'+itemOf(g.k).name,onclick:once(function(){end(true);})})));
   }
   return el('div',{class:'sheet fill',id:'fill',role:'dialog','aria-modal':'true','aria-labelledby':'sheet-title'},
-    shead('这段时间在做什么？',n>1?'第 '+(f.i+1)+' 段，一共 '+n+' 段':'',tbBack('关闭')),
-    el('div',{class:'when'},hm(g.s)+'–'+hm(g.e),el('small',{text:lateText(g.e-g.s)})),
+    shead('这段时间在做什么？',cnt,tbBack('关闭')),
+    el('div',{class:'when'},day+hm(g.s)+'–'+hm(g.e),el('small',{text:lateText(g.e-g.s)})),
+    gs&&!itemOf(gs.k).gone?el('button',{class:'btn guess',type:'button',id:'fill-guess',onclick:once(function(){put(itemOf(gs.k),'g');})},el('span',null,'多半是'+itemOf(gs.k).name,el('small',{text:'依据：'+gs.why}))):null,
     el('div',{class:'temp-grid',id:'fill-items'},tempItems(null).map(function(it){return el('button',{type:'button',onclick:once(function(){put(it);})},chip(it.id,'s'),el('span',{text:it.name}));})),
     el('div',{class:'foot'},el('button',{class:'btn sm bare',type:'button',id:'fill-edit',text:'做了几件，分开记',onclick:function(){var s=g.s,e=g.e;closeSheet(function(){openNew(s,e);});}}),
       n>1?el('button',{class:'btn sm bare',type:'button',id:'fill-skip',text:'跳过这段',onclick:once(on)}):null));
@@ -2926,7 +3221,8 @@ function viewReview(now){
       el('div',null,'睡觉',el('b',{text:durShort(sumSleep)})),
       el('div',null,'娱乐',el('b',{text:durShort(sumFun)}))));
 
-    var a=r.a,z=r.b,b=Math.min(z,now),cursor=a,rows=[];
+    var accOn=accCard(statKey,now);if(accOn)out.push(accOn);
+    var a=r.a,z=r.b,b=Math.min(z,now),cursor=a,rows=[],srcs=readMap(SRC_KEY);
     var day=entries.filter(function(e){return clip(e,a,z,now)>0||dayPart(e,a,z,now)>0;});
     function gapRow(s,e){
       if(e-s<5*60000)return;
@@ -2939,12 +3235,11 @@ function viewReview(now){
       if(nt&&!dayPart(e,a,z,now)){if(e.s>=a)gapRow(cursor,s);cursor=Math.max(cursor,en);return;}
       gapRow(cursor,s);
       var it=itemOf(e.k),cont=e.s<a&&!nt;
-      var what=el('span',{class:'what'},el('span',{text:it.name+(cont?'（接前一天）':'')}),
+      var what=el('span',{class:'what'},el('span',{text:(e.n?it.name:didName(e))+(cont?'（接前一天）':'')}),
         el('small',{class:'meta'},el('span',{text:nt?nightText(e,now):cont?'前一天 '+hm(e.s)+' 开始，到 '+(e.e==null?'现在':hm(full)):hm(e.s)+'–'+(e.e==null?'现在':hm(full))}),
-          !cont&&e.en?el('span',{text:'精力 '+level(e,'en')}):null,!cont&&e.hp?el('span',{text:'开心 '+level(e,'hp')}):null));
+          srcs[e.id]&&SRC_NAME[srcs[e.id].s]?el('span',{class:'src',text:SRC_NAME[srcs[e.id].s]}):null,!cont&&e.en?el('span',{text:'精力 '+level(e,'en')}):null,!cont&&e.hp?el('span',{text:'开心 '+level(e,'hp')}):null));
       if(e.n)what.appendChild(el('small',{text:e.n}));
       if(autoOf(e))what.appendChild(el('small',{class:'auto',text:'起床时间已按 WHOOP 自动改'}));
-      if(e.k==='gym'&&workOf(e))what.appendChild(el('small',{class:'auto',text:'按手环填的'}));
       rows.push(el('button',{class:'row entry',type:'button',onclick:function(){openEdit(e);}},
         chip(e.k,'s'),what,el('span',{class:'len',text:durShort(cont?en-s:full-e.s)})));
       cursor=Math.max(cursor,en);
@@ -2960,7 +3255,7 @@ function viewReview(now){
       var ac=allocCard(false,1);if(ac)out.push(ac);
       var fc=fxCard();if(fc)out.push(fc);
     }
-    out.push(coverLine(tot.sum,Math.max(0,span-tot.clock)));
+    if(!accOn)out.push(coverLine(tot.sum,Math.max(0,span-tot.clock)));
     if(shareText!=null){var box0=el('textarea',{id:'share-text',readonly:true,'aria-label':'这段记录的文字'});box0.value=shareText;out.push(box0);}
     return out;
   }
@@ -3167,11 +3462,13 @@ function viewSetup(){
   /* 3.6 Settings home: 4 rows + version + top-left back to 回顾 */
   var sw=el('button',{class:'switch',id:'ask-switch',type:'button',role:'switch','aria-checked':askState?'true':'false','aria-label':'学习后问精力和开心',onclick:function(){askState=!askState;sw.setAttribute('aria-checked',askState?'true':'false');writeLocal();}});
   var ts=el('button',{class:'switch',id:'tank-switch',type:'button',role:'switch','aria-checked':tankOn()?'true':'false','aria-label':'首屏显示背景',onclick:function(){var v=!tankOn();tankPut('.on',v?1:0);ts.setAttribute('aria-checked',v?'true':'false');}});
+  var pr=el('button',{class:'switch',id:'probe-switch',type:'button',role:'switch','aria-checked':acc().off?'false':'true','aria-label':'随机问我在做什么',onclick:function(){var v=!!acc().off;probeSwitch(v);pr.setAttribute('aria-checked',v?'true':'false');}});
   var ds=syncHomeState();
   var home=el('div',{class:'group'},
     el('button',{class:'row',id:'setup-items',type:'button',onclick:function(){setupSub='items';render();}},chip('course','s'),el('span',{class:'what',text:'项目'}),el('span',{class:'val',text:live().length+' 个'}),el('span',{class:'go',text:'›'})),
     el('div',{class:'row'},el('span',{class:'what',text:'学习后问精力和开心'}),sw),
     el('div',{class:'row'},el('span',{class:'what',text:'首屏显示背景'}),ts),
+    probeDone()?null:el('div',{class:'row'},el('span',{class:'what'},'随机问我在做什么',el('small',{text:'每天 3 次，问满 '+ACC_NEED+' 次就停'})),pr),
     el('button',{class:'row',id:'setup-tank',type:'button',onclick:tankOpen},el('span',{class:'what',text:'背景的设置和记录本'}),el('span',{class:'val',text:backNow().name}),el('span',{class:'go',text:'›'})),
     el('button',{class:'row',id:'setup-data',type:'button',onclick:function(){setupSub='data';render();}},el('span',{class:'what',text:'数据和其他'}),el('span',{class:'val'+(ds.warn?' warn':''),id:'data-sync-state',text:ds.text}),el('span',{class:'go',text:'›'})));
   return [
@@ -3490,7 +3787,7 @@ function refreshSheet(){
 }
 function renderSheet(){
   if(holdingSlider()){slDeferred.sheet=true;return;}
-  var o=document.getElementById('overlay'),card=editing?editSheet():checkin?checkinSheet():exporting?exportSheet():syncEdit?syncSheet():itemEdit?itemSheet():snapView?snapSheet():planOpen?planSheet():swapOpen?swapSheet():filling?fillSheet():null;
+  var o=document.getElementById('overlay'),card=editing?editSheet():checkin?checkinSheet():exporting?exportSheet():syncEdit?syncSheet():itemEdit?itemSheet():snapView?snapSheet():planOpen?planSheet():swapOpen?swapSheet():filling?fillSheet():probing?probeSheet():null;
   if(!card){o.textContent='';sheetShown=false;return;}
   var first=!sheetShown;
   var sc=el('div',{class:'scrim'+(sheetShown?' still':''),onclick:function(ev){if(ev.target===sc)dismiss(card);}},card);
@@ -3522,7 +3819,7 @@ function closeSheet(after){
   if(closing)return;
   var sc=document.querySelector('#overlay .scrim');
   var oddDone=checkin&&checkin.odd&&!checkin.undone?checkin:null;
-  function done(){closing=false;openState=null;discardArmed=false;planOpen=null;editing=null;checkin=null;exporting=null;syncEdit=false;itemEdit=null;snapView=false;swapOpen=false;swapTidy=false;swapMore=false;filling=null;confirmSnap=-1;confirmDel=false;if(oddDone)openJust(entryOf(oddDone.id),oddDone.next,oddDone.sw,true);render();if(after)after();applyUpdate();}
+  function done(){closing=false;openState=null;discardArmed=false;planOpen=null;editing=null;checkin=null;exporting=null;syncEdit=false;itemEdit=null;snapView=false;swapOpen=false;swapTidy=false;swapMore=false;filling=null;probing=null;confirmSnap=-1;confirmDel=false;if(oddDone)openJust(entryOf(oddDone.id),oddDone.next,oddDone.sw,true);render();if(after)after();applyUpdate();}
   if(!sc||reduced()){done();return;}
   closing=true;sc.classList.add('out');setTimeout(done,180);
 }
@@ -3717,7 +4014,7 @@ var FED_KEY='tt.fed';
 function fxOf(){try{return tk.f&&!tk.rest&&tk.f.classList.contains('on')&&tk.f.contentWindow.__fx||null;}catch(x){return null;}}
 function feedDue(now){
   var e=lastDone(now),fed='';try{fed=localStorage.getItem(FED_KEY)||'';}catch(x){}
-  return e&&now-e.e<18e4&&e.e-e.s>=6e5&&!isSleep(e.k)&&fed!==e.id?e.id:'';
+  return e&&now-e.e<18e4&&e.e-e.s>=6e5&&!isSleep(e.k)&&srcOf(e)==='t'&&fed!==e.id?e.id:'';
 }
 function treatDraw(){
   var box=document.getElementById('treat'),now=Date.now(),x=fxOf(),on=document.querySelector('.app.stage.tank')&&x&&!document.querySelector('#hero.catch'),due=on&&x.feed?feedDue(now):'',tip=on&&tk.tip>now,
@@ -3725,7 +4022,7 @@ function treatDraw(){
   if(box.dataset.key===key)return;box.dataset.key=key;box.textContent='';if(!key)return;
   var label=x.feed&&(x.feedLabel||'喂鱼'),i=0;while(BACKS[i].k!==backNow().k)i++;var other=BACKS[(i+1)%BACKS.length];
   box.appendChild(el('div',{class:'tip',role:'group','aria-label':backNow().name},
-    tip?line?el('span',{text:line}):null:el('span',{text:'做完一件了'}),
+    tip?line?el('span',{text:line}):null:el('span',{text:'刚记下一段'}),
     label?el('button',{class:'do',type:'button',id:'treat-feed',text:label,onclick:function(){
       try{fxOf().feed();}catch(err){}haptic();tk.tip=0;if(due)try{localStorage.setItem(FED_KEY,due);}catch(err){}treatDraw();}}):null,
     tip?el('button',{type:'button',id:'treat-back',text:'换'+other.name,onclick:function(){tk.tip=0;backSet(other.k);tankSync(Date.now());treatDraw();}}):null));
@@ -3761,7 +4058,7 @@ function shelterRestore(t){var c=shelterSince();if(!(t>0)||t>Date.now()||(c&&c<=
 })();
 
 /* nothing is redrawn or reloaded under a sheet, the settings page, or a field that is being typed in or picked from */
-function quiet(){var f=document.activeElement;return !holdingSlider()&&!planOpen&&!editing&&!checkin&&!exporting&&!syncEdit&&!itemEdit&&!snapView&&!swapOpen&&!filling&&!tk.open&&view!=='setup'&&!(f&&/^(INPUT|SELECT|TEXTAREA)$/.test(f.tagName));}
+function quiet(){var f=document.activeElement;return !holdingSlider()&&!planOpen&&!editing&&!checkin&&!exporting&&!syncEdit&&!itemEdit&&!snapView&&!swapOpen&&!filling&&!probing&&!tk.open&&view!=='setup'&&!(f&&/^(INPUT|SELECT|TEXTAREA)$/.test(f.tagName));}
 function homeScreen(){try{return navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;}catch(err){return false;}}
 /* a newer copy has been fetched: switch to it at a moment when nothing is being typed or edited */
 var updateReady=null;
@@ -3791,9 +4088,9 @@ loadSync();
 loadPlan();
 snapshot();
 render();
-setTimeout(fetchPlan,1200);setTimeout(fetchWake,300);setTimeout(fetchWorks,4000);
+setTimeout(fetchPlan,1200);setTimeout(fetchWake,300);setTimeout(fetchWorks,4000);setTimeout(fetchPhone,6000);setTimeout(accSend,9000);setTimeout(askProbe,1600);probeSlots();
 setInterval(tick,1000);
-setInterval(function(){fetchWake();fetchWorks();if(quiet())render();if(planOn()&&Date.now()-plan.at>3e5)fetchPlan();if(Date.now()-checkedAt>18e5)checkNew();},60000);
+setInterval(function(){fetchWake();fetchWorks();fetchPhone();accSend();askProbe();if(quiet()){autoMorning();render();}if(planOn()&&Date.now()-plan.at>3e5)fetchPlan();if(Date.now()-checkedAt>18e5)checkNew();},60000);
 window.addEventListener('storage',function(ev){if(ev.key!==LS_KEY&&ev.key!==null)return;if(holdingSlider()){slDeferred.storage=true;return;}if(syncFromStorage()){sheetShown=false;render();}});
 document.addEventListener('touchstart',function(){},{passive:true});
 window.addEventListener('online',function(){scheduleSync(500);fetchPlan();});
@@ -3848,9 +4145,10 @@ function wakeTarget(now){
 }
 function fetchWake(){
   var now=Date.now(),e=wakeTarget(now);loadSync();
-  if(!e||!sync.url||wakeBusy||navigator.onLine===false||now-wakeSeen<4*6e4)return;
-  var known=readMap(AUTO_KEY)[e.id];if(known&&now-known.t>3*36e5)return;            /* long settled */
-  if(!known&&e.e!=null&&(now-e.e>6*36e5||wakeDone===e.id+e.e))return;
+  if(!sync.url||wakeBusy||navigator.onLine===false||now-wakeSeen<4*6e4)return;
+  if(!e&&!nightOpen(now))return;
+  var known=e&&readMap(AUTO_KEY)[e.id];if(known&&now-known.t>3*36e5)return;            /* long settled */
+  if(e&&!known&&e.e!=null&&(now-e.e>6*36e5||wakeDone===e.id+e.e))return;
   wakeBusy=true;wakeSeen=now;
   planCall(sync.url,{op:'ai',whoop:'sleep'}).then(function(res){wakeBusy=false;if(res&&res.ok&&typeof res.s==='number'&&typeof res.e==='number')applyWake(res.s,res.e);}).catch(function(){wakeBusy=false;});
 }
@@ -3858,7 +4156,6 @@ function fetchWake(){
    where nothing is recorded; a 运动 that is still running ends where the band says it ended. What he recorded himself is never
    changed, and each workout is looked at once: what he deletes or takes back does not come again. WORK_KEY {band id: {t, e: record}} */
 var WORK_KEY='tt.workauto',workSeen=0,workBusy=false;
-function workOf(e){var m=readMap(WORK_KEY);return Object.keys(m).some(function(i){return m[i].e===e.id&&m[i].to===e.e;});}
 function fetchWorks(){
   var now=Date.now();if(!sync.url||workBusy||document.hidden||navigator.onLine===false||now-workSeen<9*6e4||!items.some(function(i){return i.id==='gym'&&!i.gone;}))return;
   workBusy=true;workSeen=now;
@@ -3877,17 +4174,33 @@ function applyWorks(list){
     }
     /* the ends may touch what stands beside it by a few minutes; anything more is something else he was doing */
     hit.forEach(function(o){if(o.s<=s)s=Math.max(s,endOf(o,now));else e=Math.min(e,o.s);});
-    if(e-s<10*6e4||e-s<(w.e-w.s)*.8)return;
+    if(e-s<10*6e4||e-s<(w.e-w.s)*.8){clashAdd('w'+w.id,Math.floor(w.s/6e4)*6e4,Math.floor(w.e/6e4)*6e4,'gym','手环','手环记到'+nm);return;}
     var id=uid();entries.push({id:id,k:'gym',s:s,e:e});made.push(id);nameDid(id,nm);m[w.id].e=id;m[w.id].to=e;said='按手环补上 '+nm+' '+hm(s)+'–'+hm(e);
   });
-  saveMap(WORK_KEY,m);if(!said)return;
-  snapshot(true);persist();render();
+  saveMap(WORK_KEY,m);if(!said){render();return;}
+  snapshot(true);persist();srcSet(made.concat(back.map(function(b){return b.id;})),'a');render();
   toast(said,{label:'撤销',fn:function(){
     entries=entries.filter(function(e){return made.indexOf(e.id)<0;});
     back.forEach(function(b){var e=entryOf(b.id);if(e&&!running())e.e=b.e;});persist();render();}});
 }
+/* 3.5: a night he never tapped 睡觉 for is put in from the band, once: where nothing is recorded, or where something was left running
+   through it, which then ends as he falls asleep. NIGHT_KEY {day he woke: t} */
+var NIGHT_KEY='tt.nightauto';
+function nightOpen(now){var h=new Date(now).getHours(),a=now-20*36e5;return stageOn()&&h>=DAY_HOUR&&h<20&&!readMap(NIGHT_KEY)[dkey(now)]&&!entries.some(function(e){return isSleep(e.k)&&endOf(e,now)>a&&endOf(e,now)-e.s>=3*36e5;});}
+function addNight(ws,we){
+  var now=Date.now(),sl=itemOf(sleepId()).gone?null:sleepId(),m,on=null,was=null,id=uid();
+  if(!sl||!nightOpen(now)||!quiet()||we>now||we-ws<3*36e5||dkey(we)!==dkey(now))return;
+  ws=Math.floor(ws/6e4)*6e4;we=Math.floor(we/6e4)*6e4;var s=ws,e=we;
+  entries.forEach(function(o){var z=endOf(o,now);if(o.s>=e||z<=s)return;if(o.e==null&&o.s<s)on=o;else if(o.s<=s)s=z;else e=Math.min(e,o.s);});
+  m=readMap(NIGHT_KEY);m[dkey(now)]=now;saveMap(NIGHT_KEY,m);
+  if(e-s<(we-ws)*.8){clashAdd('n'+dkey(now),ws,we,sl,'手环','手环记到睡觉');render();return;}
+  snapshot(true);if(on){was=on.id;on.e=s;}
+  entries.push({id:id,k:sl,s:s,e:e});persist();srcSet(was?[id,was]:[id],'a');render();
+  toast('按手环补上 睡觉 '+hm(s)+'–'+hm(e),{label:'撤销',fn:function(){
+    entries=entries.filter(function(x){return x.id!==id;});var o=was&&entryOf(was);if(o&&!running())o.e=null;persist();render();}});
+}
 function applyWake(ws,we){
-  var now=Date.now(),e=wakeTarget(now);
+  var now=Date.now(),e=wakeTarget(now);if(!e){addNight(ws,we);return;}
   if(!e||we>now||we-ws<3*36e5||editing&&editing.id===e.id)return;
   we=Math.floor(we/6e4)*6e4;
   var end=endOf(e,now),over=Math.min(end,we)-Math.max(e.s,ws),a=autoOf(e);
@@ -3896,7 +4209,7 @@ function applyWake(ws,we){
   if(a&&we>e.e&&entries.some(function(o){return o!==e&&o.s<we&&endOf(o,now)>e.e;}))return;
   snapshot(true);
   var was=a?a.was:e.e,m=readMap(AUTO_KEY);m[e.id]={to:we,was:was,t:now};saveMap(AUTO_KEY,m);
-  e.e=we;persist();
+  e.e=we;persist();srcSet([e.id],'a');autoMorning();
   /* 起床了 may be open on this very night: it goes on, with the time put right */
   if(checkin&&checkin.id===e.id){checkin.endNow=false;checkin.t0=we;checkin.next=null;checkin.odd=null;renderSheet();}
   render();
@@ -3968,14 +4281,14 @@ function applyWake(ws,we){
 scheduleSync(2000);setTimeout(wakeAsk,800);
 document.addEventListener('visibilitychange',function(){
   if(document.hidden){abortSlide();tankDrop();loadSync();if(Object.keys(sync.pending).length)runSync();return;}
-  scheduleSync(1000);fetchPlan();fetchWake();fetchWorks();tk.fail=0;
+  scheduleSync(1000);fetchPlan();fetchWake();fetchWorks();setTimeout(askProbe,900);tk.fail=0;
   if(holdingSlider()){slDeferred.storage=true;slDeferred.render=true;checkNew();return;}
   var changed=syncFromStorage();snapshot();
   if(changed){sheetShown=false;render();}else if(quiet())render();else tankSync(Date.now());
   applyUpdate();checkNew();wakeAsk();
 });
 if('serviceWorker' in navigator){try{
-  navigator.serviceWorker.addEventListener('message',function(ev){var d=ev.data;if(d&&d.type==='tt-updated'&&d.id&&!seenUpdate(d.id)){updateReady=d.id;applyUpdate();}});
+  navigator.serviceWorker.addEventListener('message',function(ev){var d=ev.data;if(d&&d.type==='tt-knock')askProbe();if(d&&d.type==='tt-updated'&&d.id&&!seenUpdate(d.id)){updateReady=d.id;applyUpdate();}});
   navigator.serviceWorker.register('sw.js');
 }catch(err){}}
 if(navigator.storage&&navigator.storage.persist){try{navigator.storage.persist().then(function(){},function(){});}catch(err){}}

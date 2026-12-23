@@ -62,9 +62,14 @@ const ShelterLive = (() => {
     const a = [t.wall && `围墙 ${t.wall} 段`, t.crates && `物资 ${t.crates} 箱`, t.posts && `墙头灯 ${t.posts} 盏`, t.beds && `菜地 ${t.beds} 畦`, t.people && `来了 ${t.people} 个人`].filter(Boolean);
     return `今天做完 ${t.n} 件` + (a.length ? '：' + a.join('，') : '');
   }
+  /* 首屏点一下画面时说的一句，20 个字以内 */
+  function brief(s) {
+    const t = s.today, out = lampsOut(s), a = t.wall ? `今天围墙修了 ${t.wall} 段` : t.crates ? `今天带回 ${t.crates} 箱` : t.people ? `今天来了 ${t.people} 个人` : t.posts ? '今天多了盏灯' : t.beds ? '今天多了畦菜' : t.n ? `今天做完 ${t.n} 件` : s.run ? '' : out ? `灭了 ${out} 盏灯` : '';
+    const q = `守到第 ${s.day} 天` + (a && '，' + a); return q.length > 20 ? q.replace(/ /g, '') : q;
+  }
   function look(s, now) {
     const d = new Date(now), h = d.getHours() * 60 + d.getMinutes(), act = s.run ? s.run.job : s.dawn > 0 ? 'dawn' : 'idle';
     return { power: s.power, wall: s.wall, crates: s.crates, beds: s.beds, posts: s.posts, people: s.people, day: s.day, act, light: act == 'sleep' ? 'sleep' : act == 'dawn' ? 'dawn' : h >= 480 && h < 930 ? 'day' : h >= 930 && h < 1020 || h >= 420 && h < 480 ? 'dusk' : 'night' };
   }
-  return { derive, line, today, look, jobOf, dkey, START };
+  return { derive, line, brief, today, look, jobOf, dkey, START };
 })();

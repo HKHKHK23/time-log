@@ -60,10 +60,12 @@ def pick_swap(pg,name):
         pg.click('#swap-more'); pg.wait_for_timeout(120)
     pg.locator('#swap-temp button',has_text=name).first.click()
 def tile(pg,name): pg.locator('.tile',has_text=name).first.click()
+NOPROBE="try{if(!localStorage.getItem('tt.acc'))localStorage.setItem('tt.acc','{\"from\":\"9999\",\"slots\":[]}')}catch(e){}"  # 3.5 the question at random times would stand over the page; it has its own checks
 def fresh(br,wake=False,tank=False,**kw):
     ctx=br.new_context(viewport={'width':390,'height':844},device_scale_factor=2,locale='zh-CN',timezone_id='Europe/London',service_workers='block',**kw)
     if not wake: ctx.add_init_script("try{localStorage.setItem('tt.wakeask','off')}catch(e){}")  # 1.43 起床精力 question off except in its own test
     if not tank: ctx.add_init_script("try{localStorage.setItem('tt.tank.on','0')}catch(e){}")  # 2.3 the fish tank is off except in its own test
+    ctx.add_init_script(NOPROBE)
     pg=ctx.new_page(); errs=[]
     pg.on('pageerror',lambda e:errs.append(str(e))); pg.on('console',lambda m: errs.append(m.text) if m.type=='error' else None)
     pg._errs=errs
@@ -299,7 +301,7 @@ with sync_playwright() as p:
         for i in range(14):
             s=t0+d*86400000+i*5400000; lst.append({'id':'e%d'%n,'k':ks[n%9],'s':s,'e':s+5400000,'en0':1+n%10,'en':1+(n*7)%10,'hp0':1+(n*3)%10,'hp':1+(n*5)%10,'n':'备注备注备注'}); n+=1
         big['days'].setdefault(day,{'u':1,'e':[]})['e']+=lst
-    ctx=br.new_context(viewport={'width':320,'height':568},device_scale_factor=2,locale='zh-CN',timezone_id='Europe/London',service_workers='block',color_scheme='dark'); ctx.add_init_script("try{localStorage.setItem('tt.wakeask','off')}catch(e){}"); pg=ctx.new_page(); errs=[]; pg.on('pageerror',lambda e:errs.append(str(e)))
+    ctx=br.new_context(viewport={'width':320,'height':568},device_scale_factor=2,locale='zh-CN',timezone_id='Europe/London',service_workers='block',color_scheme='dark'); ctx.add_init_script(NOPROBE); ctx.add_init_script("try{localStorage.setItem('tt.wakeask','off')}catch(e){}"); pg=ctx.new_page(); errs=[]; pg.on('pageerror',lambda e:errs.append(str(e)))
     pg.clock.install(time=(base+13000000)/1000); seed(pg,big)
     t=time.time(); pg.goto(BASE); load=time.time()-t
     ok(len(entries(pg))==5600,'5600 entries load',len(entries(pg)))
@@ -482,6 +484,7 @@ with sync_playwright() as p:
             b=json.loads(route.request.post_data or '{}'); q=b.get('plan')
             if s.mode=='down': return route.abort()
             if not q or s.mode=='old': s.days.update(b.get('days',{})); return s.ans(route,{'ok':True})
+            if q.get('acc') or q.get('knock'): return s.ans(route,{'ok':False,'why':'empty'})  # 3.5: a relay before no. 31
             if q.get('whoop'): s.asked=getattr(s,'asked',0)+1; return s.ans(route,getattr(s,'sleep',None) or {'ok':False,'why':'empty'})
             s.log.append(q)
             if s.mode=='hold' and q['op'] in ('shift','pull'): return s.held.append((route,q))
@@ -514,7 +517,7 @@ with sync_playwright() as p:
     def rec(l): return [{'id':f'x{i}','k':k,'s':T(0,round(a*60)),'e':None if b is None else T(0,round(b*60))} for i,(k,a,b) in enumerate(l)]
     def at(h,rows,ents,size=(390,844),pre=None,init=None,mode='ok',tank=False):
         ctx=br.new_context(viewport={'width':size[0],'height':size[1]},locale='zh-CN',timezone_id='Europe/London',service_workers='block')
-        ctx.add_init_script("try{localStorage.setItem('tt.wakeask','off')"+('' if tank else ";localStorage.setItem('tt.tank.on','0')")+"}catch(e){}"+(init or ''))
+        ctx.add_init_script(NOPROBE); ctx.add_init_script("try{localStorage.setItem('tt.wakeask','off')"+('' if tank else ";localStorage.setItem('tt.tank.on','0')")+"}catch(e){}"+(init or ''))
         pg=ctx.new_page(); pg._errs=[]; pg.on('pageerror',lambda e:pg._errs.append(str(e)))
         pg.clock.install(time=T(0,round(h*60))/1000); rl=Relay(rows); rl.mode=mode; pg.route('https://relay.test/**',rl)
         pg.goto(BASE)
@@ -989,9 +992,9 @@ with sync_playwright() as p:
     ok('11:45' not in m and '14:00' not in m and '没点' not in m and pg.locator('#tidy,#replan,#strip,#appt,#swap-next,#switch-toggle').count()==0,'clean 3.0 front page',m)
     pg.click('#line-now'); go(pg,300); ok('做饭加吃' in tx(pg,'#plan-how') and '约' not in tx(pg,'#plan-how'),'a tap on the name: how it is done',tx(pg,'#plan-how')); pg.locator('#overlay .scrim').click(position={'x':5,'y':5}); go(pg,300); pg.click('#line-more'); go(pg,300)
     ok(swap_names(pg)==['一道题','过一遍英文','散步','晚饭','洗澡睡觉'] and swap_names(pg,'#swap-extra')==['再做 4 道题'],'换一件 lists remaining and extra',(swap_names(pg),swap_names(pg,'#swap-extra')))
-    ok('约 1 小时 40 分' in m and '约 1 小时 30 分' in tx(pg,'#swap'),'换一件 shows estimates',tx(pg,'#swap'))
+    ok('预计 1 小时 40 分' in m and '约 1 小时 30 分' in tx(pg,'#swap'),'换一件 shows estimates',tx(pg,'#swap'))
     pg.locator('#swap-main .swap-row',has_text='一道题').click(); go(pg); ok(E(pg)[-1]==('course',15.5,None) and tx(pg,'#go-next')=='结束' and go_label(pg)=='结束 一道题','running: the big button says 结束',(E(pg),tx(pg,'#go-next'),go_label(pg)))
-    ok('15:30 开始，约 30 分' in tx(pg,'#hero'),'began 15:30, about 30 minutes',tx(pg,'#hero'))
+    ok('15:30 开始，预计 30 分' in tx(pg,'#hero'),'began 15:30, about 30 minutes',tx(pg,'#hero'))
     pg.clock.run_for(29*60000); go(pg); pg.click('#go-next'); go(pg); ok(E(pg)[-1][2] is not None and marks(rl)==[('2',True,False)],'结束: the record stops, the thing is done',(E(pg),marks(rl)))
     ok(tx(pg,'#go-next')=='开始' and go_label(pg)=='开始 午饭' and rl.ops('shift')==[] and rl.ops('pull')==[],'the next one waits; nothing is moved on the server',rl.log); bye(ctx,pg,'24 late')
     # switching from 换一件 ends, ticks and begins in one tap; 撤销 takes all three back
@@ -1111,7 +1114,7 @@ with sync_playwright() as p:
             g.wait_for_timeout(200)
         return False
     for w,sw in (('allow','with the worker'),('block','without one')):
-        put('A'); ctx=br.new_context(viewport={'width':390,'height':844},locale='zh-CN',service_workers=w); ctx.add_init_script(wake+"try{localStorage.setItem('tt.wakeask','off')}catch(e){}")
+        put('A'); ctx=br.new_context(viewport={'width':390,'height':844},locale='zh-CN',service_workers=w); ctx.add_init_script(NOPROBE); ctx.add_init_script(wake+"try{localStorage.setItem('tt.wakeask','off')}catch(e){}")
         pg=ctx.new_page(); errs=[]; pg.on('pageerror',lambda e:errs.append(str(e))); pg.goto(U); pg.wait_for_timeout(2500); pg.reload(); pg.wait_for_timeout(1500); n=[0]; pg.on('load',lambda *_:n.__setitem__(0,n[0]+1))
         sleepwake(pg); pg.wait_for_timeout(1500); ok(ver(pg)=='A' and n[0]==0,'woken, nothing new: stays '+sw,(ver(pg),n)); put('B'); pg.wait_for_timeout(300); pg.evaluate("Date.now=(f=>()=>f()+61000)(Date.now)")
         sleepwake(pg); ok(until(pg,'B'),'woken: the new version comes by itself '+sw,ver(pg)); pg.wait_for_timeout(9000); ok(n[0]==1 and ver(pg)=='B' and not errs,'and only one reload '+sw,(n,errs))

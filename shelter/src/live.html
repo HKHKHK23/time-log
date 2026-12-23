@@ -19,7 +19,7 @@ __SRC__
 </script>
 <script>{
 /* 和 tank/index.html 用同一套接口：?embed=1 放在首屏（没有字，不接手势），?app=1 是点开的大图；
-   window.__fx = {play, save, water, pause, lost, frames}，画布 id 是 glCanvas，首屏从它截静止图 */
+   window.__fx = {play, save, water, pause, lost, frames, line, feed, feedLabel, tap}，画布 id 是 glCanvas，首屏从它截静止图 */
 const L = ShelterLive, $ = s => document.querySelector(s), embed = /[?&]embed=1/.test(location.search), SEEN = 'tt.shelter.seen';
 const get = k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, KEYS = ['wall', 'crates', 'beds', 'posts', 'people'];
 let sc, cur, timer = 0, off = false, lost = false; // lost：手机收走了画面，首屏看到后会重新打开这一页
@@ -35,13 +35,13 @@ function read(first) {
   clearTimeout(timer); if (won && first) timer = setTimeout(show, 900); else show();
   cur = { done: s.done }; KEYS.forEach(k => cur[k] = Math.floor(s[k])); try { localStorage.setItem(SEEN, JSON.stringify(cur)); } catch (e) {}
 }
-const fit = () => { const w = innerWidth, h = innerHeight; sc.stage.shift = embed ? [0, h > w ? -.05 : 0] : w > h ? [0, .06] : [0, .1]; sc.resize(); };
+const fit = () => { const w = innerWidth, h = innerHeight; sc.stage.shift = embed ? [0, h > w ? .04 : 0] : w > h ? [0, .06] : [0, .1]; sc.resize(); };
 document.body.classList.toggle('embed', embed);
 try {
   sc = Shelter($('#glCanvas'), { keep: true }); fit(); read(true); sc.play(); setInterval(() => { if (!document.hidden && !off) read(); }, 15000);
   addEventListener('storage', e => { if (e.key == 'tt.v1' && !off) read(); }); addEventListener('resize', fit);
   document.addEventListener('visibilitychange', () => document.hidden || off ? sc.stop() : (read(), sc.play()));
   $('#glCanvas').addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; if (!embed) location.reload(); });
-  window.__fx = { play: () => read(), save() {}, water() {}, pause(v) { off = !!v; if (off) sc.stop(); else { read(); sc.play(); } }, lost: () => lost, frames: () => sc.stage.frames }; window.__shelter = { sc, get seen() { return cur; } };
+  window.__fx = { play: () => read(), save() {}, water() {}, pause(v) { off = !!v; if (off) sc.stop(); else { read(); sc.play(); } }, lost: () => lost, line: () => L.brief(L.derive(get('tt.v1'), since(), Date.now())), feedLabel: '加餐', feed: () => sc.feed(), tap: (x, y) => sc.tap(x, y), frames: () => sc.stage.frames }; window.__shelter = { sc, get seen() { return cur; } };
 } catch (err) { console.warn(err); $('#glCanvas').remove(); put($('#say'), '这台设备开不了三维画面，换手机自带的浏览器打开试试。'); }
 }</script></body></html>
