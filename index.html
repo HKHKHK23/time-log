@@ -19,7 +19,8 @@
      surfaces on a flat ground, with colour kept for the activities themselves. */
   --bg:#f2f2f7; --surface:#ffffff; --ink:#1c1c1e; --mute:#6a6a6f; --hair:rgba(60,60,67,.14);
   --fill:rgba(118,118,128,.12); --warn:#c9342c; --bar:rgba(248,248,250,.93); --knob:#ffffff;
-  --act:#2c2c30; --on-act:#ffffff; --listen:#3f7d6e; --raise:#ffffff;
+  --act:#2c2c30; --on-act:#ffffff; --listen:#3f7d6e; --raise:#ffffff; --seg:#ffffff;
+  --tint:16%; --sign:64%; --sign-ink:#4a4b50; --on:#5fa584;
   --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;
   --ease:cubic-bezier(.2,.8,.2,1);
 }
@@ -27,7 +28,8 @@
   :root{
     --bg:#000000; --surface:#1c1c1e; --ink:#f2f2f7; --mute:#9d9da4; --hair:rgba(84,84,88,.62);
     --fill:rgba(118,118,128,.26); --warn:#ff6b63; --bar:rgba(20,20,22,.92); color-scheme:dark;
-    --act:#4a4a50; --on-act:#ffffff; --listen:#8fd9c4; --raise:#2a2a2e;
+    --act:#4a4a50; --on-act:#ffffff; --listen:#8fd9c4; --raise:#2a2a2e; --seg:#3a3a3c;
+    --tint:22%; --sign:100%; --sign-ink:#c4c5ca;
   }
 }
 *{box-sizing:border-box}
@@ -60,10 +62,13 @@ main.enter{animation:enter .24s var(--ease)}
 
 /* ---- 2.0 front page: the light of the running activity, one name, one clock, one button ---- */
 main{padding-top:calc(env(safe-area-inset-top) + 30px)}
-main.lit{--mute:#58585e;background:radial-gradient(130% 380px at 12% 150px,var(--c,transparent),transparent 72%) no-repeat;background:radial-gradient(130% 400px at 10% 170px,color-mix(in srgb,var(--c,transparent) 12%,transparent),transparent 74%) no-repeat}
-@media (prefers-color-scheme: dark){main.lit{--mute:#a6a6ad;background:radial-gradient(130% 400px at 10% 170px,color-mix(in srgb,var(--c,transparent) 36%,transparent),transparent 74%) no-repeat}}
+main.lit{--mute:#58585e}
+@media (prefers-color-scheme: dark){main.lit{--mute:#a6a6ad}}
 .date{display:flex;justify-content:space-between;gap:12px;font-size:.8824rem;font-weight:600;color:var(--mute)}
-.ic{--g:var(--fill);display:flex;align-items:center;justify-content:center;flex:none;width:28px;height:28px;border-radius:8px;background:var(--g);color:var(--i,#141416)}
+.ic{display:flex;align-items:center;justify-content:center;flex:none;width:28px;height:28px;border-radius:8px;background:var(--fill);color:var(--ink)}
+/* the colour of the activity: its sign in full, the tile behind it only a hint */
+.ic.k{background:color-mix(in srgb,var(--k) var(--tint),var(--surface));color:color-mix(in srgb,var(--k) var(--sign),#000)}
+.ic.k.ink{color:var(--sign-ink)}
 .ic svg,.btn svg,.pline svg{fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block}
 .ic svg{width:18px;height:18px}
 .ic.none{background:var(--fill);color:var(--mute)}
@@ -203,7 +208,7 @@ h2{font-size:0.7647rem;font-weight:600;color:var(--mute);margin:0 0 6px 4px}
 .tile .top{display:flex;align-items:center;gap:9px;font-size:0.9412rem;font-weight:600;min-width:0}
 .tile .top span{overflow-wrap:anywhere;word-break:keep-all}
 .tile small{flex:none;font-size:0.8235rem;color:var(--mute);font-variant-numeric:tabular-nums;transition:color .22s}
-.tile.on{background:var(--g,var(--c));color:#141416;box-shadow:0 10px 26px -12px var(--c)}
+.tile.on{background:var(--g,var(--c));color:#141416}
 .tile.on .ic{background:rgba(0,0,0,.14);color:inherit}
 .tile.on small{color:#141416;font-weight:600}
 .tile.on.ink,.tile.on.ink small{color:#fff}
@@ -221,7 +226,7 @@ button.row:active{background:var(--fill)}
 .row .what small.meta span{white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .row .len{font-size:0.8824rem;color:var(--mute);font-variant-numeric:tabular-nums;flex:none}
 .row.gap .what{color:var(--mute)}
-.row.gap .len{color:var(--ink);font-weight:600}
+.row.gap .len{color:var(--ink);font-weight:500}
 .row .go{color:var(--mute);flex:none}
 .nav{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .nav strong{min-height:44px;display:inline-flex;align-items:center;font-size:1rem;font-weight:600;font-variant-numeric:tabular-nums}
@@ -237,8 +242,7 @@ button.row:active{background:var(--fill)}
 .round:disabled{opacity:.3}
 .seg{display:flex;background:var(--fill);border-radius:12px;padding:3px}
 .seg button{position:relative;flex:1;border-radius:9px;padding:8px 0;min-height:44px;font-size:0.8824rem;font-weight:500;text-align:center;transition:background-color .18s}
-.seg button[aria-pressed="true"]{background:var(--surface);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.12)}
-@media (prefers-color-scheme: dark){.seg button[aria-pressed="true"]{background:#3a3a3c}}
+.seg button[aria-pressed="true"]{background:var(--seg);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .stat{padding:12px 16px;display:flex;flex-direction:column;gap:8px;position:relative}
 .stat + .stat::before{content:"";position:absolute;top:0;left:16px;right:0;border-top:.5px solid var(--hair)}
 .stat .head{display:flex;justify-content:space-between;gap:8px}
@@ -356,10 +360,6 @@ button.row:active{background:var(--fill)}
 .sl .rail{position:absolute;left:-14px;right:-14px;top:50%;height:8px;margin-top:-4px;border-radius:4px;background:var(--fill)}
 .sl{--snap:cubic-bezier(.34,1.4,.64,1)}
 .sl .span{position:absolute;top:50%;left:0;width:0;height:8px;margin-top:-4px;border-radius:4px;background:var(--c,var(--ink));opacity:0;transition:left .24s var(--snap),width .24s var(--snap),opacity .15s}
-@supports (background:color-mix(in srgb,red 10%,transparent)){
-  .sl .span{background:linear-gradient(to right,color-mix(in srgb,var(--c,var(--ink)) 26%,transparent),var(--c,var(--ink)))}
-  .sl.down .span{background:linear-gradient(to left,color-mix(in srgb,var(--c,var(--ink)) 26%,transparent),var(--c,var(--ink)))}
-}
 .sl .dot{position:absolute;top:50%;width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;background:var(--mute);opacity:.45}
 .sl .from{position:absolute;top:50%;left:0;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:var(--surface);box-shadow:inset 0 0 0 3.5px var(--c,var(--ink));opacity:0;transition:left .24s var(--snap),transform .16s var(--ease),opacity .15s}
 .sl b{position:absolute;top:50%;left:0;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;background:var(--mute);box-shadow:0 1px 4px rgba(0,0,0,.18);opacity:.45;transition:left .24s var(--snap),transform .16s var(--ease),box-shadow .16s,opacity .15s}
@@ -387,8 +387,7 @@ button.row:active{background:var(--fill)}
 .switch{width:51px;height:44px;background:none;position:relative;flex:none}
 .switch::before{content:"";position:absolute;left:0;top:6.5px;width:51px;height:31px;border-radius:16px;background:var(--fill);transition:background-color .2s}
 .switch::after{content:"";position:absolute;top:8.5px;left:2px;width:27px;height:27px;border-radius:50%;background:var(--knob);box-shadow:0 2px 5px rgba(0,0,0,.22);transition:transform .22s var(--ease)}
-.switch[aria-checked="true"]::before{background:#34c759}
-@media (prefers-color-scheme: dark){.switch[aria-checked="true"]::before{background:#30d158}}
+.switch[aria-checked="true"]::before{background:var(--on)}
 .switch[aria-checked="true"]::after{transform:translateX(20px)}
 textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(--fill);color:var(--ink);font:.7059rem/1.4 ui-monospace,Menlo,Consolas,monospace;padding:10px}
 .hide{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
@@ -476,11 +475,11 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
    up or down: a stroke down at the lower edge is the iPhone's own Reachability. 回顾 and 设置 (.rev) wear the same dark, and #top keeps
    its button in one place: the way in is the way out */
 .app.stage,.app.rev{position:relative;overflow:hidden;background:#000;color:var(--ink);color-scheme:dark;
-  --bg:#000;--surface:#1c1c1e;--ink:#fff;--mute:#a6b0b6;--hair:rgba(84,84,88,.62);--fill:rgba(118,118,128,.3);--warn:#ff6b63;--act:#fff;--on-act:#07131d;--raise:#2a2a2e;--bar:rgba(20,20,22,.92);--listen:#8fd9c4}
+  --bg:#000;--surface:#1c1c1e;--ink:#fff;--mute:#a6b0b6;--hair:rgba(84,84,88,.62);--fill:rgba(118,118,128,.3);--warn:#ff6b63;--act:#fff;--on-act:#07131d;--raise:#2a2a2e;--seg:#3a3a3c;--tint:22%;--sign:100%;--sign-ink:#c4c5ca;--bar:rgba(20,20,22,.92);--listen:#8fd9c4}
 html.night{background:#000;color-scheme:dark}
 html.night body{background:#000}
 .app.rev{--act:#4a4a50;--on-act:#fff}
-.app.stage~#overlay,.app.stage~.toast,.app.rev~#overlay,.app.rev~.toast{color:var(--ink);color-scheme:dark;--bg:#000;--surface:#1c1c1e;--ink:#f2f2f7;--mute:#9d9da4;--hair:rgba(84,84,88,.62);--fill:rgba(118,118,128,.26);--warn:#ff6b63;--act:#4a4a50;--on-act:#fff;--raise:#2a2a2e;--bar:rgba(20,20,22,.92);--listen:#8fd9c4}
+.app.stage~#overlay,.app.stage~.toast,.app.rev~#overlay,.app.rev~.toast{color:var(--ink);color-scheme:dark;--bg:#000;--surface:#1c1c1e;--ink:#f2f2f7;--mute:#9d9da4;--hair:rgba(84,84,88,.62);--fill:rgba(118,118,128,.26);--warn:#ff6b63;--act:#4a4a50;--on-act:#fff;--raise:#2a2a2e;--seg:#3a3a3c;--tint:22%;--sign:100%;--sign-ink:#c4c5ca;--bar:rgba(20,20,22,.92);--listen:#8fd9c4}
 .app.stage~.toast,.app.rev~.toast{top:calc(env(safe-area-inset-top) + 62px)}
 .app.stage .tabs,.app.rev .tabs{display:none}
 .app.stage #tank{position:absolute;left:0;right:0;top:0;height:60%;touch-action:pan-y;background:#000}
@@ -646,14 +645,14 @@ var APP_VERSION='3.7';
 var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=4,PRE2='tt.v1.pre2';
 /* one flat colour per kind of activity, all at a like lightness and a low saturation so that none shouts over the others; dark text (#141416)
    reads on every one but the last. The numbers keep their hue families, so stored colour numbers still mean the same hue */
-var COLORS=['#928fd4','#679cd7','#68b4b3','#73b598','#83bb8b','#d6bb79','#d69d6b','#d4716f','#c97e9b','#aa88c4','#d1ba9b','#9a9fa7','#ad99d2','#6081c8','#8ac6b1','#aba3d4','#d77c60','#97c5de','#767a82','#626367'];
-var COLOR_NAMES=['靛紫','电光蓝','青','翡翠','荧光绿','金','橙','霓虹红','洋红','紫晶','香槟金','银','极光','深海','薄荷','薰衣草','火焰','冰','石墨','墨黑'];
+var COLORS=['#928fd4','#679cd7','#68b4b3','#73b598','#83bb8b','#d6bb79','#d69d6b','#d4716f','#c97e9b','#aa88c4','#d1ba9b','#858a93','#ad99d2','#6081c8','#8ac6b1','#aba3d4','#d77c60','#97c5de','#767a82','#626367'];
+var COLOR_NAMES=['靛紫','蓝','青','翠绿','绿','金','橙','红','玫红','紫','米','灰','浅紫','深蓝','薄荷','淡紫','赤陶','浅蓝','深灰','墨黑'];
 /* 墨黑 (19) is for 杂事: a graphite that still shows on the black page */
 var INK_COLORS=[19];
 /* every activity keeps its own colour: a colour taken twice is given to the later item as the free colour whose
    hue lies furthest from the colours in use (silver counts as its own family) */
 function hueOf(i){var h=COLORS[i].slice(1),r=parseInt(h.slice(0,2),16)/255,g=parseInt(h.slice(2,4),16)/255,b=parseInt(h.slice(4,6),16)/255,
-  mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;if(d<0.2)return -1;
+  mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;if(d<0.12)return -1;
   var x=mx===r?((g-b)/d)%6:mx===g?(b-r)/d+2:(r-g)/d+4;return (x*60+360)%360;}
 function pickColor(used){
   var best=-1,score=-1;
@@ -2259,8 +2258,7 @@ var SLOT_ICON=[[/上床/,'bed'],[/出门|回程|路上|通勤|出发/,'walk'],[/
 function slotIcon(name){for(var i=0;i<SLOT_ICON.length;i++)if(SLOT_ICON[i][0].test(name))return SLOT_ICON[i][1];var it=itemForSlot(name);return it?iconOf(it.id):'dot';}
 function isInk(id){return INK_COLORS.indexOf(itemOf(id).color%COLORS.length)>=0;}
 /* the coloured tile that stands for an item everywhere: same colour, same picture */
-function signOf(id){var c=colorOf(id),ink=isInk(id);return '--g:'+'color-mix(in srgb,'+c+' 22%,#1c1c1e)'+';--i:'+(ink?'#c4c5ca':c);}
-function chip(id,cls,name){return el('span',{class:'ic'+(cls?' '+cls:'')+(id&&isInk(id)?' ink':'')+(id?'':' none'),style:id?signOf(id):'','aria-hidden':'true'},icon(ICONS[name||(id?iconOf(id):'dot')]));}
+function chip(id,cls,name){return el('span',{class:'ic'+(cls?' '+cls:'')+(id?isInk(id)?' k ink':' k':' none'),style:id?'--k:'+colorOf(id):'','aria-hidden':'true'},icon(ICONS[name||(id?iconOf(id):'dot')]));}
 function reduced(){try{return window.matchMedia('(prefers-reduced-motion: reduce)').matches;}catch(err){return false;}}
 /* 2.0: at the top, in the page's own colours, clear of the text box and the buttons. act: one action or several */
 function toast(msg,act){
