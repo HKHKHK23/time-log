@@ -541,7 +541,7 @@ html.night body{background:#000}
 .ln.quick .dot{border-style:dashed}
 .since>span{display:inline-block}
 .ln.now .btns{flex:none;display:flex;flex-direction:column;align-items:center}
-.ln.now .ps{min-width:92px;min-height:44px;margin-bottom:-6px;text-align:center;font-weight:600;color:#dfe6ea}
+.ln.now .ps{min-width:88px;min-height:44px;margin:4px 0 -6px;text-align:center;font-weight:600;color:#fff;border:4px solid transparent;border-radius:22px;background:rgba(255,255,255,.16);background-clip:padding-box}
 .accbar{display:flex;gap:2px;height:10px;margin-top:8px}
 .accbar i{display:block;min-width:3px;border-radius:3px}
 .accbar .t,.acc .k.t{background:#4ea1ff}.accbar .a,.acc .k.a{background:#3ecf9b}.accbar .b,.acc .k.b{background:#c79bff}.accbar .n,.acc .k.n{background:rgba(142,142,147,.5)}
@@ -604,7 +604,7 @@ html.night body{background:#000}
 (function(){var r=document.documentElement,f=parseFloat(getComputedStyle(r).fontSize)||17;if(f>24)r.style.fontSize='24px';else if(f<15)r.style.fontSize='15px';})();
 (function(){
 'use strict';
-var APP_VERSION='3.5';
+var APP_VERSION='3.5.1';
 var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=4,PRE2='tt.v1.pre2';
 /* dark enough that white text on a filled tile stays readable */
 /* each activity colour is a pair: the first is used for marks in charts, the pair makes a gradient on the
@@ -1187,7 +1187,7 @@ function fixTime(sw){return {label:'改时间',fn:function(){
   checkin={id:e.id,t0:sw.at,next:sw.nid,back:Math.round((sw.at-e.e)/60000),endOnly:true,odd:null,sw:sw,en:0,en0:0,hp:0,hp0:0};renderSheet();}};}
 function switchToast(sw){
   var e=entryOf(sw.pid),n=entryOf(sw.nid);if(!n)return;
-  toast(sw.to?(e?'已结束 '+(sw.what||itemOf(e.k).name)+'，':'')+'开始 '+sw.to:e?'已结束'+itemOf(e.k).name+'，开始'+itemOf(n.k).name:'开始记 '+itemOf(n.k).name,[{label:'撤销',fn:function(){undoSwitch(sw);}}].concat(e&&!checkin?[fixTime(sw)]:[]));
+  toast(sw.to?(e?(sw.stop?'先停下 ':'已结束 ')+(sw.what||itemOf(e.k).name)+'，':'')+(sw.again?'接着做 ':'开始 ')+sw.to:e?'已结束'+itemOf(e.k).name+'，开始'+itemOf(n.k).name:'开始记 '+itemOf(n.k).name,[{label:'撤销',fn:function(){undoSwitch(sw);}}].concat(e&&!checkin?[fixTime(sw)]:[]));
 }
 /* 1.51: 完成 is written to plan.pending like every other mark, so a failed or offline call can no longer lose the tap:
    it goes out as a plain set once the network is back. Only the moving of later stretches needs the server. */
@@ -1852,9 +1852,9 @@ function justCard(now){
   var sw=just.sw&&!passed(just.sw)?just.sw:null;
   var swRow=sw&&(sw.rowId||sw.row)?plan.rows.filter(function(x){return x.id===(sw.rowId||sw.row.id);})[0]:null;
   var canKeep=!!(sw&&!just.kept&&swRow&&swRow.done&&e.e-sw.from<estMin(swRow)*3e4);
-  var title=just.title||itemOf(e.k).name;
+  var title=just.title&&just.title!==itemOf(e.k).name?just.title:didName(e);
   var editBtn=el('button',{class:'just-edit',type:'button',onclick:function(){openEdit(e);}},
-    el('small',{text:'刚结束，'+hm(e.s)+'–'+hm(e.e)}),
+    el('small',{text:(stillOpen(title)?'先停下，':'刚结束，')+hm(e.s)+'–'+hm(e.e)}),
     el('b',{text:title+'，'+durText(e.e-e.s)+' ›'}));
   var undoBtn=sw?el('button',{class:'pill',id:'just-undo',type:'button',text:'撤销',onclick:function(){
     var url=sw.serverUrl;
@@ -2751,7 +2751,7 @@ function nowThing(now,r){
     var t=heroFrom(now,r),est=on&&!isBed(on)?willTake(on):'';
     return {row:on,k:r.k,tag:'现在在做',name:nowName(r,now),t:t,sub:hm(t)+' 开始'+(est?'，'+est:''),word:'结束',pause:on&&!fixed(on)&&isTask(on)&&tasksOnly(now)?function(){pauseNow(r.id);}:null,run:function(){endNow(r.id,on&&!isBed(on)?on:null,on&&isBed(on)?'洗澡':'');}};
   }
-  if(y&&(tasksOnly(now)||!soft(y,now))){var a=chainGo(y,null),tk2=tasksOnly(now),had=tk2&&!fixed(y)&&taskMs(y,now)>=6e4;return {row:y,k:a.k,tag:had?'停在这里':'接下来',name:a.name,sub:fixed(y)?span_(y):isBed(y)?'':taskSub(y,now),word:a.k===sl?'睡觉':had?'接着做':'开始',run:tk2?function(){goTask(y);}:a.fn};}
+  if(y&&(tasksOnly(now)||!soft(y,now))){var a=chainGo(y,null),tk2=tasksOnly(now),had=tk2&&!fixed(y)&&taskMs(y,now)>=6e4;return {row:y,k:a.k,tag:had?'停在这里':fixed(y)&&now>=y.s?'到点了':'接下来',name:a.name,sub:fixed(y)?span_(y):isBed(y)?'':taskSub(y,now),word:a.k===sl?'睡觉':had?'接着做':'开始',run:tk2?function(){goTask(y);}:a.fn};}
   if(!y&&sl&&isNight(now))return {row:null,k:sl,tag:'接下来',name:'睡觉',sub:openRows(now).some(function(x){return !extra(x)&&!past(x,now);})?'':'今天的都做完了',word:'睡觉',run:function(){startItem(sl);}};
   if(planOld(now))return {row:null,k:null,tag:'现在',name:'没有在记录',sub:navigator.onLine===false?'没有网络，安排没取到':'今天的安排还没写好',word:'选一件',pick:true};
   return {row:null,k:null,tag:'现在',name:tasksOnly(now)?dayRows(now).some(function(x){return isTask(x)&&!fixed(x);})?'今天的任务做完了':'今天没有定任务':openRows(now).some(function(x){return !extra(x)&&!isBed(x)&&!past(x,now);})?'现在没有必做的':'必做的都做完了',sub:'想做什么，从下面挑',word:'选一件',pick:true};
@@ -2815,13 +2815,15 @@ function lifeBar(now,r,dot){
   if(morningOpen(now))add(MORNING,function(){startSaid(MORNING);});
   rows.forEach(function(x){var it=itemForSlot(x.name);if(it&&it.group!=='杂事')used[it.id]=1;add(shortName(x),function(){goTask(x);});});
   tempItems(r).forEach(function(it){if(!isSleep(it.id)&&!used[it.id])add(it.name,function(){startItem(it.id);});});
-  box.appendChild(el('button',{class:'q all',type:'button',id:'line-more','aria-label':'别的事，全部看',onclick:openPick},el('span',{text:'更多'}),icon(ICONS.chev)));
+  box.appendChild(el('button',{class:'q all',type:'button',id:'line-more','aria-label':'别的事，全部看',onclick:openPick},el('span',{text:'别的事'}),icon(ICONS.chev)));
   return box;
 }
 /* only as many as fit in one row */
 function lifeFit(){var b=document.getElementById('line-life');if(!b)return;var l=b.querySelectorAll('.q:not(.all)'),i=l.length;while(i>1&&b.scrollWidth>b.clientWidth)l[--i].remove();}
+/* a task of today that is not ticked: leaving it is a stop, not an end; `ms`: and it has had that much time already */
+function stillOpen(name,ms){var now=Date.now();return tasksOnly(now)&&openTasks(now).some(function(x){return !fixed(x)&&shortName(x)===name&&(!ms||taskMs(x,now)>=ms);});}
 function saidSwitch(r,from,to){
-  if(lastSw){lastSw.what=from;lastSw.to=to;}
+  if(lastSw){lastSw.what=from;lastSw.to=to;lastSw.stop=!!r&&stillOpen(from);lastSw.again=stillOpen(to,6e4);}
   if(just&&r&&just.id===r.id&&just.title!==from){just.title=from;saveJust();}
   render();if(lastSw&&document.getElementById('toast'))switchToast(lastSw);
 }
