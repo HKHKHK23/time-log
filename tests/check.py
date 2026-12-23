@@ -977,7 +977,7 @@ with sync_playwright() as p:
         for x in r: x['done']=int(x['id'][0]) in done
         return sorted(r,key=lambda x:x['start'])
     NIGHT=('sleep',-0.2,9.9)
-    swap_names=lambda g,s='#swap-main': [x.strip() for x in g.locator(s+' .swap-row .what').all_inner_texts()]
+    swap_names=lambda g,s='#swap-main': [x.strip().split('\n')[0] for x in g.locator(s+' .swap-row .what').all_inner_texts()]
     marks=lambda q: [(x['id'][0],x['done'],x['skip']) for x in q.ops('set')]
     go_label=lambda g: g.locator('#go-next').get_attribute('aria-label') or tx(g,'#go-next')
     # 3.4: the rest of the day stands below on the line, all of it behind the last row

@@ -2979,7 +2979,7 @@ function stageLine(now,r){
   if(tlOn)box.appendChild(el('button',{class:'ln did day',type:'button',id:'line-day',onclick:function(){view='review';statMode='day';statKey=dayKey=dk;shareText=null;render();}},dot(),el('span',{class:'what',text:eve?'今天的时间线':'昨天的时间线'}),el('span',{class:'act',text:'看'})));
   else if(d&&!(just&&just.id===d.id))box.appendChild(el('button',{class:'ln did',type:'button',id:'line-did','aria-label':'刚做完的：'+didName(d)+'，'+hm(d.s)+'–'+hm(d.e)+'，点一下可以改',onclick:function(){openEdit(d);}},dot(),el('span',{class:'what',text:didName(d)}),el('span',{class:'val',text:hm(d.s)+'–'+hm(d.e)})));
   /* in the evening, and once he is in bed, also what does not agree. 3.6: the gaps are all there all day; an older plan shows only the one just above */
-  var late=new Date(now).getHours()>=21||new Date(now).getHours()<DAY_HOUR||r&&isSleep(r.k)&&now-r.s<36e5,near=gaps.filter(function(g){return g.e===(r?r.s:now);})[0],show=late?toCheck(now):tk1?gaps:near?[near]:[],odd=show.some(function(g){return g.clash;}),wt=show.length&&show.every(function(g){return !g.clash&&withSaid(g).said;});
+  var late=new Date(now).getHours()>=21||new Date(now).getHours()<DAY_HOUR||r&&isSleep(r.k)&&now-r.s<36e5,near=gaps.filter(function(g){return g.e===(r?r.s:now);})[0],show=withBefore(late?toCheck(now):tk1?gaps:near?[near]:[],now),odd=show.some(function(g){return g.clash;}),wt=show.length&&show.every(function(g){return !g.clash&&withSaid(g).said;});
   if(show.length){
     var sum=show.reduce(function(t,g){return t+g.e-g.s;},0),one=show.length===1;
     box.appendChild(el('button',{class:'ln gap',type:'button',id:'line-gap',onclick:function(){openFill(show);}},
@@ -3255,6 +3255,12 @@ function saidFree(p,now){
   var at=p.s,best=null;function put(b){if(b-at>=5*6e4&&(!best||b-at>best.e-best.s))best={s:at,e:b,said:p.x};}
   entries.forEach(function(e){var en=endOf(e,now);if(en<=at||e.s>=p.e)return;put(Math.min(e.s,p.e));at=Math.max(at,en);});if(at<p.e)put(p.e);
   return best;
+}
+/* words that still wait from the days before: today's own gaps never reach back to them, so they are named on the front page by themselves */
+function withBefore(list,now){
+  var m=readMap(SAID_KEY),d0=dayStart(dkey(now)),old=[];
+  Object.keys(m).sort().forEach(function(k){var g=m[k].e<=d0&&saidFree(m[k],now);if(g&&!list.some(function(x){return x.s<g.e&&x.e>g.s;}))old.push({s:g.s,e:g.e});});
+  return old.concat(list);
 }
 /* -> the pieces, [] when he named nothing he did, null when there is no telling yet */
 function readSaid(g,text,then){
