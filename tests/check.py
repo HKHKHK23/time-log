@@ -27,6 +27,7 @@ def drag(pg,label,a,b,scope='#overlay'):
     x2,y2=xy(pg,label,b,scope); pg.mouse.move((x+x2)/2,y2,steps=3); pg.mouse.move(x2,y2,steps=3); pg.mouse.up()
 def rv(pg,label,scope='#overlay'): return pg.locator(f'{scope} .rate:has(.sl[aria-label="{label}"]) .rv > span').inner_text().replace(' ','')
 # 2.1: while something runs, the plan's next stretch is on the smaller 换成 button; the big one only ends
+def review(pg): pg.click('#go-review' if pg.locator('#go-review').count() else '.tabs button:nth-child(2)')
 def nxt(pg): pg.click('#swap-next' if pg.locator('#swap-next').count() else '#go-next')
 def openx(pg):
     if pg.locator('#export-open').count(): pg.click('#export-open')
@@ -36,7 +37,7 @@ def gosetup(pg):
     if pg.locator('#setup-back').count():
         if pg.locator('#setup-back').inner_text().strip()=='设置': pg.click('#setup-back'); pg.wait_for_timeout(80)
         return
-    pg.click('.tabs button:nth-child(2)'); pg.click('#gear-open'); pg.wait_for_timeout(120)
+    review(pg); pg.click('#gear-open'); pg.wait_for_timeout(120)
 def goitems(pg): gosetup(pg); pg.click('#setup-items'); pg.wait_for_timeout(100)
 def godata(pg): gosetup(pg); pg.click('#setup-data'); pg.wait_for_timeout(100)
 def gonow(pg):
@@ -44,7 +45,7 @@ def gonow(pg):
     pg.click('.tabs button:nth-child(1)'); pg.wait_for_timeout(100)
 def goreview(pg):
     while pg.locator('#setup-back').count(): pg.click('#setup-back'); pg.wait_for_timeout(80)
-    pg.click('.tabs button:nth-child(2)'); pg.wait_for_timeout(100)
+    review(pg); pg.wait_for_timeout(100)
 def open_more(pg):
     if pg.locator('#f-more').count(): pg.click('#f-more'); pg.wait_for_timeout(120)
 def pick_swap(pg,name):
@@ -70,7 +71,7 @@ with sync_playwright() as p:
     ok(pg.locator('.hero .name').inner_text()=='没有在记录' and pg.locator('.hero button').count()==0,'fresh idle')
     tile(pg,'专业课'); ok(pg.locator('#overlay .sheet').count()==0,'no sheet on first start')
     ok(pg.locator('.hero button').count()==0 and pg.locator('.cover').count()==0 and pg.locator('main button:not(.tile)').count()==0,'timer page: nothing to press but the items')
-    pg.click('.tabs button:nth-child(2)'); pg.locator('.row.entry').first.click(); pg.wait_for_timeout(450); open_more(pg)
+    review(pg); pg.locator('.row.entry').first.click(); pg.wait_for_timeout(450); open_more(pg)
     ok(pg.locator('#f-end').count()==0 and pg.locator('#overlay .sl').count()==0 and pg.locator('#f-start').count()==1,'running stretch: start only')
     pg.fill('#f-note','先记一笔'); pg.click('#overlay .btn.primary'); pg.wait_for_timeout(350)
     e=entries(pg); ok(len(e)==1 and e[0]['e'] is None and e[0].get('n')=='先记一笔','running stretch saved, still running',e)
@@ -118,7 +119,7 @@ with sync_playwright() as p:
     e=entries(pg); ok(not [f for f in ('en','en0','hp','hp0') if f in e[2]],'(2.1) levels he has not chosen are not saved',e[2])
     ok(pg.evaluate("localStorage.getItem('tt.sync')") is None or json.loads(pg.evaluate("localStorage.getItem('tt.sync')"))['url']=='','no sync without an address')
     # review shows spans (newest on top)
-    pg.click('.tabs button:nth-child(2)'); t=pg.locator('.row.entry',has_text='专业课').first.inner_text()
+    review(pg); t=pg.locator('.row.entry',has_text='专业课').first.inner_text()
     ok('精力 4→6' in t and '开心 9→3' in t,'log text',t)
     # edit sheet keeps the span and shows it
     pg.locator('.row.entry',has_text='专业课').first.click(); pg.wait_for_timeout(450); open_more(pg); ok(rv(pg,'精力')=='4→6' and rv(pg,'开心')=='9→3','edit sheet shows span')
@@ -151,7 +152,7 @@ with sync_playwright() as p:
     ctx,pg=fresh(br,has_touch=True,is_mobile=True); pg.goto(BASE)
     now=int(time.time()*1000)
     pg.evaluate("([n])=>localStorage.setItem('tt.v1',JSON.stringify({v:4,items:null,days:{'2026-12-04':{e:[{id:'a1',k:'course',s:n-7200000,e:n-3600000}],u:1}}}))",[now]); pg.goto(BASE)
-    pg.click('.tabs button:nth-child(2)'); pg.locator('.row.entry').first.click(); pg.wait_for_timeout(450); open_more(pg)
+    review(pg); pg.locator('.row.entry').first.click(); pg.wait_for_timeout(450); open_more(pg)
     cdp=ctx.new_cdp_session(pg)
     def tdrag(label,a,b):
         x,y=xy(pg,label,a); x2,_=xy(pg,label,b)
@@ -174,7 +175,7 @@ with sync_playwright() as p:
     ok(raw(pg)['v']==4,'v3 rewritten as v4'); ok(json.loads(pg.evaluate("localStorage.getItem('tt.v1.v3')"))['v']==3,'v3 original kept')
     ok(len(pg.evaluate('window.__tt.items()'))==2,'edited items kept')
     pg.goto(BASE); e2=entries(pg); ok(e2[0]['en']==8,'not doubled twice',e2)
-    pg.click('.tabs button:nth-child(2)'); t=pg.locator('.row.entry',has_text='专业课').first.inner_text(); ok('精力 8' in t and '精力 8→' not in t and '开心 10' in t,'old value shown as one number',t)
+    review(pg); t=pg.locator('.row.entry',has_text='专业课').first.inner_text(); ok('精力 8' in t and '精力 8→' not in t and '开心 10' in t,'old value shown as one number',t)
     pg.locator('.row.entry',has_text='专业课').first.click(); open_more(pg); ok(rv(pg,'精力')=='8','old value in sheet',rv(pg,'精力'))
     pg.click('#overlay .btn.primary'); pg.wait_for_timeout(350); e=entries(pg); ok(e[0]['en']==8 and 'en0' not in e[0],'saving untouched keeps it',e)
     ok(not pg._errs,'no errors (3)',pg._errs); ctx.close()
@@ -215,7 +216,7 @@ with sync_playwright() as p:
 
     # ---------- 5 stats: effects, range, text, files ----------
     ctx,pg=fresh(br,accept_downloads=True); pg.clock.install(time=(base+13000000)/1000); seed(pg,v4)
-    pg.click('.tabs button:nth-child(2)')
+    review(pg)
     al=pg.locator('#alloc .stat').first.inner_text(); ok('学习' in al and '2:00' in al and '专业课 2:00' in al,'time by category, items inside',al)
     ok(pg.locator('.timeline .ribbon.big').count()==1 and pg.locator('.ticks span').count()==7,'day timeline with hour marks')
     pg.locator('.seg button',has_text='周').first.click(); pg.wait_for_timeout(100)
@@ -257,7 +258,7 @@ with sync_playwright() as p:
 
     # ---------- 6 carve: a stretch cut in two keeps the change once ----------
     ctx,pg=fresh(br); pg.clock.install(time=(base+13000000)/1000); seed(pg,v4)
-    pg.click('.tabs button:nth-child(2)'); ok(pg.locator('main .btn:not(.gear)').count()==0,'review day page has no extra buttons'); pg.locator('.row.gap').first.click(); pg.wait_for_timeout(450)
+    review(pg); ok(pg.locator('main .btn:not(.gear)').count()==0,'review day page has no extra buttons'); pg.locator('.row.gap').first.click(); pg.wait_for_timeout(450)
     def lt(ms): return time.strftime('%Y-%m-%dT%H:%M',time.localtime(ms/1000))
     pg.fill('#f-start',lt(base+1800000)); pg.fill('#f-end',lt(base+3600000)); pg.click('#overlay .btn.primary'); pg.wait_for_timeout(350)
     ok(pg.locator('#f-err').inner_text().startswith('还没保存。会改短'),'1.46: warning shown before a save cuts another stretch',pg.locator('#f-err').inner_text())
@@ -415,7 +416,7 @@ with sync_playwright() as p:
     ok(not pg._errs,'no errors (12)',pg._errs); ctx.close()
     # ---------- 13 undo: a deleted stretch comes back; selected tile and ribbon are readable ----------
     ctx,pg=fresh(br); pg.clock.install(time=(base+13000000)/1000); seed(pg,v4)
-    n0=len(entries(pg)); pg.click('.tabs button:nth-child(2)'); pg.locator('.row.entry').first.click(); pg.wait_for_timeout(450)
+    n0=len(entries(pg)); review(pg); pg.locator('.row.entry').first.click(); pg.wait_for_timeout(450)
     pg.locator('#overlay .btn.danger').click(); pg.wait_for_timeout(450)
     ok(len(entries(pg))==n0-1 and pg.locator('#toast button').inner_text()=='撤销','delete is immediate and offers undo')
     pg.click('#toast button'); pg.wait_for_timeout(300)
@@ -442,7 +443,7 @@ with sync_playwright() as p:
     ctx,pg=fresh(br); n0=int(time.mktime((2026,12,5,11,47,0,0,0,0))*1000); pg.clock.install(time=n0/1000)
     s0=int(time.mktime((2026,12,5,2,34,0,0,0,0))*1000); e0=int(time.mktime((2026,12,5,9,40,0,0,0,0))*1000)
     seed(pg,{'v':4,'items':None,'days':{'2026-12-04':{'u':1,'e':[{'id':'z','k':'sleep','s':s0,'e':e0}]}}})
-    pg.click('.tabs button:nth-child(2)'); pg.wait_for_timeout(300)
+    review(pg); pg.wait_for_timeout(300)
     row=pg.locator('.row.entry',has_text='睡觉').first.inner_text()
     ok('接前一天' not in row and '02:34 → 09:40' in row and '7:06' in row,'(2.1) the night is whole on the day he wakes up',row)
     pg.locator('.nav .round').first.click(); pg.wait_for_timeout(300)
@@ -455,7 +456,7 @@ with sync_playwright() as p:
     # 1.33: saving joins two touching stretches of the same item into one
     s1=int(time.mktime((2026,12,5,9,55,0,0,0,0))*1000); e1=int(time.mktime((2026,12,5,11,0,0,0,0,0))*1000)
     seed(pg,{'v':4,'items':None,'days':{'2026-12-04':{'u':1,'e':[{'id':'z','k':'sleep','s':s0,'e':e0+15*60000}]},'2026-12-05':{'u':1,'e':[{'id':'y','k':'sleep','s':s1,'e':e1}]}}})
-    pg.reload(); pg.wait_for_timeout(400); pg.click('.tabs button:nth-child(2)'); pg.wait_for_timeout(300)
+    pg.reload(); pg.wait_for_timeout(400); review(pg); pg.wait_for_timeout(300)
     pg.locator('.row.entry',has_text='睡觉').first.click(); pg.wait_for_timeout(450)
     pg.click('#overlay .btn.primary'); pg.wait_for_timeout(450)
     es=entries(pg); ok(len(es)==1 and es[0]['s']==s0 and es[0]['e']==e1,'two touching 睡觉 become one on save',es)
@@ -519,6 +520,7 @@ with sync_playwright() as p:
     def bye(ctx,pg,name): ok(not pg._errs,'no errors ('+name+')',pg._errs); ctx.close()
     def DAY(): return [row(1,'晨间',8,9,True),row(2,'健身',14,15,plan='1. 热身\n2. 深蹲\n第三行\n第四行\n第五行'),row(3,'洗澡',15,15.5),row(4,'专业课 1',16,18,plan='1. 打开讲义第 3 页\n2. 做题'),row(5,'晚饭',18,19),row(6,'上床',23.5,24)]
 
+    set_end=lambda pg,v:(pg.locator('#catch-when input').evaluate("(x,v)=>{x.value=v;x.dispatchEvent(new Event('change'))}",v),go(pg,100))
     # no sync address, or a relay that knows no plan: the page of items
     ctx,pg=fresh(br); hits=[]; pg.route('https://relay.test/**',lambda r:hits.append(1) or r.abort()); pg.goto(BASE); pg.wait_for_timeout(1600)
     ok(pg.locator('#tabs').inner_text().split()==['今天','回顾'],'two tabs')
@@ -613,23 +615,23 @@ with sync_playwright() as p:
 
     # ---------- 16c (2.0) forgot to switch ----------
     HIST=[(k,a-24*d,b-24*d) for d in range(1,8) for k,a,b in (('sleep',0.5,8.5),('gym',14,15.2))]
-    ctx,pg,rl=at(23.8,DAY(),HIST+[('gym',14,None)]); g=lambda:[(tx(pg,f'#guess .grow:nth-child({i+1}) .pwhen'),tx(pg,f'#guess .grow:nth-child({i+1}) .what')) for i in range(pg.locator('#guess .grow').count())]
-    ok(tx(pg,'#now-name')=='运动记了 9 小时' and g()==[('14:00','运动'),('15:00','杂事'),('15:30','不记'),('16:00','专业课'),('18:00','做饭吃饭'),('19:00','不记')],'ten hours on one item: a timeline from the plan, gaps left empty',g())
-    ok(E(pg)[-1]==('gym',14,None) and not rl.ops('set'),'nothing is written before a tap')
+    ctx,pg,rl=at(23.8,DAY(),HIST+[('gym',14,None)])
+    ok(tx(pg,'#now-name')=='运动几点结束的？' and '14:00 开始，到现在 9 小时 48 分' in tx(pg,'#hero') and pg.locator('#hero button').count()==2,'(3.2) left on: one question, the whole time, one big button and 还在运动',tx(pg,'#hero'))
+    ok(E(pg)[-1]==('gym',14,None) and not rl.ops('set') and tx(pg,'#catch-go')=='刚刚结束','nothing is written and nothing guessed before a tap',tx(pg,'#catch-go'))
     ok(pg.evaluate("document.querySelector('#catch-go').getBoundingClientRect().bottom<document.querySelector('.tabs').getBoundingClientRect().top"),'the button is on the first screen')
-    pg.locator('#guess .grow:nth-child(6) select').select_option('fun'); go(pg,200); ok(g()[5]==('19:00','娱乐'),'a line can be changed',g())
-    pg.locator('#guess .grow:nth-child(2) input').evaluate("x=>{x.value='15:10';x.dispatchEvent(new Event('change'))}"); go(pg,200); ok(g()[1][0]=='15:10','and its time',g())
+    b=pg.locator('#catch-track').bounding_box(); pg.mouse.move(b['x']+b['width'],b['y']+22); pg.mouse.down(); pg.mouse.move(b['x']+b['width']/2,b['y']+22,steps=5); pg.mouse.up(); go(pg,200); ok(tx(pg,'#catch-go')=='18:55 结束','dragged to the middle',tx(pg,'#catch-go'))
+    set_end(pg,'13:00'); ok(tx(pg,'#catch-go')=='18:55 结束' and '要在 14:00 和现在之间' in tx(pg,'#toast'),'a time before it began is not taken',(tx(pg,'#catch-go'),tx(pg,'#toast')))
+    set_end(pg,'15:10'); ok(tx(pg,'#catch-go')=='15:10 结束' and '一共 1 小时 10 分' in tx(pg,'#catch-hint'),'a time typed in',tx(pg,'#hero'))
     n0=len(entries(pg)); pg.click('#catch-go'); go(pg)
-    ok(E(pg)[-5:]==[('gym',14,15+10/60),('misc',15+10/60,15.5),('course',16,18),('life',18,19),('fun',19,None)],'one tap writes it, the last one keeps running',E(pg)[-5:])
-    ok([r['done'] or r['skip'] for r in rl.rows]==[True]*5+[False] and rl.rows[3]['done'] and rl.rows[1]['done'],'and settles the missed stretches',rl.rows)
-    ok(len(json.loads(pg.evaluate("localStorage.getItem('tt.v1.snap')")))>=1,'a copy was kept first')
-    pg.locator('#toast button',has_text='撤销').click(); go(pg); ok(E(pg)[-1]==('gym',14,None) and len(entries(pg))==n0 and not rl.rows[3]['done'],'撤销 puts everything back',E(pg)[-2:])
-    pg.click('#catch-keep'); go(pg,200); ok(pg.locator('#guess').count()==0 and tx(pg,'#clock').startswith('9:48') and E(pg)[-1]==('gym',14,None),'确实一直在做: the timer goes on, not asked again',tx(pg,'#hero'))
+    ok(E(pg)[-1]==('gym',14,15+10/60) and len(entries(pg))==n0,'one tap: it ended then, the time after it stays empty',E(pg)[-2:])
+    ok([r['done'] or r['skip'] for r in rl.rows]==[True]+[False]*5,'nothing of the plan is ticked',rl.rows)
+    pg.locator('#toast button',has_text='撤销').click(); go(pg); ok(E(pg)[-1]==('gym',14,None) and len(entries(pg))==n0 and '几点结束' in tx(pg,'#hero'),'撤销 puts everything back',E(pg)[-2:])
+    pg.click('#catch-keep'); go(pg,200); ok(pg.locator('#catch-go').count()==0 and tx(pg,'#clock').startswith('9:48') and E(pg)[-1]==('gym',14,None),'还在运动: the timer goes on, not asked again',tx(pg,'#hero'))
     ok(pg.locator('#tidy').count()==1 and '接下来' in tx(pg,'main') and '专业课 1' not in tx(pg,'#plan-list'),'what has passed is not listed as 接下来',tx(pg,'#plan-list')); pg.click('#tidy-go'); go(pg); ok(rl.rows[1]['done'] and rl.rows[3]['skip'] and pg.locator('#tidy').count()==0,'one tap settles it from the records',rl.rows); bye(ctx,pg,'16c')
-    # over a night, no plan for yesterday: his usual sleep is put in, the rest stays empty
-    ctx,pg,rl=at(11,[row(1,'午饭',12,13)],HIST+[('misc',-4,None)]); ok(g()[0]==('20:00','杂事') and ('00:30','睡觉') in g(),'left on overnight: his usual sleep',g()); bye(ctx,pg,'16c night')
+    # over a night, no plan for yesterday: only the end is asked
+    ctx,pg,rl=at(11,[row(1,'午饭',12,13)],HIST+[('misc',-4,None)]); ok('昨天 20:00 开始，到现在 15 小时' in tx(pg,'#hero'),'left on overnight: says which day',tx(pg,'#hero')); set_end(pg,'23:30'); ok('昨天，一共 3 小时 30 分' in tx(pg,'#catch-hint'),'and takes a time of the evening before',tx(pg,'#catch-hint')); pg.click('#catch-go'); go(pg); ok(E(pg)[-1]==('misc',-4,-0.5),'written',E(pg)[-1]); bye(ctx,pg,'16c night')
     # a long stretch the plan agrees with is not questioned; 4 hours of 娱乐 late with nothing to go on neither
-    ctx,pg,rl=at(17,[row(1,'实验',9,18)],[('kif',9,None)]); ok(pg.locator('#guess').count()==0,'8 hours, as planned: not asked'); bye(ctx,pg,'16c plan')
+    ctx,pg,rl=at(17,[row(1,'实验',9,18)],[('kif',9,None)]); ok(pg.locator('#catch-go').count()==0,'8 hours, as planned: not asked'); bye(ctx,pg,'16c plan')
     ctx,pg,rl=at(20.5,DAY(),HIST+[('gym',14,None)],size=(320,640)); ok(pg.evaluate('document.documentElement.scrollWidth<=320'),'the timeline fits 320 px'); bye(ctx,pg,'16c 320')
 
     # ---------- 16f (2.0) what the review found ----------
@@ -641,15 +643,14 @@ with sync_playwright() as p:
     # a double tap is one tap
     ctx,pg,rl=at(15,DAY(),[('gym',14,None)]); tap2(pg,'#swap-next')
     ok(rl.rows[1]['done'] and not rl.rows[2]['done'] and tx(pg,'#now-name')=='洗澡','a double tap ends one stretch, not two',(tx(pg,'#hero'),rl.rows[1:3])); bye(ctx,pg,'16f double')
-    ctx,pg,rl=at(23.8,DAY(),HIST+[('gym',14,None)]); tap2(pg,'#catch-go'); ok(clean(E(pg)) and not rl.rows[5]['done'],'a double tap on 补上 writes it once',E(pg)[-6:]); bye(ctx,pg,'16f double 补上')
-    # the record changed after the timeline was worked out: worked out again, never an overlap
-    ctx,pg,rl=at(23.8,DAY(),HIST+[('gym',14,None)]); ok(g()[0][0]=='14:00','(before the edit)')
-    pg.click('.tabs button:nth-child(2)'); go(pg); pg.locator('.row.entry',has_text='运动').first.click(); go(pg); pg.fill('#f-start','2026-11-18T19:00'); pg.click('#overlay .btn.primary'); go(pg)
+    ctx,pg,rl=at(23.8,DAY(),HIST+[('gym',14,None)]); tap2(pg,'#catch-go'); ok(clean(E(pg)+[('misc',99,None)]) and len(entries(pg))==len(HIST)+1 and not rl.rows[5]['done'],'a double tap on 刚刚结束 writes it once and starts nothing',E(pg)[-6:]); bye(ctx,pg,'16f double end')
+    # the record changed after an end was chosen: the question starts where the record now starts
+    ctx,pg,rl=at(23.8,DAY(),HIST+[('gym',14,None)]); set_end(pg,'15:10')
+    review(pg); go(pg); pg.locator('.row.entry',has_text='运动').first.click(); go(pg); pg.fill('#f-start','2026-11-18T19:00'); pg.click('#overlay .btn.primary'); go(pg)
     if pg.locator('#f-err').count() and tx(pg,'#f-err'): pg.click('#overlay .btn.primary'); go(pg)
-    pg.click('.tabs button:nth-child(1)'); go(pg); 
-    ok(E(pg)[-1]==('gym',19,None) and (not g() or g()[0][0]=='19:00'),'the timeline starts where the record now starts',g())
-    if g(): pg.click('#catch-go'); go(pg)
-    ok(clean(E(pg)),'no two records overlap',E(pg)[-6:]); bye(ctx,pg,'16f stale')
+    pg.click('.tabs button:nth-child(1)'); go(pg)
+    ok('19:00 开始' in tx(pg,'#hero') and tx(pg,'#catch-go')=='刚刚结束','an end before the new start is dropped',tx(pg,'#hero')); pg.click('#catch-go'); go(pg)
+    ok(clean(E(pg)+[('misc',99,None)]),'no two records overlap',E(pg)[-6:]); bye(ctx,pg,'16f stale')
     # one 撤销 takes back both the timer and the plan: on time, offline, bedtime, a start ahead of time
     for nm,h,rows,ents,off in (('on time',15,DAY(),[('gym',14,None)],False),('offline',14.5,DAY(),[('gym',14,None)],True),('bed',23.6,[dict(r,done=i<5) for i,r in enumerate(DAY())],[('fun',22.5,None)],False),('ahead',14.75,[dict(r,done=i<2) for i,r in enumerate(DAY())],[('gym',14,None)],False),('early',14.5,DAY(),[('gym',14,None)],False)):
         ctx,pg,rl=at(h,rows,ents); ctx.set_offline(off); p0,e0,h0=P(pg),E(pg),tx(pg,'#now-name'); nxt(pg); go(pg)
@@ -677,10 +678,9 @@ with sync_playwright() as p:
     # opened the next day: yesterday's plan was kept
     old=json.dumps({'rows':[{'id':str(i)*32,'name':n,'plan':'','s':T(a-24),'e':T(b-24),'done':False,'skip':False} for i,n,a,b in ((7,'健身',14,15),(8,'晚饭',18,19))],'at':T(-10),'ok':True,'pending':{}})
     ctx,pg,rl=at(9.5,[row(1,'午饭',12,13)],HIST[2:]+[('sleep',-23.5,-15.5),('gym',-10,None)],pre={'tt.plan':old})
-    ok(('18:00','做饭吃饭') in g() and ('00:30','睡觉') in g(),'the next morning: yesterday\'s plan still tells what was done',g()); ok(pg.locator('#guess .gday').count()>=1,'the days are marked'); bye(ctx,pg,'16f next day')
-    # a changed line stays, the last one keeps up with the clock
-    ctx,pg,rl=at(19.5,DAY(),HIST+[('gym',14,None)]); pg.locator('#guess .grow:nth-child(2) select').select_option('fun'); go(pg,200); n=len(g()); pg.clock.run_for(3600000*2); go(pg)
-    ok(g()[1]==('15:00','娱乐') and g()[0]==('14:00','运动') and len(g())>=n,'two hours later his line is kept, the rest is current',g()); pg.click('#catch-go'); go(pg); ok(clean(E(pg)),'and it writes without overlap',E(pg)[-7:]); bye(ctx,pg,'16f touched')
+    ok('昨天 14:00 开始，到现在 19 小时 30 分' in tx(pg,'#hero'),'the next morning: one question too',tx(pg,'#hero')); bye(ctx,pg,'16f next day')
+    # an end he has chosen stays while the clock goes on
+    ctx,pg,rl=at(19.5,DAY(),HIST+[('gym',14,None)]); set_end(pg,'15:10'); pg.clock.run_for(3600000*2); go(pg); ok(tx(pg,'#catch-go')=='15:10 结束','two hours later his time is kept',tx(pg,'#hero')); bye(ctx,pg,'16f touched')
     # 完成 and the panel: 撤销 is whole there too
     LUN=lambda:[row(1,'午饭',11.75,12.5),row(2,'健身',14,15),row(3,'洗澡',15,15.5)]
     def panel(pg): pg.click('#plan-line'); go(pg,400); pg.click('#plan-sheet .pdo.do'); go(pg)
@@ -711,9 +711,6 @@ with sync_playwright() as p:
     ctx,pg,rl=at(14.5,DAY(),[('gym',14,None)]); rl.mode='hold'; nxt(pg); go(pg,900); pg.click('#plan-line'); go(pg,400); pg.click('#plan-sheet .pdo.skip'); go(pg); t2=tx(pg,'#toast')
     r0,q0=rl.held.pop(0); rl.do(r0,q0); go(pg,300); ok('已跳过' in t2 and tx(pg,'#toast')==t2,'the late answer leaves 已跳过 alone',(t2,tx(pg,'#toast')))
     pg.locator('#toast button',has_text='撤销').click(); go(pg); ok(rl.rows[1]['done'] and not rl.rows[2]['skip'],'撤销 takes back the skip only',rl.rows[1:3]); bye(ctx,pg,'16f skip')
-    # the last line, once chosen, stays 到现在
-    ctx,pg,rl=at(19.5,DAY(),HIST+[('gym',14,None)]); n=len(g()); pg.locator(f'#guess .grow:nth-child({n}) select').select_option('misc'); go(pg,200); l0=g(); pg.clock.run_for(720000); go(pg)
-    ok(g()==l0,'12 minutes later the chosen last line still runs to now',(l0,g())); pg.click('#catch-go'); go(pg); ok(E(pg)[-1][0]=='misc' and clean(E(pg)),'and it is what goes on',E(pg)[-3:]); bye(ctx,pg,'16f last line')
     # just over, the timer elsewhere: not offered again
     ctx,pg,rl=at(15+2/60,DAY(),[('gym',14,14.8),('misc',14.8,None)]); ok('健身' not in tx(pg,'#go-next'),'a stretch that ended 2 minutes ago is not offered',tx(pg,'#hero')); bye(ctx,pg,'16f just over')
     # targets of 44 px, names on one line at 320
@@ -756,7 +753,7 @@ with sync_playwright() as p:
         ctx,pg=fresh(br); pg.route('https://relay.test/**',lambda r:r.fulfill(status=200,content_type='application/json',headers=HDR,body='{"ok":true}')); now=int(time.time()*1000); pg.goto(BASE)
         pg.evaluate('([k,v])=>localStorage.setItem(k,v)',['tt.v1',json.dumps({'v':4,'items':None,'days':{'d':{'u':1,'e':[{'id':'bk1','k':'course','s':now-9*86400000,'e':now-9*86400000+3600000}]}}})])
         if days is not None: pg.evaluate('([k,v])=>localStorage.setItem(k,v)',['tt.sync',json.dumps({'url':'https://relay.test/x?k=1','pending':{},'last':now-days*86400000,'err':''})])
-        pg.goto(BASE); pg.wait_for_timeout(700); pg.click('.tabs button:nth-child(2)'); pg.wait_for_timeout(150); n=pg.locator('#backup-due').count(); ctx.close(); return n
+        pg.goto(BASE); pg.wait_for_timeout(700); review(pg); pg.wait_for_timeout(150); n=pg.locator('#backup-due').count(); ctx.close(); return n
     ok((bk(None),bk(0),bk(8))==(1,0,1),'backup reminder: only without a recent sync (on 回顾)')
     ctx,pg=fresh(br); pg.goto(BASE); old={'v':4,'items':None,'days':{'d':{'u':1,'e':[{'id':'o1','k':'gym','s':1764000000000,'e':1764003600000}]}}}; pg.evaluate("localStorage.removeItem('tt.v1.pre2')"); seed(pg,old)
     ok(json.loads(json.loads(pg.evaluate("localStorage.getItem('tt.v1.pre2')"))['raw'])['days']['d']['e'][0]['id']=='o1','the records as 1.50 left them are kept once'); tile(pg,'杂事')
@@ -812,7 +809,7 @@ with sync_playwright() as p:
     ok(pg.locator('#odd').count()==0 and '结束于' in pg.locator('#checkin .cback h2').inner_text(),'short stretch: plain 结束于 row',pg.locator('#checkin').inner_text())
     # c. a save that would wipe other stretches asks first, and can be undone
     pg.click('#checkin .btn:not(.primary)'); pg.wait_for_timeout(350)
-    n0=len(entries(pg)); pg.click('.tabs button:nth-child(2)'); pg.wait_for_timeout(300)
+    n0=len(entries(pg)); review(pg); pg.wait_for_timeout(300)
     pg.locator('.row.entry',has_text='杂事').first.click(); pg.wait_for_timeout(450)
     pg.fill('#f-start','2026-12-17T20:00'); pg.click('#overlay .btn.primary'); pg.wait_for_timeout(300)
     ok(pg.locator('#f-err').inner_text().startswith('还没保存。会删掉') and len(entries(pg))==n0,'wipe guarded: warning, nothing changed yet',[pg.locator('#f-err').inner_text(),entries(pg)])
@@ -845,7 +842,7 @@ with sync_playwright() as p:
     pg.click('#checkin .btn:not(.primary)'); pg.wait_for_timeout(400)
     ok(len(entries(pg))==2,'still two stretches, end to end')
     # edit end time directly (时长 removed in 3.0)
-    pg.click('.tabs button:nth-child(2)'); pg.wait_for_timeout(300)
+    review(pg); pg.wait_for_timeout(300)
     pg.locator('.row.entry',has_text='杂事').first.click(); pg.wait_for_timeout(450)
     ok(pg.locator('#f-dur').count()==0,'3.0 edit panel has no 时长')
     s0=pg.input_value('#f-start')
@@ -857,7 +854,7 @@ with sync_playwright() as p:
     ok(not pg._errs,'no errors (17)',pg._errs); ctx.close()
     # ---------- 18 (1.38) a running stretch can be ended from its edit panel, at a chosen minute ----------
     ctx,pg=fresh(br); pg.goto(BASE); tile(pg,'专业课'); pg.wait_for_timeout(200)
-    pg.click('.tabs button:nth-child(2)'); pg.locator('.row.entry').first.click(); pg.wait_for_timeout(450)
+    review(pg); pg.locator('.row.entry').first.click(); pg.wait_for_timeout(450)
     pg.fill('#f-start',pg.evaluate("(()=>{const d=new Date(Date.now()-100*60000);const p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+p(d.getHours())+':'+p(d.getMinutes())})()"))
     ok(pg.locator('#f-endnow').inner_text()=='结束这一段','running stretch: 结束这一段 button')
     open_more(pg); pg.fill('#f-note','改了备注'); pg.click('#f-endnow'); pg.wait_for_timeout(200)
@@ -918,7 +915,7 @@ with sync_playwright() as p:
     pg.click('#just-undo'); go(pg,1200); ok(E(pg)==[('gym',14,None)] and P(pg)==p0 and not rl.rows[1]['done'],'one 撤销 takes back both',(E(pg),P(pg))); bye(ctx,pg,'23 end plan')
     # 睡觉: two clock times, no date. A slip of the hour wheel (23 to 05) stays inside the night and cannot wipe the day before
     PREV=[('course',-12.95,-11.55),('misc',-11.55,-11.48),('life',-11.48,-9.8),('gym',-9.8,-0.1833),('sleep',-0.1833,8.1833),('misc',8.1833,None)]
-    ctx,pg,rl=at(10.4,OPT(),PREV); e0=entries(pg); pg.click('.tabs button:nth-child(2)'); go(pg)
+    ctx,pg,rl=at(10.4,OPT(),PREV); e0=entries(pg); review(pg); go(pg)
     r0=tx(pg,'.row.entry:has-text("睡觉")'); ok('昨晚 23:49 → 今早 08:11' in r0 and '8:22' in r0 and '接前一天' not in r0,'the night is whole: 昨晚 to 今早',r0)
     pg.locator('.row.entry',has_text='睡觉').click(); go(pg,400)
     ok(pg.input_value('#f-start')=='23:49' and pg.input_value('#f-end')=='08:11' and pg.get_attribute('#f-start','type')=='time' and pg.locator('#f-dur').count()==0,'the fields hold the real times, no date',(pg.input_value('#f-start'),pg.input_value('#f-end')))
@@ -930,20 +927,20 @@ with sync_playwright() as p:
     pg.locator('.row.entry',has_text='睡觉').click(); go(pg,400); pg.fill('#f-start','12:00'); n=E(pg); pg.click('#overlay .btn.primary'); go(pg,100); pg.click('#overlay .btn.primary'); go(pg,100)
     ok(E(pg)==n and '20 小时 11 分' in tx(pg,'#f-err') and '删掉' in tx(pg,'#f-force'),'20 hours over other records: 保存 is refused however often',(tx(pg,'#f-err'),tx(pg,'#f-force'))); bye(ctx,pg,'23 night edit')
     # the day before ends where the night begins, and the minutes of the night count once
-    ctx,pg,rl=at(10.4,OPT(),PREV); pg.click('.tabs button:nth-child(2)'); go(pg); pg.locator('.nav .round').first.click(); go(pg); ok('睡觉' not in tx(pg,'#day-list') and '专业课' in tx(pg,'#day-list'),'yesterday does not list the night',tx(pg,'main'))
+    ctx,pg,rl=at(10.4,OPT(),PREV); review(pg); go(pg); pg.locator('.nav .round').first.click(); go(pg); ok('睡觉' not in tx(pg,'#day-list') and '专业课' in tx(pg,'#day-list'),'yesterday does not list the night',tx(pg,'main'))
     pg.locator('.nav .round').last.click(); go(pg); ok('8:22' in tx(pg,'#alloc') and '睡觉' in tx(pg,'#alloc'),'回顾: the whole night on the day he wakes up',tx(pg,'#alloc')); pg.locator('.nav .round').first.click(); go(pg); ok('睡觉' not in tx(pg,'#alloc'),'and none of it on the day before',tx(pg,'#alloc'))
     pg.click('.seg button:nth-child(2)'); go(pg); ok('8:22' in tx(pg,'#alloc'),'a week counts it once',tx(pg,'#alloc')); bye(ctx,pg,'23 night stats')
     # every way in to a time opens on the real one
-    ctx,pg,rl=at(16.5,DAY(),[('life',-1.5,1.25),('course',12,13.5),('misc',15.5,None)]); pg.click('.tabs button:nth-child(2)'); go(pg)
+    ctx,pg,rl=at(16.5,DAY(),[('life',-1.5,1.25),('course',12,13.5),('misc',15.5,None)]); review(pg); go(pg)
     D='2026-11-18T'
     pg.locator('.row.entry',has_text='专业课').click(); go(pg,400); ok((pg.input_value('#f-start'),pg.input_value('#f-end'))==(D+'12:00',D+'13:30'),'an ended stretch'); pg.locator('#overlay .scrim').click(position={'x':5,'y':5}); go(pg)
     pg.locator('.row.entry',has_text='杂事').click(); go(pg,400); ok(pg.input_value('#f-start')==D+'15:30' and pg.locator('#f-end').count()==0,'the running one'); pg.click('#f-endnow'); go(pg,200); ok(pg.input_value('#f-end')==D+'16:30','ended now'); pg.locator('#overlay .scrim').click(position={'x':5,'y':5}); go(pg,200); pg.click('#f-discard'); go(pg)
     pg.locator('.row.gap',has_text='13:30').click(); go(pg,400); ok((pg.input_value('#f-start'),pg.input_value('#f-end'))==(D+'13:30',D+'15:30'),'a gap'); pg.locator('#overlay .scrim').click(position={'x':5,'y':5}); go(pg)
     pg.locator('.nav .round').first.click(); go(pg); pg.locator('.row.entry',has_text='做饭吃饭').click(); go(pg,400); ok((pg.input_value('#f-start'),pg.input_value('#f-end'))==('2026-11-17T22:30',D+'01:15'),'across midnight'); bye(ctx,pg,'23 initial')
-    ctx,pg,rl=at(16.5,[row(1,'午饭',12,13,True)],[('life',11,None)]); pg.click('#switch-toggle') if pg.locator('#switch-toggle').count() else None; go(pg,400); pick_swap(pg,'杂事'); go(pg); ok(pg.locator('#odd').count()==1 and pg.input_value('#odd-at')=='16:30','a stretch that looks wrong: its real end, not an empty clock',tx(pg,'#checkin')); bye(ctx,pg,'23 odd initial')
+    ctx,pg,rl=at(16.5,[row(1,'午饭',12,13,True)],[('life',11,None)]); pg.click('#catch-keep'); go(pg); pg.click('#switch-toggle') if pg.locator('#switch-toggle').count() else None; go(pg,400); pick_swap(pg,'杂事'); go(pg); ok(pg.locator('#odd').count()==1 and pg.input_value('#odd-at')=='16:30','a stretch that looks wrong: its real end, not an empty clock',tx(pg,'#checkin')); bye(ctx,pg,'23 odd initial')
     # a level is not carried into a new stretch
     ctx,pg,rl=at(10.4,OPT(),[('sleep',-0.2,8.2),('course',10.38,None)]); pg.evaluate("(()=>{var o=JSON.parse(localStorage.getItem('tt.v1'));Object.values(o.days).forEach(d=>d.e.forEach(e=>{if(e.k==='sleep')e.en=6}));localStorage.setItem('tt.v1',JSON.stringify(o))})()"); pg.goto(BASE); go(pg,1500)
-    pg.click('.tabs button:nth-child(2)'); go(pg); pg.locator('.row.gap').first.click(); go(pg,400); pg.select_option('#f-item','misc'); pg.click('#overlay .btn.primary'); go(pg); m=[e for e in entries(pg) if e['k']=='misc']; ok(len(m)==1 and 'en' not in m[0] and 'en0' not in m[0],'补录 杂事 after 起床精力 6: no 6→6',m); bye(ctx,pg,'23 no carry')
+    review(pg); go(pg); pg.locator('.row.gap').first.click(); go(pg,400); pg.select_option('#f-item','misc'); pg.click('#overlay .btn.primary'); go(pg); m=[e for e in entries(pg) if e['k']=='misc']; ok(len(m)==1 and 'en' not in m[0] and 'en0' not in m[0],'补录 杂事 after 起床精力 6: no 6→6',m); bye(ctx,pg,'23 no carry')
     # WHOOP: he forgot. Still running, or ended when he switched
     def wh(h,ents,s,e,pre=None,mode='ok'):
         c,g_,q=at(h,OPT(),ents,pre=pre,mode='down'); q.mode=mode; q.sleep={'ok':True,'s':T(0,round(s*60)),'e':T(0,round(e*60))}; g_.goto(BASE); go(g_,1500); return c,g_,q
@@ -951,9 +948,9 @@ with sync_playwright() as p:
     ok(E(pg)==[('gym',-3,-0.2),('sleep',-0.2,8.2)] and '按 WHOOP 改成 08:12' in tx(pg,'#toast'),'still running at 10:24: ended at the time WHOOP has',(E(pg),tx(pg,'#toast')))
     pg.locator('#toast button',has_text='撤销').click(); go(pg); ok(E(pg)[-1]==('sleep',-0.2,None),'撤销: it runs again',E(pg)); pg.goto(BASE); go(pg,1500); ok(E(pg)[-1]==('sleep',-0.2,None),'and is not changed a second time',E(pg)); bye(ctx,pg,'23 whoop running')
     ctx,pg,rl=wh(11,[('sleep',-0.2,10.4),('misc',10.4,None)],0.8,8.2); ok(E(pg)==[('sleep',-0.2,8.2),('misc',10.4,None)],'switched late: the end moves back, what he recorded after stays',E(pg))
-    pg.click('.tabs button:nth-child(2)'); go(pg); ok('起床时间已按 WHOOP 自动改' in tx(pg,'.row.entry:has-text("睡觉")') and pg.locator('.row.gap',has_text='08:12').count()==1,'the record says so, the time after is open to fill in',tx(pg,'main'))
+    review(pg); go(pg); ok('起床时间已按 WHOOP 自动改' in tx(pg,'.row.entry:has-text("睡觉")') and pg.locator('.row.gap',has_text='08:12').count()==1,'the record says so, the time after is open to fill in',tx(pg,'main'))
     pg.locator('.row.entry',has_text='睡觉').click(); go(pg,400); ok('原来是 10:24' in tx(pg,'#f-auto'),'its sheet says what it was',tx(pg,'#f-auto')); pg.locator('#f-auto button').click(); go(pg,900); ok(E(pg)==[('sleep',-0.2,10.4),('misc',10.4,None)],'改回去 puts it back',E(pg)); bye(ctx,pg,'23 whoop late')
-    ctx,pg,rl=at(11,OPT(),[('sleep',-0.2,10.4),('misc',10.4,None)]); pg.click('.tabs button:nth-child(2)'); go(pg); pg.locator('.row.entry',has_text='睡觉').click(); go(pg,400); pg.fill('#f-end','09:30'); pg.click('#overlay .btn.primary'); go(pg); rl.sleep={'ok':True,'s':T(0,48),'e':T(8,12)}; pg.goto(BASE); go(pg,1500)
+    ctx,pg,rl=at(11,OPT(),[('sleep',-0.2,10.4),('misc',10.4,None)]); review(pg); go(pg); pg.locator('.row.entry',has_text='睡觉').click(); go(pg,400); pg.fill('#f-end','09:30'); pg.click('#overlay .btn.primary'); go(pg); rl.sleep={'ok':True,'s':T(0,48),'e':T(8,12)}; pg.goto(BASE); go(pg,1500)
     ok(E(pg)[0]==('sleep',-0.2,9.5),'a time he has set himself is never touched',E(pg)); bye(ctx,pg,'23 whoop hand')
     for nm,ents,s,e in (('ended about then',[('sleep',-0.2,8.25),('misc',8.25,None)],0.8,8.2),('another night',[('sleep',-0.2,10.4),('misc',10.4,None)],-24,-16),('a nap in the relay',[('sleep',-0.2,10.4),('misc',10.4,None)],9,10),('later than his end',[('sleep',-0.2,7),('misc',7,None)],0.8,8.2)):
         ctx,pg,rl=wh(11,ents,s,e); ok(E(pg)==ents,'left alone: '+nm,E(pg)); bye(ctx,pg,'23 whoop '+nm)
@@ -973,13 +970,14 @@ with sync_playwright() as p:
     swap_names=lambda g,s='#swap-main': [x.strip() for x in g.locator(s+' .swap-row .what').all_inner_texts()]
     marks=lambda q: [(x['id'][0],x['done'],x['skip']) for x in q.ops('set')]
     go_label=lambda g: g.locator('#go-next').get_attribute('aria-label') or tx(g,'#go-next')
+    # 3.2: the wheel says what comes below; an appointment stands above the picture
+    rest=lambda g: (g.locator('#wheel').get_attribute('aria-label') or '').partition('后面是 ')[2] if g.locator('#wheel').count() else ''
     # late: nothing has expired, simplified front page
     ctx,pg,rl=at(15.5,DAY(done=(1,)),[NIGHT]); m=tx(pg,'main')
     ok(tx(pg,'#now-name')=='午饭' and tx(pg,'#go-next')=='开始' and go_label(pg)=='开始 午饭','15:30, nothing done: big button says 开始',m)
-    ok('一道题、过一遍英文、散步、晚饭、洗澡睡觉' in tx(pg,'#next') and '再做 4 道题' not in tx(pg,'#next'),'next row lists remaining main items',tx(pg,'#next'))
+    ok('一道题、过一遍英文、散步、晚饭、洗澡' in rest(pg) and rest(pg).endswith('再做 4 道题'),'below on the wheel: the rest in order, the optional last',rest(pg))
     ok('11:45' not in m and '14:00' not in m and '没点' not in m and pg.locator('#tidy,#replan,#strip,#appt,#swap-next,#switch-toggle').count()==0,'clean 3.0 front page',m)
-    ok('做饭加吃' in tx(pg,'#plan-line') and '约' not in tx(pg,'#plan-line') and pg.locator('p#plan-line').count()==1,'what to do shown as plain text',tx(pg,'#plan-line'))
-    pg.click('#next'); go(pg,300)
+    pg.click('#wheel-mid'); go(pg,300); ok('做饭加吃' in tx(pg,'#swap-how') and '约' not in tx(pg,'#swap-how'),'a tap on the name: how it is done',tx(pg,'#swap-how'))
     ok(swap_names(pg)==['一道题','过一遍英文','散步','晚饭','洗澡睡觉'] and swap_names(pg,'#swap-extra')==['再做 4 道题'],'换一件 lists remaining and extra',(swap_names(pg),swap_names(pg,'#swap-extra')))
     ok('约 1 小时 40 分' in m and '约 1 小时 30 分' in tx(pg,'#swap'),'换一件 shows estimates',tx(pg,'#swap'))
     pg.locator('#swap-main .swap-row',has_text='一道题').click(); go(pg); ok(E(pg)[-1]==('course',15.5,None) and tx(pg,'#go-next')=='结束' and go_label(pg)=='结束 一道题','running: the big button says 结束',(E(pg),tx(pg,'#go-next'),go_label(pg)))
@@ -987,31 +985,29 @@ with sync_playwright() as p:
     pg.clock.run_for(29*60000); go(pg); pg.click('#go-next'); go(pg); ok(E(pg)[-1][2] is not None and marks(rl)==[('2',True,False)],'结束: the record stops, the thing is done',(E(pg),marks(rl)))
     ok(tx(pg,'#go-next')=='开始' and go_label(pg)=='开始 午饭' and rl.ops('shift')==[] and rl.ops('pull')==[],'the next one waits; nothing is moved on the server',rl.log); bye(ctx,pg,'24 late')
     # switching from 换一件 ends, ticks and begins in one tap; 撤销 takes all three back
-    ctx,pg,rl=at(10.5,DAY(done=(1,)),[NIGHT,('course',10,None)]); pg.click('#next'); go(pg,300); pg.locator('#swap-main .swap-row',has_text='过一遍英文').click(); go(pg)
+    ctx,pg,rl=at(10.5,DAY(done=(1,)),[NIGHT,('course',10,None)]); pg.click('#wheel-mid'); go(pg,300); pg.locator('#swap-main .swap-row',has_text='过一遍英文').click(); go(pg)
     ok(E(pg)[1:]==[('course',10,10.5),('misc',10.5,None)] and tx(pg,'#now-name')=='过一遍英文' and marks(rl)==[('2',True,False)],'换一件 pick: ended, ticked, begun',(E(pg),marks(rl)))
     ok('一道题' in tx(pg,'#just') and pg.locator('#just-undo').count()==1,'just card shows ended study with 撤销',tx(pg,'#just')); pg.click('#just-undo'); go(pg)
     ok(E(pg)[1:]==[('course',10,None)] and marks(rl)[-1]==('2',False,False) and tx(pg,'#now-name')=='一道题','撤销 puts all of it back',(E(pg),marks(rl))); bye(ctx,pg,'24 swap')
     # two in a row on the same item: one record, the clock of each its own
-    ctx,pg,rl=at(20,DAY(done=(1,3,4,5,6)),[NIGHT,('course',19.5,None)]); pg.click('#next'); go(pg,300); pg.locator('#swap-extra .swap-row').first.click(); go(pg)
+    ctx,pg,rl=at(20,DAY(done=(1,3,4,5,6)),[NIGHT,('course',19.5,None)]); pg.click('#wheel-mid'); go(pg,300); pg.locator('#swap-extra .swap-row').first.click(); go(pg)
     ok(E(pg)[1:]==[('course',19.5,None)] and tx(pg,'#now-name')=='再做 4 道题' and '20:00 开始' in tx(pg,'#hero') and marks(rl)==[('2',True,False)],'same item: goes on in one record, counted from now',(E(pg),tx(pg,'#hero'),marks(rl)))
     pg.locator('#toast button',has_text='撤销').click(); go(pg); ok(tx(pg,'#now-name')=='一道题' and '19:30 开始' in tx(pg,'#hero'),'and can be taken back',tx(pg,'#hero')); bye(ctx,pg,'24 same item')
     # stopped early
     ctx,pg,rl=at(14.2,DAY(done=(1,2,3,4)),[NIGHT,('gym',14.1,None)]); pg.click('#go-next'); go(pg); pg.click('#just-keep'); go(pg)
     ok(E(pg)[-1]==('gym',14.1,14.2) and go_label(pg)=='开始 散步','没做完，留着: the record stays, so does the thing',(E(pg),go_label(pg))); bye(ctx,pg,'24 early')
     # something else is on: never taken for a thing of the plan; the big button ends it
-    ctx,pg,rl=at(15,DAY(done=(1,)),[NIGHT,('course',10,10.5),('fun',14.3,None)]); ok(go_label(pg)=='结束 娱乐' and '一道题，做了吗？' in tx(pg,'#passed'),'done but not ticked: asked once',tx(pg,'main'))
-    pg.click('#passed-yes'); go(pg); ok(marks(rl)==[('2',True,False)] and pg.locator('#passed').count()==0 and '过一遍英文' in tx(pg,'#next'),'做了',marks(rl)); bye(ctx,pg,'24 other')
+    ctx,pg,rl=at(15,DAY(done=(1,)),[NIGHT,('course',10,10.5),('fun',14.3,None)]); ok(go_label(pg)=='结束 娱乐' and '做了吗' not in tx(pg,'.app') and '一道题' in rest(pg) and marks(rl)==[],'(3.2) done but not ticked: stays on the wheel, no question, not ticked for him',tx(pg,'main')); bye(ctx,pg,'24 other')
     ctx,pg,rl=at(15,DAY(done=(1,)),[NIGHT,('misc',14.3,None)]); ok(tx(pg,'#now-name')=='杂事' and go_label(pg)=='结束 杂事','杂事 is not taken for 过一遍英文',tx(pg,'#hero')); pg.click('#go-next'); go(pg); ok(marks(rl)==[],'and ending it ticks nothing',marks(rl)); bye(ctx,pg,'24 misc')
     # a snack in the afternoon is not dinner
-    ctx,pg,rl=at(15,DAY(done=(1,2,3,4)),[NIGHT,('life',14.9,None)]); ok(tx(pg,'#now-name')=='做饭吃饭' and '散步' in tx(pg,'#next'),'15:00 做饭吃饭 is not 晚饭',tx(pg,'main')); bye(ctx,pg,'24 snack')
-    # went on to something further down: what was passed over stays, and is asked about once
-    ctx,pg,rl=at(15,DAY(done=(1,4)),[NIGHT,('gym',14.8,None)]); ok('一道题、过一遍英文，都做了吗？' in tx(pg,'#passed') and '一道题、过一遍英文' in tx(pg,'#next'),'passed over: asked, still listed',tx(pg,'main'))
-    pg.click('#passed-no'); go(pg); pg.goto(BASE); go(pg,1500); ok(pg.locator('#passed').count()==0 and '一道题' in tx(pg,'#next') and marks(rl)==[],'没有，留着: not asked again',marks(rl)); bye(ctx,pg,'24 passed')
+    ctx,pg,rl=at(15,DAY(done=(1,2,3,4)),[NIGHT,('life',14.9,None)]); ok(tx(pg,'#now-name')=='做饭吃饭' and '散步' in rest(pg),'15:00 做饭吃饭 is not 晚饭',tx(pg,'main')); bye(ctx,pg,'24 snack')
+    # went on to something further down: what was passed over stays on the wheel, once, and nothing is asked
+    ctx,pg,rl=at(15,DAY(done=(1,4)),[NIGHT,('gym',14.8,None)]); ok('做了' not in tx(pg,'.app') and rest(pg).startswith('一道题、过一遍英文') and tx(pg,'.app').count('一道题')==1,'passed over: listed once, not asked',tx(pg,'.app')); bye(ctx,pg,'24 passed')
     # 换一件 + 整理: pick to start, 做过了/不做/放回 stay in sheet with toast undo
-    ctx,pg,rl=at(11,DAY(done=(1,)),[NIGHT]); pg.click('#next'); go(pg,300)
+    ctx,pg,rl=at(11,DAY(done=(1,)),[NIGHT]); pg.click('#wheel-mid'); go(pg,300)
     ok('约 1 小时 40 分' in tx(pg,'#swap') and '11:45' not in tx(pg,'#swap'),'swap sheet estimates',tx(pg,'#swap'))
-    pg.locator('#swap-main .swap-row',has_text='午饭').click(); go(pg); ok(tx(pg,'#now-name')=='午饭' and pg.locator('#passed').count()==0 and marks(rl)==[],'chosen from the list: no question about the others',tx(pg,'main'))
-    pg.click('#next'); go(pg,300); pg.click('#swap-tidy'); go(pg,200)
+    pg.locator('#swap-main .swap-row',has_text='午饭').click(); go(pg); ok(tx(pg,'#now-name')=='午饭' and '做了吗' not in tx(pg,'.app') and marks(rl)==[],'chosen from the list: no question about the others',tx(pg,'main'))
+    pg.click('#wheel-mid'); go(pg,300); pg.click('#swap-tidy'); go(pg,200)
     ok('做饭加吃' in tx(pg,'#swap') and '午饭' in tx(pg,'#swap-main'),'tidy shows full note and includes running/first item',tx(pg,'#swap'))
     pg.locator('#swap-main .tidy-item',has_text='过一遍英文').locator('button',has_text='不做').click(); go(pg)
     ok(marks(rl)==[('3',False,True)] and pg.locator('#swap').count()==1 and '撤销' in tx(pg,'#toast') and '过一遍英文' in tx(pg,'#swap-did'),'不做 stays in sheet with undo toast',marks(rl))
@@ -1020,64 +1016,65 @@ with sync_playwright() as p:
     # an appointment keeps its time: counted down on top, shown with clock time in 换一件, offered ten minutes before
     GP=seq(9,'GP 电话',14.6,'固定',b=14.85)
     ctx,pg,rl=at(12.8,DAY(GP,done=(1,2,3)),[NIGHT,('life',11.8,None)]); ok('14:36 GP 电话' in tx(pg,'#appt').replace('\n',' ') and '还有 1 小时 48 分' in tx(pg,'#appt'),'counted down',tx(pg,'main'))
-    pg.click('#next'); go(pg,300); ok(swap_names(pg)==['散步','GP 电话','晚饭','洗澡睡觉'] and '14:36–14:51' in tx(pg,'#swap-main'),'where the day will be by then with clock time',swap_names(pg))
+    pg.click('#wheel-mid'); go(pg,300); ok(swap_names(pg)==['散步','GP 电话','晚饭','洗澡睡觉'] and '14:36–14:51' in tx(pg,'#swap-main'),'where the day will be by then with clock time',swap_names(pg))
     pg.locator('#overlay .scrim').click(position={'x':5,'y':5}); go(pg,300); pg.clock.run_for(int(1.65*3600000)); go(pg)
     pg.click('#go-next'); go(pg); ok(go_label(pg)=='开始 GP 电话','ten minutes before it is next',tx(pg,'main')); bye(ctx,pg,'24 appointment')
-    ctx,pg,rl=at(16,DAY(GP,done=(1,2,3,4)),[NIGHT,('fun',15.5,None)]); ok(pg.locator('#appt').count()==0 and 'GP 电话，做了吗？' in tx(pg,'#passed') and '散步' in tx(pg,'#next'),'over: asked, no longer next',tx(pg,'main')); bye(ctx,pg,'24 appointment over')
+    ctx,pg,rl=at(16,DAY(GP,done=(1,2,3,4)),[NIGHT,('fun',15.5,None)]); ok(pg.locator('#appt').count()==0 and '做了吗' not in tx(pg,'.app') and '散步' in rest(pg),'over: no longer on top, not asked',tx(pg,'main')); bye(ctx,pg,'24 appointment over')
     ctx,pg,rl=at(13.9,DAY(GP,done=(1,2,3)),[NIGHT]); ok('会碰上' not in tx(pg,'main') and go_label(pg)=='开始 午饭','before it: the order goes on',tx(pg,'main')); bye(ctx,pg,'24 fits')
     # dinner is not offered in the afternoon
-    ctx,pg,rl=at(14.5,DAY(done=(1,2,3,4,5)),[NIGHT]); ok(tx(pg,'#go-next')=='选一件开始' and '晚饭' in tx(pg,'#next') and tx(pg,'#now-name')=='现在没有必做的','14:30: his own time until dinner',tx(pg,'main')); bye(ctx,pg,'24 free')
+    ctx,pg,rl=at(14.5,DAY(done=(1,2,3,4,5)),[NIGHT]); ok(go_label(pg)=='选一件开始' and '晚饭' in rest(pg) and tx(pg,'#now-name')=='现在没有必做的','14:30: his own time until dinner',tx(pg,'main')); bye(ctx,pg,'24 free')
     ctx,pg,rl=at(17.8,DAY(done=(1,2,3,4,5)),[NIGHT]); ok(go_label(pg)=='开始 晚饭','17:48: dinner',tx(pg,'main')); bye(ctx,pg,'24 dinner')
     # the night: 洗澡, then 睡觉
     ctx,pg,rl=at(23.2,DAY(done=(1,2,3,4,5)),[NIGHT]); ok(go_label(pg)=='开始 洗澡','23:12: 洗澡',tx(pg,'main')); pg.click('#go-next'); go(pg)
     ok(tx(pg,'#now-name')=='洗澡' and go_label(pg)=='结束 洗澡' and marks(rl)==[],'洗澡 is only the first half',(tx(pg,'main'),marks(rl)))
     pg.clock.run_for(20*60000); go(pg); pg.click('#go-next'); go(pg); ok(go_label(pg)=='开始 睡觉' and marks(rl)==[],'then 睡觉',tx(pg,'main')); pg.click('#go-next'); go(pg)
-    ok(E(pg)[-1][0]=='sleep' and marks(rl)==[('8',True,False)] and go_label(pg)=='结束 睡觉' and pg.locator('#passed').count()==0,'asleep: nothing is asked',(E(pg),marks(rl),tx(pg,'main'))); bye(ctx,pg,'24 night')
-    # forgotten: worked out from how long things take, one after another
-    ctx,pg,rl=at(15.2,DAY(done=(1,)),[NIGHT,('course',10.2,None)]); ok('专业课记了 5 小时' in tx(pg,'#hero') and pg.locator('#guess .grow').count()>4,'left on for five hours',tx(pg,'#hero')[:200])
-    pg.click('#catch-go'); go(pg); ok([m[0] for m in marks(rl)]==['2','3','4','5'] and ('course',10.2,10.7) in E(pg) and ('life',11.75,13.4) in [(k,round(a,2),b and round(b,1)) for k,a,b in E(pg)],'one tap: records and ticks',(E(pg),marks(rl)))
-    pg.locator('#toast button',has_text='撤销').click(); go(pg); ok(E(pg)[1:]==[('course',10.2,None)] and len(marks(rl))==8 and not any(m[1] for m in marks(rl)[4:]),'撤销',(E(pg),marks(rl))); bye(ctx,pg,'24 forgotten')
+    ok(E(pg)[-1][0]=='sleep' and marks(rl)==[('8',True,False)] and go_label(pg)=='结束 睡觉' and '做了吗' not in tx(pg,'.app'),'asleep: nothing is asked',(E(pg),marks(rl),tx(pg,'main'))); bye(ctx,pg,'24 night')
+    # forgotten: one question; what he did not start from the plan is not ticked
+    ctx,pg,rl=at(15.2,DAY(done=(1,)),[NIGHT,('course',10.2,None)]); ok('专业课几点结束的？' in tx(pg,'#hero') and '到现在 5 小时' in tx(pg,'#hero') and pg.locator('#wheel').count()==0,'left on for five hours',tx(pg,'#hero')[:200])
+    set_end(pg,'10:42'); pg.click('#catch-go'); go(pg); ok(marks(rl)==[] and E(pg)[-1]==('course',10.2,10.7),'one tap: the record, no ticks',(E(pg),marks(rl)))
+    pg.locator('#toast button',has_text='撤销').click(); go(pg); ok(E(pg)[1:]==[('course',10.2,None)] and marks(rl)==[],'撤销',(E(pg),marks(rl))); bye(ctx,pg,'24 forgotten')
+    ctx,pg,rl=at(10.2,DAY(done=(1,)),[NIGHT]); pg.click('#go-next'); go(pg); pg.clock.run_for(5*3600000); go(pg); ok('一道题几点结束的？' in tx(pg,'#hero') and '还在做' in tx(pg,'#catch-keep'),'started from the plan: called by its name',tx(pg,'#hero')); set_end(pg,'10:42'); pg.click('#catch-go'); go(pg); ok(marks(rl)==[('2',True,False)],'and ticked, only that one',marks(rl))
+    pg.locator('#toast button',has_text='撤销').click(); go(pg); ok(E(pg)[-1][2] is None and marks(rl)[-1]==('2',False,False),'撤销 takes back both',(E(pg),marks(rl))); bye(ctx,pg,'24 forgotten own')
     ctx,pg,rl=at(11.6,DAY(done=(1,)),[NIGHT,('course',10.2,None)]); ok(go_label(pg)=='结束 一道题','84 minutes on a 30 minute thing is only slow',tx(pg,'#hero')); bye(ctx,pg,'24 slow')
     # yesterday's order is not today's
     OLD=[dict(x,start=I(int(datetime.datetime.fromisoformat(x['start']).timestamp()*1000)-864*10**5)) for x in DAY()]
-    ctx,pg,rl=at(8.2,OLD,[('sleep',-0.2,None)]); ok('今天的安排还没写好' in tx(pg,'#plan-wait') and tx(pg,'#go-next')=='结束 睡觉' and '一道题' not in tx(pg,'main'),"yesterday's plan is not offered",tx(pg,'main')); bye(ctx,pg,'24 old')
+    ctx,pg,rl=at(8.2,OLD,[('sleep',-0.2,None)]); ok( go_label(pg)=='结束 睡觉' and '一道题' not in tx(pg,'main'),"yesterday's plan is not offered",tx(pg,'main')); bye(ctx,pg,'24 old')
     # 计时 off
     ctx,pg,rl=at(11,DAY(done=(1,)),[NIGHT],init="try{localStorage.setItem('tt.mode','plan')}catch(e){}"); ok(tx(pg,'#go-next')=='做完 一道题' and '过一遍英文' in tx(pg,'#plan-list'),'计时 off: the order and one button',tx(pg,'main')); pg.click('#go-next'); go(pg); ok(tx(pg,'#go-next')=='做完 过一遍英文' and marks(rl)==[('2',True,False)] and len(entries(pg))==1,'ticked, nothing recorded',marks(rl)); bye(ctx,pg,'24 off')
     # offline: ticks wait, nothing is lost
-    ctx,pg,rl=at(10.5,DAY(done=(1,)),[NIGHT,('course',10,None)]); rl.mode='down'; pg.click('#next'); go(pg,300); pg.locator('#swap-main .swap-row',has_text='过一遍英文').click(); go(pg); ok(tx(pg,'#now-name')=='过一遍英文','no answer from the relay: the page goes on',tx(pg,'main')); rl.mode='ok'; pg.goto(BASE); go(pg,1800); ok(marks(rl)==[('2',True,False)] and tx(pg,'#now-name')=='过一遍英文','the tick arrives later',(marks(rl),tx(pg,'#hero'))); bye(ctx,pg,'24 offline')
+    ctx,pg,rl=at(10.5,DAY(done=(1,)),[NIGHT,('course',10,None)]); rl.mode='down'; pg.click('#wheel-mid'); go(pg,300); pg.locator('#swap-main .swap-row',has_text='过一遍英文').click(); go(pg); ok(tx(pg,'#now-name')=='过一遍英文','no answer from the relay: the page goes on',tx(pg,'main')); rl.mode='ok'; pg.goto(BASE); go(pg,1800); ok(marks(rl)==[('2',True,False)] and tx(pg,'#now-name')=='过一遍英文','the tick arrives later',(marks(rl),tx(pg,'#hero'))); bye(ctx,pg,'24 offline')
     # the plan gets its times back: the page follows the clock as before
     ctx,pg,rl=at(10.5,DAY(done=(1,)),[NIGHT,('course',10,None)]); 
     for x in rl.rows: x['end']=x['end'] or I(int(datetime.datetime.fromisoformat(x['start']).timestamp()*1000)+18*10**5)
     pg.goto(BASE); go(pg,1500); ok(pg.locator('#strip').count()==1 and tx(pg,'.phead h2')=='接下来','way back: end times in the plan',tx(pg,'main')); bye(ctx,pg,'24 back')
     # the clock of the second one ticks from its own start, not from that of the record
-    ctx,pg,rl=at(20,DAY(done=(1,3,4,5,6)),[NIGHT,('course',19.5,None)]); pg.click('#next'); go(pg,300); pg.locator('#swap-extra .swap-row').first.click(); go(pg)
+    ctx,pg,rl=at(20,DAY(done=(1,3,4,5,6)),[NIGHT,('course',19.5,None)]); pg.click('#wheel-mid'); go(pg,300); pg.locator('#swap-extra .swap-row').first.click(); go(pg)
     pg.clock.run_for(5000); go(pg); ok(tx(pg,'#clock').replace('\n','').startswith('0:00'),'the second one: its clock starts at zero and stays there',tx(pg,'#clock')); bye(ctx,pg,'24 clock')
     # 改这一段: 开始 alone moves neither the end nor the stretch after it
     for to,h in (('14:32',14.53),('13:52',13.87)):
-        ctx,pg,rl=at(20,DAY(done=(1,)),[NIGHT,('gym',14.2,18),('life',18,19)]); pg.click('.tabs button:nth-child(2)'); go(pg); pg.locator('.row.entry',has_text='运动').click(); go(pg,400)
+        ctx,pg,rl=at(20,DAY(done=(1,)),[NIGHT,('gym',14.2,18),('life',18,19)]); review(pg); go(pg); pg.locator('.row.entry',has_text='运动').click(); go(pg,400)
         d=pg.input_value('#f-start')[:11]; e=pg.input_value('#f-end'); pg.fill('#f-start',d+to); go(pg,100); ok(pg.input_value('#f-end')==e,'开始 '+to+': the end stays',pg.input_value('#f-end'))
         pg.click('#overlay .btn.primary'); go(pg); ok([(k,round(a,2),b) for k,a,b in E(pg)[1:]]==[('gym',h,18),('life',18,19)],'saved: the next one is where it was',E(pg)); bye(ctx,pg,'24 start '+to)
     # left open over night: 回顾 goes along to the new day, a day he turned to stays
-    ctx,pg,rl=at(23.5,DAY(done=(1,)),[NIGHT]); pg.click('.tabs button:nth-child(2)'); go(pg); a=tx(pg,'main .nav'); pg.clock.run_for(9*3600000); go(pg); ok('今天' in a and '今天' in tx(pg,'main .nav') and tx(pg,'main .nav')!=a,'next morning: 回顾 shows the new day',(a,tx(pg,'main .nav')))
+    ctx,pg,rl=at(23.5,DAY(done=(1,)),[NIGHT]); review(pg); go(pg); a=tx(pg,'main .nav'); pg.clock.run_for(9*3600000); go(pg); ok('今天' in a and '今天' in tx(pg,'main .nav') and tx(pg,'main .nav')!=a,'next morning: 回顾 shows the new day',(a,tx(pg,'main .nav')))
     pg.locator('.nav .round').first.click(); go(pg); a=tx(pg,'main .nav'); pg.clock.run_for(3*60000); go(pg); ok('今天' not in a and tx(pg,'main .nav')==a,'the day before stays when chosen',tx(pg,'main .nav')); bye(ctx,pg,'24 day turns')
     # 2.2.1/3.0: 一句话改安排 is inside 换一件 → 整理, and waits for a relay that keeps the order
-    ctx,pg,rl=at(11,DAY(done=(1,)),[NIGHT]); go(pg,1500); pg.click('#next'); go(pg,300); pg.click('#swap-tidy'); go(pg,200); ok(pg.locator('#ai-bar').count()==0,'old relay: not offered in 整理',tx(pg,'#swap'))
-    rl.sleep={'ok':False,'why':'none'}; pg.goto(BASE); go(pg,1500); go(pg,1500); pg.click('#next'); go(pg,300); pg.click('#swap-tidy'); go(pg,200); ok(pg.locator('#ai-text').count()==1,'new relay: offered in 整理'); bye(ctx,pg,'24 relay')
+    ctx,pg,rl=at(11,DAY(done=(1,)),[NIGHT]); go(pg,1500); pg.click('#wheel-mid'); go(pg,300); pg.click('#swap-tidy'); go(pg,200); ok(pg.locator('#ai-bar').count()==0,'old relay: not offered in 整理',tx(pg,'#swap'))
+    rl.sleep={'ok':False,'why':'none'}; pg.goto(BASE); go(pg,1500); go(pg,1500); pg.click('#wheel-mid'); go(pg,300); pg.click('#swap-tidy'); go(pg,200); ok(pg.locator('#ai-text').count()==1,'new relay: offered in 整理'); bye(ctx,pg,'24 relay')
     # the morning is over once he has studied: 起床流程 is asked about, not offered at noon
-    ctx,pg,rl=at(11.9,DAY(),[NIGHT,('misc',8.2,10.4),('course',10.4,11.6),('fun',11.6,None)]); ok('起床流程' not in tx(pg,'#next') and '起床流程' in tx(pg,'#passed'),'after studying the morning routine is not next',(tx(pg,'#passed'),tx(pg,'#next')))
-    pg.click('#passed-no'); go(pg,300); ok('起床流程' in tx(pg,'#next') and not any(r['done'] for r in rl.rows),'kept: in next list, still not next'); bye(ctx,pg,'24 morning over')
-    ctx,pg,rl=at(12,DAY(),[('sleep',-0.2,8.2),('misc',8.2,10.4),('course',10.4,11.6),('fun',11.6,None)]); ok('起床流程' not in tx(pg,'#next') and '起床流程' not in tx(pg,'#passed'),'at 12:00 morning routine is past and not asked',(tx(pg,'#passed'),tx(pg,'#next'))); bye(ctx,pg,'24 morning past')
-    ctx,pg,rl=at(9,DAY(),[NIGHT,('misc',8.2,None)]); ok('起床流程' in tx(pg,'#hero')+tx(pg,'#next') and pg.locator('#passed').count()==0,'in the morning it is there as before',tx(pg,'main')); bye(ctx,pg,'24 morning')
+    ctx,pg,rl=at(11.9,DAY(),[NIGHT,('misc',8.2,10.4),('course',10.4,11.6),('fun',11.6,None)]); ok('起床流程' not in tx(pg,'.app')+rest(pg) and not any(r['done'] for r in rl.rows),'after studying the morning routine is neither next nor asked about',rest(pg)); pg.click('#wheel-mid'); go(pg,300); pg.click('#swap-tidy'); go(pg,200); ok('起床流程' in tx(pg,'#swap'),'整理 still has it',tx(pg,'#swap')); bye(ctx,pg,'24 morning over')
+    ctx,pg,rl=at(12,DAY(),[('sleep',-0.2,8.2),('misc',8.2,10.4),('course',10.4,11.6),('fun',11.6,None)]); ok('起床流程' not in rest(pg) and '起床流程' not in rest(pg),'at 12:00 morning routine is past and not asked',(rest(pg),rest(pg))); bye(ctx,pg,'24 morning past')
+    ctx,pg,rl=at(9,DAY(),[NIGHT,('misc',8.2,None)]); ok('起床流程' in tx(pg,'#hero')+rest(pg) and '做了吗' not in tx(pg,'.app'),'in the morning it is there as before',tx(pg,'main')); bye(ctx,pg,'24 morning')
     # 2.2.2/3.0: a sentence typed in 整理 but not sent is not lost to a new version; once it is gone the update comes
     ctx,pg,rl=at(11,DAY(done=(1,)),[NIGHT],pre={'tt.relayorder':'1'},init="Object.defineProperty(document,'hidden',{configurable:true,get:()=>window.__h===true});"); src=open(os.path.join(os.getcwd(),'index.html'),encoding='utf-8').read(); src=re.sub(r"APP_VERSION='[^']+'","APP_VERSION='9'",src,count=1)
     pg.route(lambda u:'127.0.0.1' in u and 'icon' not in u and 'manifest' not in u,lambda rt:rt.fulfill(body=src,content_type='text/html; charset=utf-8')); back="window.__h=true;document.dispatchEvent(new Event('visibilitychange'));window.__h=false;document.dispatchEvent(new Event('visibilitychange'))"; is9=lambda: "APP_VERSION='9'" in pg.content()
-    pg.click('#next'); go(pg,300); pg.click('#swap-tidy'); go(pg,200)
+    pg.click('#wheel-mid'); go(pg,300); pg.click('#swap-tidy'); go(pg,200)
     pg.fill('#ai-text','晚饭晚点'); pg.evaluate("document.activeElement.blur()"); pg.locator('#overlay .scrim').click(position={'x':5,'y':5}); go(pg,300)
     go(pg,65000); pg.evaluate(back); go(pg,1500); ok(not is9(),'typed, not sent: no reload even after closing sheet')
-    pg.click('#next'); go(pg,300); pg.click('#swap-tidy'); go(pg,200); ok(pg.input_value('#ai-text')=='晚饭晚点','draft preserved')
+    pg.click('#wheel-mid'); go(pg,300); pg.click('#swap-tidy'); go(pg,200); ok(pg.input_value('#ai-text')=='晚饭晚点','draft preserved')
     pg.press('#ai-text','Enter'); go(pg,1500); pg.locator('#overlay .scrim').click(position={'x':5,'y':5}); go(pg,300)
     pg.evaluate(back); go(pg,1500); ok(not is9(),'sent: the answer and 撤销 stay')
-    pg.click('#next'); go(pg,300); pg.click('#swap-tidy'); go(pg,200); ok(pg.locator('#ai-undo').count()==1,'answer visible in 整理',tx(pg,'#ai-res'))
+    pg.click('#wheel-mid'); go(pg,300); pg.click('#swap-tidy'); go(pg,200); ok(pg.locator('#ai-undo').count()==1,'answer visible in 整理',tx(pg,'#ai-res'))
     pg.click('#ai-ok'); pg.locator('#overlay .scrim').click(position={'x':5,'y':5}); pg.evaluate("document.activeElement&&document.activeElement.blur()"); go(pg,1500); pg.wait_for_timeout(500); ok(is9(),'answer closed: the new version comes'); bye(ctx,pg,'24 draft')
     # small phone, dark
     ctx,pg,rl=at(12.8,DAY(GP,done=(1,2,3)),[NIGHT,('life',11.8,None)],size=(320,640)); ok(pg.evaluate("document.documentElement.scrollWidth<=innerWidth"),'320 px: nothing sticks out'); bye(ctx,pg,'24 small')
@@ -1112,7 +1109,7 @@ with sync_playwright() as p:
         os.makedirs(os.path.join(tmp,'tank'),exist_ok=True); tk=lambda t: open(os.path.join(tmp,'tank','index.html'),'w').write(t); g="fetch('tank/index.html?embed=1').then(r=>r.text())"; tk('one'); pg.evaluate(g); pg.wait_for_timeout(1300); tk('two!'); pg.evaluate(g); pg.wait_for_timeout(4500)
         ok(n[0]==1 and pg.evaluate(g.replace("embed=1'","embed=1',{cache:'no-cache'}"))=='two!','a new tank does not reload the page '+sw,n)
         # not under his fingers: a sheet that is open waits, closing it is the moment
-        put('C'); pg.click('#next') if pg.locator('#next').count() else (pg.click('.tabs button:nth-child(2)'), pg.wait_for_timeout(150), pg.locator('.row.gap').first.click()); pg.wait_for_timeout(500); busy=pg.locator('#overlay .sheet').count()>0; pg.evaluate("Date.now=(f=>()=>f()+61000)(Date.now)")
+        put('C'); pg.click('#wheel-mid') if pg.locator('#wheel-mid').count() else (review(pg), pg.wait_for_timeout(150), pg.locator('.row.gap').first.click()); pg.wait_for_timeout(500); busy=pg.locator('#overlay .sheet').count()>0; pg.evaluate("Date.now=(f=>()=>f()+61000)(Date.now)")
         sleepwake(pg); pg.wait_for_timeout(2500); ok(not busy or ver(pg)=='B','an open sheet is not taken away '+sw,(busy,ver(pg))); ctx.close()
     srv.shutdown(); shutil.rmtree(tmp)
 
@@ -1135,12 +1132,12 @@ with sync_playwright() as p:
     pg.click('#go-next'); ok(tank_until(pg,lambda t:t['study']),'ended: counted'); pg.click('#just-undo'); ok(tank_until(pg,lambda t:not t['study'] and t['wake']),'撤销 takes it back in the tank too')
     pg.clock.run_for(1000); pg.click('#go-next'); ok(tank_until(pg,lambda t:t['study']),'ended again: counted again'); bye(ctx,pg,'26 day')
     # the phone is locked right after 睡觉: it waits in line and is counted for the evening it was pressed
-    ctx,pg,rl=at(23.5,ORD((1,2,3,4)),[NT,('life',18,None)],tank=True,init=HID); tank_until(pg,lambda t:t['study'])
-    pg.click('#next'); go(pg,300); pg.evaluate("[...document.querySelectorAll('#swap-temp button')].find(b=>/睡觉/.test(b.innerText)).click();window.__h=true;document.dispatchEvent(new Event('visibilitychange'))"); pg.wait_for_timeout(500)
+    ctx,pg,rl=at(23.5,ORD((1,2,3,4)),[NT,('life',21.5,None)],tank=True,init=HID); tank_until(pg,lambda t:t['study'])
+    pg.click('#wheel-mid'); go(pg,300); pg.evaluate("[...document.querySelectorAll('#swap-temp button')].find(b=>/睡觉/.test(b.innerText)).click();window.__h=true;document.dispatchEvent(new Event('visibilitychange'))"); pg.wait_for_timeout(500)
     x=pg.evaluate(SV); ok(pg.locator('#tank iframe').count()==0 and x['q'] and x['q'][0]['k']=='sleep','locked: the tank stops, 睡觉 waits',x)
     pg.evaluate("window.__h=false;document.dispatchEvent(new Event('visibilitychange'))"); ok(tank_until(pg,lambda t:t['sleep']),'back: counted'); bye(ctx,pg,'26 night')
     # a nap puts the light out while it lasts and is not the night
-    ctx,pg,rl=at(18.5,ORD((1,2)),[NT,('life',8.2,18.4)],tank=True); tank_until(pg,lambda t:t['study']); pg.click('#next'); go(pg,300); pick_swap(pg,'睡觉'); ok(tank_until(pg,lambda t:t['sleep']),'nap: light out')
+    ctx,pg,rl=at(18.5,ORD((1,2)),[NT,('life',8.2,18.4)],tank=True); tank_until(pg,lambda t:t['study']); pg.click('#wheel-mid'); go(pg,300); pick_swap(pg,'睡觉'); ok(tank_until(pg,lambda t:t['sleep']),'nap: light out')
     pg.clock.run_for(40*60000); pg.wait_for_timeout(300); pg.click('#go-next'); ok(tank_until(pg,lambda t:not t['sleep'] and t['study'] and t['wake']),'up after 40 minutes: not the night, the rest is kept'); bye(ctx,pg,'26 nap')
     # off in 设置; not there without a plan; a tank that cannot be loaded leaves the page as it was
     ctx,pg,rl=at(13.6,ORD((1,)),[NT],tank=True); gosetup(pg); go(pg,300); pg.click('#tank-switch'); gonow(pg); go(pg,300)
@@ -1164,10 +1161,10 @@ with sync_playwright() as p:
     F4N=('sleep',-0.2,8.2)
     # scenario 1: 18:34 after ending 娱乐 at 18:33 -> 晚饭, no 午饭/起床流程, next starts with GBA1 看懂总结, 0 writes
     ctx,pg,rl=at(18+34/60,F4(),[F4N,('fun',18,18+33/60)])
-    ok(go_label(pg)=='开始 晚饭' and '午饭' not in tx(pg,'main') and '起床流程' not in tx(pg,'main') and tx(pg,'#next').startswith('接下来 GBA1 看懂总结') and marks(rl)==[],'27 s1 18:34 dinner only',(go_label(pg),tx(pg,'main'),marks(rl))); bye(ctx,pg,'27 s1')
+    ok(go_label(pg)=='开始 晚饭' and '午饭' not in tx(pg,'main') and '起床流程' not in tx(pg,'main') and rest(pg).startswith('GBA1 看懂总结') and marks(rl)==[],'27 s1 18:34 dinner only',(go_label(pg),tx(pg,'main'),marks(rl))); bye(ctx,pg,'27 s1')
     # scenario 3: 18:34 pick 做饭吃饭 from 换一件 -> matches 晚饭, ends ticks 晚饭 not 午饭, next GBA1 看懂总结
     ctx,pg,rl=at(18+34/60,F4(),[F4N,('fun',18,18+33/60)])
-    pg.click('#next'); go(pg,300); pick_swap(pg,'做饭吃饭'); go(pg)
+    pg.click('#wheel-mid'); go(pg,300); pick_swap(pg,'做饭吃饭'); go(pg)
     ok(tx(pg,'#now-name')=='晚饭' and go_label(pg)=='结束 晚饭','27 s3 matched dinner',tx(pg,'#hero'))
     pg.clock.run_for(5*60000); go(pg); pg.click('#go-next'); go(pg)
     ok(marks(rl)==[('7',True,False)] and go_label(pg)=='开始 GBA1 看懂总结','27 s3 ticks dinner only',(marks(rl),go_label(pg))); bye(ctx,pg,'27 s3')
@@ -1193,22 +1190,22 @@ with sync_playwright() as p:
     ok(marks(rl)==[('3',True,False)] and go_label(pg)=='开始 晚饭','27 s8 an hour of late lunch is not dinner',(marks(rl),go_label(pg))); bye(ctx,pg,'27 s8b')
     # tomorrow's rows are already in the plan: its morning and lunch do not come before what is left of today
     ctx,pg,rl=at(18+34/60,F4()+[seq(9,'起床流程',32.5),seq('a','午饭',35.8,'生活','约 1 小时')],[F4N,('fun',18,18+33/60)])
-    ok(go_label(pg)=='开始 晚饭' and tx(pg,'#next').startswith('接下来 GBA1 看懂总结'),'27 tomorrow does not come before today',(go_label(pg),tx(pg,'#next'))); bye(ctx,pg,'27 tomorrow')
+    ok(go_label(pg)=='开始 晚饭' and rest(pg).startswith('GBA1 看懂总结'),'27 tomorrow does not come before today',(go_label(pg),rest(pg))); bye(ctx,pg,'27 tomorrow')
     ctx,pg,rl=at(20,F4(done=(1,2,3,4,5,6,7))+[seq(9,'起床流程',32.5),seq('a','午饭',35.8,'生活','约 1 小时')],[F4N,('fun',19,19.9)])
     ok(go_label(pg)=='开始 洗澡' and '起床流程' not in tx(pg,'main') and '午饭' not in tx(pg,'main'),'27 all done today: still not tomorrow',(go_label(pg),tx(pg,'main'))); bye(ctx,pg,'27 tomorrow b')
     # 饭后散步 is a walk, not a meal: dinner is still offered
     ctx,pg,rl=at(18+5/60,F4()+[seq(9,'饭后散步',19,'应做','约 20 分钟')],[F4N,('fun',17,18)])
-    ok(go_label(pg)=='开始 晚饭' and '饭后散步' in tx(pg,'#next'),'27 a walk after dinner is not a meal',(go_label(pg),tx(pg,'#next'))); bye(ctx,pg,'27 walk')
+    ok(go_label(pg)=='开始 晚饭' and '饭后散步' in rest(pg),'27 a walk after dinner is not a meal',(go_label(pg),rest(pg))); bye(ctx,pg,'27 walk')
     # 3.0.1: a meal at its hour comes before what is left: he is not asked whether the rest is done
     ctx,pg,rl=at(18+34/60,F4(),[F4N,('fun',18,18+33/60)]); pg.click('#go-next'); go(pg); pg.clock.run_for(40*60000); go(pg)
-    ok(tx(pg,'#now-name')=='晚饭' and pg.locator('#passed').count()==0 and marks(rl)==[],'27 at dinner: the rest is not asked about',(tx(pg,'#passed'),marks(rl))); bye(ctx,pg,'27 dinner ask')
+    ok(tx(pg,'#now-name')=='晚饭' and '做了吗' not in tx(pg,'.app') and marks(rl)==[],'27 at dinner: the rest is not asked about',(rest(pg),marks(rl))); bye(ctx,pg,'27 dinner ask')
     # scenario 11: dinner undone at 21:59, 22:01, 23:01
     ctx,pg,rl=at(21+59/60,F4(),[F4N]); ok(go_label(pg)=='开始 晚饭','27 s11 21:59 dinner',go_label(pg)); bye(ctx,pg,'27 s11a')
     ctx,pg,rl=at(22+1/60,F4(),[F4N]); ok(go_label(pg)=='开始 GBA1 看懂总结' and '晚饭' not in tx(pg,'main'),'27 s11 22:01 past dinner',(go_label(pg),tx(pg,'main'))); bye(ctx,pg,'27 s11b')
     ctx,pg,rl=at(23+1/60,F4(),[F4N]); ok(go_label(pg)=='开始 洗澡','27 s11 23:01 bedtime',go_label(pg)); bye(ctx,pg,'27 s11c')
     # scenario 13: 整理 shows past items in 今天处理过的 as 过点了 with 做了 button + undo
     ctx,pg,rl=at(18+34/60,F4(),[F4N,('fun',18,18+33/60)])
-    pg.click('#next'); go(pg,300); pg.click('#swap-tidy'); go(pg,200)
+    pg.click('#wheel-mid'); go(pg,300); pg.click('#swap-tidy'); go(pg,200)
     did_t=tx(pg,'#swap-did')
     ok('午饭' in did_t and '起床流程' in did_t and '过点了' in did_t and marks(rl)==[],'27 s13 tidy shows past items without writing',(did_t,marks(rl)))
     pg.locator('#swap-did .tidy-item',has_text='午饭').locator('button',has_text='做了').click(); go(pg)
@@ -1218,7 +1215,7 @@ with sync_playwright() as p:
     # scenario 16: late wake 03:00-12:20, at 12:25 offers 起床流程 and next is 午饭
     LATE=('sleep',3,12+20/60)
     ctx,pg,rl=at(12+25/60,F4(),[LATE])
-    ok(go_label(pg)=='开始 起床流程' and tx(pg,'#next').startswith('接下来 午饭'),'27 s16 late wake 12:25 morning then lunch',(go_label(pg),tx(pg,'#next'))); bye(ctx,pg,'27 s16')
+    ok(go_label(pg)=='开始 起床流程' and rest(pg).startswith('午饭'),'27 s16 late wake 12:25 morning then lunch',(go_label(pg),rest(pg))); bye(ctx,pg,'27 s16')
     # scenario 17: late wake, 起床流程 done, at 12:50 offers 午饭
     ctx,pg,rl=at(12+50/60,F4(done=(1,)),[LATE])
     ok(go_label(pg)=='开始 午饭','27 s17 late wake 12:50 lunch',go_label(pg)); bye(ctx,pg,'27 s17')

@@ -1367,7 +1367,7 @@ function catchHero(r,now){
   function paint(){
     var t=ended.t,p=t?(t-r.s)/len*100:100;
     big.textContent=t?hm(t):'现在';inp.value=hm(t||now);
-    hint.textContent=t?day(t)+(day(t)?'，':'')+'一共 '+lateText(t-r.s):'往左拖到结束的时间';
+    hint.textContent=t?(day(t)?day(t).trim()+'，':'')+'一共 '+lateText(t-r.s):'往左拖到结束的时间';
     txt.textContent=t?hm(t)+' 结束':'刚刚结束';
     span.style.left='-14px';span.style.width='calc('+p.toFixed(2)+'% + 14px)';knob.style.left=p.toFixed(2)+'%';
     track.setAttribute('aria-valuenow',String(Math.round(((t||now)-r.s)/6e4)));track.setAttribute('aria-valuetext',t?hm(t):'现在');
@@ -2663,7 +2663,7 @@ function tempItems(r){
 function wheelRow(now){if(!stageOn())return null;var r=running(),w=wheelList(now,r),hit=null;w.all.forEach(function(x,i){if(x.id===whKey&&(whKey||i===w.home))hit=x;});return hit&&hit.row||null;}
 function stageHero(now,r){
   if(whKey&&now-whAt>2*6e4)whKey='';
-  var w=wheelList(now,r),n=w.home,STEP=52,roll=el('div',{class:'roll'}),box=el('div',{class:'wheel',id:'wheel',role:'group',tabindex:'0','aria-label':'上下拨，换一件事'},roll),h=el('section',{class:'stagehero'+(r?' live':' idle'),id:'hero'},box),btn=null;
+  var w=wheelList(now,r),n=w.home,STEP=52,roll=el('div',{class:'roll'}),box=el('div',{class:'wheel',id:'wheel',role:'group',tabindex:'0','aria-label':'上下拨，换一件事'+(w.all[w.home+1]?'。后面是 '+w.all.slice(w.home+1).map(function(x){return x.name;}).join('、'):'')},roll),h=el('section',{class:'stagehero'+(r?' live':' idle'),id:'hero'},box),btn=null;
   w.all.forEach(function(x,i){if(whKey&&x.id===whKey)n=i;});if(n===w.home)whKey='';
   function go(i){i=Math.max(0,Math.min(w.all.length-1,i));if(i===n)return false;n=i;whKey=i===w.home?'':w.all[i].id;whAt=Date.now();haptic();paint();return true;}
   function side(x,d){return el('button',{class:'ws',type:'button',tabindex:'-1','data-d':String(d),text:x?x.name:'','aria-label':x?'换到 '+x.name:null,'aria-hidden':x?null:'true'});}
@@ -3520,7 +3520,7 @@ function tankSync(now){
   if(tk.begun!==null&&key&&key!==tk.begun&&tankMust(row)){tk.water=true;go=true;}
   tk.begun=key;
   tankStill();
-  if(q.length||go)tk.off=now+13000;
+  if(q.length||go){tk.off=now+13000;tk.fail=tk.redo=0;}
   tankPlay();
 }
 function tankStill(){
