@@ -215,7 +215,7 @@ button.row:active{background:var(--fill)}
 .row .what{flex:1;min-width:0;overflow-wrap:anywhere}
 .row .what small{display:block;font-size:0.7647rem;color:var(--mute);font-variant-numeric:tabular-nums}
 .row .what small.meta{display:flex;flex-wrap:wrap;column-gap:12px}
-.row .what small.meta span{white-space:nowrap}
+.row .what small.meta span{white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .row .len{font-size:0.8824rem;color:var(--mute);font-variant-numeric:tabular-nums;flex:none}
 .row.gap .what{color:var(--mute)}
 .row.gap .len{color:var(--ink);font-weight:600}
@@ -1527,7 +1527,7 @@ function catchHero(r,now){
     whoRow(r.k,on?(isBed(on)?'shower':slotIcon(on.name)):null,nm+'几点结束的？',day(r.s)+hm(r.s)+' 开始，到现在 '+lateText(len)),
     when,hint,track,el('div',{class:'ends','aria-hidden':'true'},el('span',{text:hm(r.s)}),el('span',{text:'现在 '+hm(now)})),
     el('div',{class:'cta'},go),
-    el('div',{class:'outs'},stageOn()&&!isSleep(r.k)?el('button',{class:'btn sm bare still',type:'button',id:'catch-say',text:'做了好几件，写一句',onclick:function(){openFill([{s:r.s,e:Date.now(),run:r.id}]);}}):null,
+    el('div',{class:'outs'},stageOn()&&!isSleep(r.k)?el('button',{class:'btn sm bare still',type:'button',id:'catch-say',text:'做了好几件，写一句',onclick:function(){openFill([{s:r.s,e:Date.now(),run:r.id,said:ended&&ended.said}]);}}):null,
     el('button',{class:'btn sm bare still',type:'button',id:'catch-keep',text:own?'还在'+nm:'还在做',onclick:function(){try{localStorage.setItem(KEEP_KEY,JSON.stringify({id:r.id,t:Date.now()}));}catch(x){}ended=null;render();}})));
 }
 /* One sentence to the relay ("我刚起床，后面往后挪"); the relay asks an AI to move the rest of the day and answers
@@ -2931,7 +2931,7 @@ function stageLine(now,r){
   if(show.length){
     var sum=show.reduce(function(t,g){return t+g.e-g.s;},0),one=show.length===1;
     box.appendChild(el('button',{class:'ln gap',type:'button',id:'line-gap',onclick:function(){openFill(show);}},
-      el('span',{class:'what',text:odd?'有 '+show.length+' 段要你看一眼':wt?'写的'+(one?'那句':' '+show.length+' 句')+'还没分段':one?'有 '+lateText(sum)+'没记':show.length+' 段没记，共 '+lateText(sum)}),el('span',{class:'act',text:odd?'看一眼':wt?'看':'补上'})));
+      el('span',{class:'what',text:odd?'有 '+show.length+' 段要你看一眼':wt?'写的'+(one?'那句':' '+show.length+' 句')+(show.every(function(g){return withSaid(g).ed;})?'分好了，等你看':'还没分段'):one?'有 '+lateText(sum)+'没记':show.length+' 段没记，共 '+lateText(sum)}),el('span',{class:'act',text:odd?'看一眼':wt?'看':'补上'})));
   }
   for(i=0;i<x.name.length;i++)len+=x.name.charCodeAt(i)>255?1:.56;
   if(x.t){c=el('span',{class:'clock',id:'clock'});paintClock(c,now-x.t);}
@@ -3173,24 +3173,32 @@ function gapsDue(now){
   return dayGaps(now).filter(function(g){
     var c=0;l.forEach(function(o){c+=Math.max(0,Math.min(g.e,o.e)-Math.max(g.s,o.s));});
     return g.e-g.s>=GAP_MIN&&(!c||g.e-g.s-c>=36e5);
-  }).slice(-3);
+  }).map(saidRest).filter(function(g){return g.e-g.s>=GAP_MIN;}).slice(-3);
 }
 function askGap(){
   var now=Date.now(),j=just&&just.mood&&entryOf(just.id);if(!quiet()||view!=='now'||sheetShown||closing||document.hidden||j&&now-j.e<5*6e4)return;
-  if(askSaid(now)||now-gapAt<10*6e4)return;                                                    /* what is left waits for the next time */
+  if(askSaid(now)||now-gapAt<10*6e4)return;                                      /* what is left waits for the next time */
   var l=gapsDue(now);if(!l.length)return;
   var m=readMap(GAPASK_KEY);l.forEach(function(g){m[g.s]={t:now,s:g.s,e:g.e};});saveMap(GAPASK_KEY,m);
   gapAt=now;openFill(l);
 }
 /* ---- a sentence that waits ----
-   Kept from the moment he sends it until its pieces are on the screen: start -> {s,e,x: his words,t}. It is never a record by itself */
+   start -> {s,e,x: his words,t,seen,ed}. Kept from the moment he sends it until he says what it became, picks a kind, writes another one, or
+   the stretch is filled some other way. `seen`: its pieces (ed) have been put to him once; from then on they wait on the front page. It is never a record by itself */
 var SAID_KEY='tt.said',saidAt=0;
-function saidDrop(a,b){var m=readMap(SAID_KEY);Object.keys(m).forEach(function(k){if(m[k].s<b&&m[k].e>a)delete m[k];});saveMap(SAID_KEY,m);}
-/* the stretch as his words cover it, when some are waiting for it: the longest part that nothing has been recorded in since */
+/* takes out what waits for a..b, and gives it back so it can be put back */
+function saidDrop(a,b){var m=readMap(SAID_KEY),out={};Object.keys(m).forEach(function(k){if(m[k].s<b&&m[k].e>a){out[k]=m[k];delete m[k];}});saveMap(SAID_KEY,m);return out;}
+function saidSeen(g,l){var m=readMap(SAID_KEY);Object.keys(m).forEach(function(k){if(m[k].s<g.e&&m[k].e>g.s){m[k].seen=1;m[k].ed=l&&l.length?l:null;}});saveMap(SAID_KEY,m);}
+function saidIn(g){var m=readMap(SAID_KEY);return Object.keys(m).map(function(k){return m[k];}).filter(function(x){return x.s<g.e&&x.e>g.s;});}
+/* the stretch as his words cover it, when some are waiting for it */
 function withSaid(g){
-  var m=readMap(SAID_KEY),p=Object.keys(m).map(function(k){return m[k];}).filter(function(x){return x.s<g.e&&x.e>g.s;})[0];
-  return p?{s:Math.max(g.s,p.s),e:Math.min(g.e,p.e),said:p.x}:g;
+  var p=saidIn(g)[0];if(!p)return g;
+  var o={s:Math.max(g.s,p.s),e:Math.min(g.e,p.e),said:p.x};if(p.ed&&p.ed.every(function(x){return x.s>=o.s&&x.e<=o.e&&!itemOf(x.k).gone;}))o.ed=p.ed;
+  return o;
 }
+/* what is left to ask about beside them */
+function saidRest(g){var a=g.s,b=g.e;saidIn(g).forEach(function(p){if(p.s-a>b-p.e)b=Math.min(b,p.s);else a=Math.max(a,p.e);});return a===g.s&&b===g.e?g:{s:a,e:b};}
+/* the longest part that nothing has been recorded in since */
 function saidFree(p,now){
   var at=p.s,best=null;function put(b){if(b-at>=5*6e4&&(!best||b-at>best.e-best.s))best={s:at,e:b,said:p.x};}
   entries.forEach(function(e){var en=endOf(e,now);if(en<=at||e.s>=p.e)return;put(Math.min(e.s,p.e));at=Math.max(at,en);});if(at<p.e)put(p.e);
@@ -3203,7 +3211,7 @@ function readSaid(g,text,then){
   setTimeout(function(){end(null);},2e4);
   planCall(sync.url,{op:'ai',fill:{s:g.s,e:g.e,text:text,items:its.map(function(i){return i.name;})}}).then(function(r){
     if(!r||!r.ok||!Array.isArray(r.list)){end(null);return;}
-    var at=g.s,l=[];r.list.forEach(function(x){if(!x)return;var s=Math.max(at,+x.s||0),e=Math.min(g.e,+x.e||0),it=its[x.i];if(!it||e-s<6e4)return;at=e;l.push({s:s,e:e,k:it.id,n:String(x.n||it.name).slice(0,20),sure:x.sure===true});});
+    var at=g.s,l=[];r.list.slice(0,12).forEach(function(x){if(!x)return;var s=Math.max(at,+x.s||0),e=Math.min(g.e,+x.e||0),it=its[x.i];if(!it||e-s<6e4)return;at=e;l.push({s:s,e:e,k:it.id,n:String(x.n||it.name).slice(0,20),sure:x.sure===true});});
     end(l);
   }).catch(function(){end(null);});
 }
@@ -3211,7 +3219,7 @@ function readSaid(g,text,then){
 function askSaid(now){
   var m=readMap(SAID_KEY),r=running(),l=[],left;
   if(!Object.keys(m).length||r&&(isSleep(r.k)||itemOf(r.k).group==='学习')||now-saidAt<3*6e4||navigator.onLine===false)return false;
-  Object.keys(m).sort().forEach(function(k){var g=saidFree(m[k],now);if(g)l.push(g);else delete m[k];});saveMap(SAID_KEY,m);
+  Object.keys(m).sort().forEach(function(k){var g=saidFree(m[k],now);if(!g)delete m[k];else if(!m[k].seen)l.push(g);});saveMap(SAID_KEY,m);
   l=l.slice(0,3);left=l.length;if(!left)return false;
   saidAt=now;
   l.forEach(function(g){readSaid(g,g.said,function(x){
@@ -3224,8 +3232,8 @@ function askSaid(now){
 }
 /* ---- the sheet ---- */
 var filling=null,SAID_NONE='没听出做了什么，换个说法，或者从下面点一个';
-function openFill(list){if(closing)return;filling={list:list.map(function(g){return g.said||g.run||g.clash?g:withSaid(g);}),i:0,ids:[],keys:[],was:entries.map(plain)};fillLoad();renderSheet();}
-function fillLoad(){var f=filling,g=f.list[f.i];f.ed=g.ed||null;f.err=g.err||'';f.said=g.said||'';f.wait=false;if(g.read)saidDrop(g.s,g.e);}
+function openFill(list){if(closing)return;filling={list:list.map(function(g){return g.said||g.run||g.clash?g:withSaid(g);}),i:0,ids:[],keys:[],words:{},was:entries.map(plain)};fillLoad();renderSheet();}
+function fillLoad(){var f=filling,g=f.list[f.i];f.ed=g.ed||null;f.err=g.err||'';f.said=g.said||'';f.wait=false;if(g.read)saidSeen(g,g.ed);}
 function fillSay(g,text,on){
   var f=filling,m;f.said=text;f.err='';
   function keepWords(){m=readMap(SAID_KEY);m[g.s]={s:g.s,e:g.e,x:text,t:Date.now()};saveMap(SAID_KEY,m);f.keys.push(g.s);m=readMap(GAPASK_KEY);m[g.s]={t:Date.now(),s:g.s,e:g.e};saveMap(GAPASK_KEY,m);}
@@ -3233,12 +3241,12 @@ function fillSay(g,text,on){
     var run=g.run&&entryOf(g.run);if(run&&run.e==null){snapshot(true);entries=entries.filter(function(e){return e!==run;});f.cut=1;lastSw=null;setBegun('');persist();keepWords();}
     f.kept=(f.kept||0)+1;saidAt=Date.now();haptic();on();
   }
-  saidDrop(g.s,g.e);if(!g.run)keepWords();                                       /* closed while it is being read: his words are still there */
+  saidDrop(g.s,g.e);if(!g.run)keepWords();else if(ended)ended.said=text;                                       /* closed while it is being read: his words are still there */
   if(!sync.url||navigator.onLine===false){later();return;}
   f.wait=true;refreshSheet();
   readSaid(g,text,function(l){
     if(filling!==f||f.list[f.i]!==g||!f.wait)return;f.wait=false;if(!l){later();return;}
-    saidDrop(g.s,g.e);if(l.length)f.ed=l;else f.err=SAID_NONE;refreshSheet();
+    saidSeen(g,l);if(l.length)f.ed=l;else f.err=SAID_NONE;refreshSheet();
   });
 }
 function fillSheet(){
@@ -3251,7 +3259,7 @@ function fillSheet(){
       toast(ids.length?'补好了 '+ids.length+' 段'+(kept?'，'+kept:''):kept,!ids.length&&!f.cut?null:{label:'撤销',fn:function(){
         entries=f.cut?f.was.map(function(x){return cleanEntry(x);}).filter(Boolean):entries.filter(function(e){return ids.indexOf(e.id)<0;});persist();
         [SRC_KEY,DID_KEY].forEach(function(k){var m=readMap(k);ids.forEach(function(i){delete m[i];});saveMap(k,m);});
-        if(f.cut){var m=readMap(SAID_KEY);f.keys.forEach(function(k){delete m[k];});saveMap(SAID_KEY,m);}
+        var m=readMap(SAID_KEY);if(f.cut)f.keys.forEach(function(k){delete m[k];});else Object.keys(f.words).forEach(function(k){m[k]=f.words[k];m[k].seen=1;});saveMap(SAID_KEY,m);
         render();}});
       setTimeout(offerKnock,5000);});                                            /* after its 撤销 has gone */
   }
@@ -3263,7 +3271,7 @@ function fillSheet(){
     if(z&&z.e===g.e&&now-g.e<10*6e4&&(run||!entries.some(function(e){return endOf(e,now)>g.e;})))z.e=now;   /* he has been writing since */
     var by={};
     l.forEach(function(x){var id=uid()+f.ids.length,o={id:id,k:x.k,s:x.s,e:x.e};if(x.n&&x.n!==itemOf(x.k).name)o.n=x.n;entries.push(o);f.ids.push(id);if(o.n)nameDid(id,x.n);(by[x.how]=by[x.how]||[]).push(id);});
-    saidDrop(g.s,g.e);persist();Object.keys(by).forEach(function(h){srcSet(by[h],h);});haptic();on();
+    var was=saidDrop(g.s,g.e);Object.keys(was).forEach(function(k){f.words[k]=was[k];});persist();Object.keys(by).forEach(function(h){srcSet(by[h],h);});haptic();on();
   }
   function put(it,how){keep([{s:g.s,e:g.e,k:it.id,how:how||'b'}]);}
   var dk=dkey(g.s),td=dkey(Date.now()),day=dk===td?'':dk===addDays(td,-1)?'昨天 ':parts(dk)[1]+' 月 '+parts(dk)[2]+' 日 ',cnt=n>1?'第 '+(f.i+1)+' 段，一共 '+n+' 段':'',gs=g.clash||g.run?null:guess(g);
@@ -3457,8 +3465,8 @@ function viewReview(now){
     }
     function gapRow(s,e){
       if(e-s<5*60000)return;
-      var g={s:s,e:e},wt=stageOn()?withSaid(g).said:'',gs=stageOn()&&!wt&&now-e<3*864e5?guess(g):null,seen=gs?'':phoneSaw(g);if(gs)inf++;else open++;
-      line('gap'+(gs?' inf':''),s,e,e-s,el('span',{class:'what',style:gs?'--c:'+colorOf(gs.k):null},el('span',null,gs?'多半是'+itemOf(gs.k).name:'未记录',gs||wt?el('span',{class:'tagx',text:gs?'推断':'待分段'}):null),
+      var g={s:s,e:e},wg=stageOn()?withSaid(g):g,wt=wg.said||'',gs=stageOn()&&!wt&&now-e<3*864e5?guess(g):null,seen=gs?'':phoneSaw(g);if(gs)inf++;else open++;
+      line('gap'+(gs?' inf':''),s,e,e-s,el('span',{class:'what',style:gs?'--c:'+colorOf(gs.k):null},el('span',null,gs?'多半是'+itemOf(gs.k).name:'未记录',gs||wt?el('span',{class:'tagx',text:gs?'推断':wg.ed?'待确认':'待分段'}):null),
         el('small',{class:'meta'},el('span',{text:durShort(e-s)}),wt||gs||seen?el('span',{text:wt?'你写的：'+wt:gs?gs.why:seen}):null)),gs?'确认':wt?'看':'补上',function(){if(stageOn())openFill([g]);else openNew(s,e);});
       if(gs)rows[rows.length-1].style.setProperty('--c',colorOf(gs.k));
     }
