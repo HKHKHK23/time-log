@@ -514,7 +514,10 @@ html.night body{background:#000}
 .ln.did{min-height:44px;color:var(--mute)}.ln.did .dot{background:#6d7b86;border-color:#6d7b86}
 .ln.gap{min-height:44px;color:var(--mute);font-size:.9412rem}
 .ln .act{flex:none;min-width:44px;font-size:.9412rem;font-weight:600;text-align:right;color:var(--ink)}
-.ln.fix .val{color:#fff;font-weight:600}
+/* an appointment: its whole name above, the time and how long until then below */
+.ln.fix{display:grid;grid-template-columns:minmax(0,1fr) auto;row-gap:2px;align-content:center;min-height:62px}
+.ln.fix .val{grid-area:2/1;color:#fff;font-weight:600}
+.ln.fix .act{grid-area:1/2/3/3}
 .ln.more .dot{border-style:dashed}
 .ln.more .val{min-width:0;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ln.more svg{flex:none;width:18px;height:18px;margin-left:-6px;fill:none;stroke:var(--mute);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
