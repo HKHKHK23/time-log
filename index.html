@@ -126,6 +126,7 @@ main.lit{--mute:#58585e;background:radial-gradient(130% 380px at 12% 150px,var(-
 .swap-row:last-child{border-bottom:0}
 .swap-row:active{opacity:.6}
 .swap-row .what{flex:1;min-width:0;overflow-wrap:anywhere}
+.swap-row .about{display:block;color:var(--mute);font-size:.8235rem;line-height:1.35;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .swap-row .val{color:var(--mute);font-size:.8824rem;font-variant-numeric:tabular-nums;flex:none}
 .swap-row.fix .val{color:var(--ink);font-weight:600}
 .tidy-item{padding:10px 0;border-bottom:.5px solid var(--hair);display:flex;flex-direction:column;gap:6px}
@@ -189,6 +190,7 @@ main.lit{--mute:#58585e;background:radial-gradient(130% 380px at 12% 150px,var(-
 .ribbon i{position:absolute;top:0;bottom:0;min-width:3px;clip-path:inset(0 1px 0 0 round 2px)}
 .cover{display:flex;justify-content:space-between;gap:12px;font-size:0.7647rem;color:var(--mute);margin-top:9px;font-variant-numeric:tabular-nums}
 .cover b{color:var(--ink);font-weight:600}
+.cover.week{flex-wrap:wrap;row-gap:4px;margin-top:6px}
 
 h1{font-size:1.8824rem;font-weight:700;letter-spacing:-.02em;padding-top:2px}
 /* a page title with its one action beside it, like an iOS large title with a toolbar button */
@@ -647,7 +649,7 @@ html.night body{background:#000}
 (function(){var r=document.documentElement,f=parseFloat(getComputedStyle(r).fontSize)||17;if(f>24)r.style.fontSize='24px';else if(f<15)r.style.fontSize='15px';})();
 (function(){
 'use strict';
-var APP_VERSION='3.6';
+var APP_VERSION='3.7';
 var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=4,PRE2='tt.v1.pre2';
 /* dark enough that white text on a filled tile stays readable */
 /* each activity colour is a pair: the first is used for marks in charts, the pair makes a gradient on the
@@ -899,7 +901,7 @@ function srcMark(){
   if(m)saveMap(SRC_KEY,m);srcShot();
 }
 function persist(){
-  sortEntries();srcMark();
+  sortEntries();srcMark();usualC.t=0;
   var g=group(entries),now=Date.now(),keys={},changed=[];
   Object.keys(g).forEach(function(k){keys[k]=1;});Object.keys(savedSig).forEach(function(k){keys[k]=1;});
   Object.keys(keys).forEach(function(k){
@@ -1008,6 +1010,17 @@ function keepDays(){
   plan.rows.forEach(function(r){if(!r.s)return;var k=dkey(r.s);(by[k]=by[k]||[]).push({id:r.id,name:r.name,s:r.s,e:r.e,skip:r.skip,done:r.done,lv:r.lv,plan:String(r.plan||'').slice(0,40)});});
   Object.keys(by).forEach(function(k){o[k]=by[k];});Object.keys(o).forEach(function(k){if(k<min)delete o[k];});
   try{localStorage.setItem(DAYS_KEY,JSON.stringify(o));}catch(err){}
+  keepGoals(o);
+}
+/* 3.7: how many things he had set himself each day, and how many got done: day -> {t,n,d}. What he put off for the day is not counted */
+var GOAL_KEY='tt.goal';
+function keepGoals(o){
+  var m=readMap(GOAL_KEY);
+  Object.keys(o).forEach(function(k){
+    var l=o[k].filter(function(r){return !r.skip&&!fixed(r)&&isTask(r);});
+    if(l.length)m[k]={t:dayStart(k),n:l.length,d:l.filter(function(r){return r.done;}).length};else delete m[k];
+  });
+  saveMap(GOAL_KEY,m);
 }
 function knownRows(){var o=planDays(),has={},out=[];plan.rows.forEach(function(r){has[dkey(r.s)]=1;out.push(r);});
   Object.keys(o).forEach(function(k){if(!has[k])out=out.concat(o[k]);});return out.sort(function(a,b){return a.s-b.s;});}
@@ -1465,7 +1478,7 @@ function catchRow(r){
 /* the same, but only when he started that very thing: a likeness is good enough for how long to wait, not for a name or a tick */
 function catchOwn(r){var on=catchRow(r);return on&&begunId()===on.id?on:null;}
 /* how long a thing may run before it is probably forgotten */
-function catchMs(r,on){return on?Math.max(2*36e5,((estMin(on)||60)+90)*6e4):r.k==='gym'?2.5*36e5:4*36e5;}
+function catchMs(r,on){return on?Math.max(2*36e5,((longMin(on)||60)+90)*6e4):r.k==='gym'?2.5*36e5:4*36e5;}
 function catchUp(now){
   var r=running();if(!r||planMode())return null;
   if(just&&just.sw&&!passed(just.sw)&&justValid(now))return null;
@@ -2302,6 +2315,21 @@ function ribbon(a,z,now){
   });
   return bar;
 }
+/* 3.7: the week in two numbers, no verdict. Days with every task done, of the days that had any (today only once it is all done);
+   and how long after getting up the first study began, the middle one of the days that have both */
+function weekLine(a,b,now){
+  var m=readMap(GOAL_KEY),n=0,d=0,l=[],today=dkey(now),k=dkey(a),i,out=[];
+  for(i=0;i<7&&dayStart(k)<b&&k<=today;i++,k=addDays(k,1)){
+    var g=m[k],up=0,first=0,z=dayEnd(k);
+    if(g&&(k<today||g.d>=g.n)){n++;if(g.d>=g.n)d++;}
+    entries.forEach(function(e){if(e.e!=null&&isNight_(e,now)&&wakeDay(e,now)===k)up=Math.max(up,e.e);});
+    if(up)entries.forEach(function(e){if(itemOf(e.k).group==='学习'&&e.s>=up&&e.s<z&&(!first||e.s<first))first=e.s;});
+    if(first)l.push(first-up);
+  }
+  if(n)out.push(el('span',{id:'week-done'},'任务全做完 ',el('b',{text:d+' 天'}),'，共 '+n+' 天有任务'));
+  if(l.length)out.push(el('span',{id:'week-start'},'起床到开始学习 ',el('b',{text:lateText(mid(l))}),l.length>1?'，'+l.length+' 天的中位数':'，1 天'));
+  return out.length?el('div',{class:'cover week',id:'week-line'},out):null;
+}
 function coverLine(sum,un){
   return el('div',{class:'cover'},
     el('span',null,'已记录 ',el('b',{text:durText(sum)})),
@@ -2330,9 +2358,9 @@ function chainBuckets(now,r,includeTop){
   });
   var bedNow=bed.length&&now>=bed[0].s;
   main=(bedNow?bed:[]).concat(morn,meal,main,bedNow?[]:bed);
-  var order=[],t=top?Math.max(now,(on?begunFrom(on,run):now)+estMin(top)*6e4):now;
+  var order=[],t=top?Math.max(now,(on?begunFrom(on,run):now)+longMin(top)*6e4):now;
   main.forEach(function(x){
-    var m=(estMin(x)||(isBed(x)?0:30))*6e4;
+    var m=(longMin(x)||(isBed(x)?0:30))*6e4;
     if(!fixed(x))t=Math.max(t,x.s);
     while(fix.length&&fix[0].s-APPT_LEAD<=t){t=Math.max(t,fixEnd(fix[0]));order.push(fix.shift());}
     order.push(x);t+=m;
@@ -2350,10 +2378,10 @@ function swapSheet(){
       ord?el('button',{class:'pill',id:'swap-tidy',type:'button',text:swapTidy?'好了':'整理',onclick:function(){swapTidy=!swapTidy;refreshSheet();}}):null));
   var body=[];
   function pickRow(x){
-    var it=itemForSlot(x.name),v=fixed(x)?span_(x):isBed(x)?'':estText(x);
+    var it=itemForSlot(x.name),v=fixed(x)?span_(x):isBed(x)?'':estText(x),ab=planAbout(x);
     return el('button',{class:'swap-row'+(fixed(x)?' fix':'')+(aiRes&&aiRes.ids[x.id]?' chg':''),type:'button',onclick:function(){
       closeSheet(press(function(){if(tk3){goTask(x);return;}var n=Date.now(),o=chainOn(n,running());chainGo(x,o&&o!==x&&!isBed(o)?o:null).fn();}));
-    }},chip(it?it.id:null,'s',hasBath(x)?'shower':slotIcon(x.name)),el('span',{class:'what',text:shortName(x)}),v?el('span',{class:'val',text:v}):null);
+    }},chip(it?it.id:null,'s',hasBath(x)?'shower':slotIcon(x.name)),el('span',{class:'what'},shortName(x),ab?el('small',{class:'about',text:ab}):null),v?el('span',{class:'val',text:v}):null);
   }
   function tidyRow(x){
     var it=itemForSlot(x.name),v=fixed(x)?span_(x):isBed(x)?'':estText(x),note=noEst(x.plan).trim();
@@ -2518,8 +2546,32 @@ function estMin(r){
   if(m)return m[4]?+m[4]:Math.round(+m[1]*60)+(m[2]?30:0)+(+m[3]||0);
   return r.e>r.s?Math.round((r.e-r.s)/6e4):0;
 }
-function estText(r){var m=estMin(r);return m?'约 '+lateText(m*6e4):'';}
+/* 3.7: how long it really takes him, in minutes: the middle one of the times he did this same thing in the last 60 days, 0 with fewer
+   than three. The same thing is the same name; lunch and dinner also know the meals recorded before names were kept, by the hour they began.
+   Left out: over 3 hours (more likely forgotten than long), under 5 minutes, and lengths that were worked out, not timed or told (g).
+   A task that was paused counts once a day, all its pieces together. 专业课：BIO names a kind of work, not one thing: no length of its own */
+var USUAL_MAX=3*36e5,usualC={t:0,m:{}};
+function usualMin(r){
+  var now=Date.now(),nm=shortName(r);if(fixed(r)||isBed(r)||isTask(r)&&items.some(function(i){return nm.indexOf(i.name)===0&&/^\s*([：:]|$)/.test(nm.slice(i.name.length));}))return 0;
+  var key=(isTask(r)?'t ':'')+nm;if(now-usualC.t>6e4||now<usualC.t)usualC={t:now,m:{}};
+  if(usualC.m[key]!=null)return usualC.m[key];
+  var names=readMap(DID_KEY),src=readMap(SRC_KEY),meal=!isMeal(r)?null:/午[饭餐]|中饭/.test(nm)?[/午[饭餐]|中饭/,11,16]:/晚[饭餐]/.test(nm)?[/晚[饭餐]/,17,22]:null,by={},l=[];
+  entries.forEach(function(e){
+    if(e.e==null||e.s<now-60*864e5)return;
+    var len=e.e-e.s,own=names[e.id]&&names[e.id].n||e.n||'',it=itemOf(e.k),h=new Date(e.s).getHours();
+    if(meal?!(it.group==='做饭吃饭'&&(own&&own!==it.name?meal[0].test(own):h>=meal[1]&&h<meal[2])):(own||it.name)!==nm)return;
+    var k=isTask(r)?dkey(e.s):e.id,o=by[k]=by[k]||{t:0};o.t+=len;if(len>USUAL_MAX||src[e.id]&&src[e.id].s==='g')o.no=1;
+  });
+  Object.keys(by).forEach(function(k){var o=by[k];if(!o.no&&o.t>=5*6e4&&o.t<=USUAL_MAX)l.push(o.t);});
+  return usualC.m[key]=l.length<3?0:Math.max(5,Math.round(mid(l)/3e5)*5);
+}
+function mid(l){l=l.slice().sort(function(a,b){return a-b;});var i=l.length>>1;return l.length%2?l[i]:(l[i-1]+l[i])/2;}
+/* what to reckon with when looking ahead, and before asking whether something was forgotten. What counts as eaten or done stays with the plan */
+function longMin(r){return usualMin(r)||estMin(r);}
+function estText(r){var u=usualMin(r),m=u||estMin(r);return m?(u?'平时约 ':'约 ')+lateText(m*6e4):'';}
 function planNote(r){var l=noEst(r.plan).split('\n')[0].trim();return l.length>40?l.slice(0,39)+'…':l;}
+/* what it is about, for the line under its name: the first sentence */
+function planAbout(r){return planNoteFull(r).split(/[。！？!?\n]/)[0].trim();}
 function planNoteFull(r){return noEst(r.plan).trim();}
 function dayRows(now){var d=dkey(now);return plan.rows.filter(function(r){return r.s&&dkey(r.s)>=d;});}
 function openRows(now){var d=dkey(now);return dayRows(now).filter(function(r){return !handled(r)&&(fixed(r)||dkey(r.s)===d);});}
@@ -2680,9 +2732,9 @@ function chainList(now){
   var bedNow=bed.length&&now>=bed[0].s;
   main=(bedNow?bed:[]).concat(morn,meal,main,bedNow?[]:bed);
   /* an appointment stands where the day will probably have got to by then */
-  var order=[],hits={},t=top?Math.max(now,(on?begunFrom(on,run):now)+estMin(top)*6e4):now;
+  var order=[],hits={},t=top?Math.max(now,(on?begunFrom(on,run):now)+longMin(top)*6e4):now;
   main.forEach(function(x){
-    var m=(estMin(x)||(isBed(x)?0:30))*6e4;
+    var m=(longMin(x)||(isBed(x)?0:30))*6e4;
     if(!fixed(x))t=Math.max(t,x.s); /* the times in the plan are only the order, but dinner is not at two */
     while(fix.length&&fix[0].s-APPT_LEAD<=t){t=Math.max(t,fixEnd(fix[0]));order.push(fix.shift());}
     if(fix.length&&!isBed(x)&&!fixed(x)&&t+m>fix[0].s)hits[x.id]=fix[0].s;
@@ -3502,6 +3554,7 @@ function viewReview(now){
   }
 
   out.push(coverLine(tot.sum,Math.max(0,span-tot.clock)));
+  if(statMode==='week'){var wl=weekLine(r.a,r.b,now);if(wl)out.push(wl);}
   if(!ids.length){out.push(el('div',{class:'note',text:'这个范围里还没有记录。'}));return out;}
   var ndays=Math.max(1,Math.ceil(span/864e5-0.01));
   var ac2=allocCard(true,ndays);if(ac2)out.push(ac2);
