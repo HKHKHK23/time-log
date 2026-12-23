@@ -121,6 +121,9 @@ main.lit{--mute:#58585e}
 .pill.primary{background:var(--act);color:var(--on-act)}
 .pill:active{transform:scale(.96);opacity:.82}
 .just-sub{display:flex;gap:8px;flex-wrap:wrap}
+.just-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--mute);font-size:.8824rem}
+.just-foot.ok{color:var(--ink);font-weight:500}
+.just-foot.ok .pill{background:var(--ink);color:var(--surface)}
 /* 3.0 swap sheet */
 .sh{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:44px}
 .sh h3{font-size:1.1176rem;font-weight:600}
@@ -362,7 +365,7 @@ button.row:active{background:var(--fill)}
 .sl .span{position:absolute;top:50%;left:0;width:0;height:8px;margin-top:-4px;border-radius:4px;background:var(--c,var(--ink));opacity:0;transition:left .24s var(--snap),width .24s var(--snap),opacity .15s}
 .sl .dot{position:absolute;top:50%;width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;background:var(--mute);opacity:.45}
 .sl .from{position:absolute;top:50%;left:0;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:var(--surface);box-shadow:inset 0 0 0 3.5px var(--c,var(--ink));opacity:0;transition:left .24s var(--snap),transform .16s var(--ease),opacity .15s}
-.sl b{position:absolute;top:50%;left:0;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;background:var(--mute);box-shadow:0 1px 4px rgba(0,0,0,.18);opacity:.45;transition:left .24s var(--snap),transform .16s var(--ease),box-shadow .16s,opacity .15s}
+.sl b{position:absolute;top:50%;left:0;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;background:var(--mute);box-shadow:none;opacity:.32;transition:left .24s var(--snap),transform .16s var(--ease),box-shadow .16s,opacity .15s}
 .sl.set b{background:var(--knob);box-shadow:0 2px 6px rgba(0,0,0,.28),0 0 0 .5px rgba(0,0,0,.08);opacity:1}
 .sl.moved .span,.sl.moved .from{opacity:1}
 /* while a finger is down the marks follow it exactly; on release they settle on the nearest level */
@@ -465,8 +468,7 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 #tankfull .bar{display:flex;align-items:center;justify-content:space-between;flex:none;min-height:52px;padding:0 8px 0 20px;font-weight:700}
 #tankfull .bar button{min-height:44px;padding:0 14px;font-weight:600}
 #tank{touch-action:pan-y}
-#tank .tname{z-index:1;position:absolute;left:50%;top:40%;transform:translateX(-50%);padding:8px 16px;border-radius:12px;background:rgba(6,14,18,.72);color:#fff;font-weight:700}
-#tankfull .pick{display:flex;gap:18px}
+#tankfull .pick{display:flex;gap:18px;margin-right:auto}
 #tankfull .bar .pick button{position:relative;padding:0;color:#a9bcc4}
 #tankfull .pick button[aria-pressed="true"]{color:inherit;font-weight:700}
 #tankfull .pick button[aria-pressed="true"]::after{content:"";position:absolute;left:0;right:0;bottom:7px;height:2px;border-radius:1px;background:currentColor}
@@ -480,12 +482,14 @@ html.night{background:#000;color-scheme:dark}
 html.night body{background:#000}
 .app.rev{--act:#4a4a50;--on-act:#fff}
 .app.stage~#overlay,.app.stage~.toast,.app.rev~#overlay,.app.rev~.toast{color:var(--ink);color-scheme:dark;--bg:#000;--surface:#1c1c1e;--ink:#f2f2f7;--mute:#9d9da4;--hair:rgba(84,84,88,.62);--fill:rgba(118,118,128,.26);--warn:#ff6b63;--act:#4a4a50;--on-act:#fff;--raise:#2a2a2e;--seg:#3a3a3c;--tint:22%;--sign:100%;--sign-ink:#c4c5ca;--bar:rgba(20,20,22,.92);--listen:#8fd9c4}
-.app.stage~.toast,.app.rev~.toast{top:calc(env(safe-area-inset-top) + 62px)}
+.app.rev~.toast{top:calc(env(safe-area-inset-top) + 62px)}
+/* 3.7: on 今天 it stands in the row of the date for its few seconds, not on the picture */
+.app.stage~.toast{top:calc(env(safe-area-inset-top) + 8px);left:14px;right:102px;width:auto;max-width:none;transform:none;animation-name:fade;box-shadow:none}
 .app.stage .tabs,.app.rev .tabs{display:none}
 .app.stage #tank{position:absolute;left:0;right:0;top:0;height:60%;touch-action:pan-y;background:#000}
 .app.stage #tank::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:38%;background:linear-gradient(transparent,#000)}
-.app.stage #tank .tcap{left:16px;bottom:auto;top:calc(env(safe-area-inset-top) + 68px);border-radius:10px}
-#top,#treat{display:none}
+.app.stage #tank .tcap{display:none}
+#top{display:none}
 .app.stage #top,.app.rev #top{display:flex;align-items:center;gap:6px;padding:calc(env(safe-area-inset-top) + 10px) 16px 10px 24px}
 .app.stage #top{position:absolute;left:0;right:0;top:0;z-index:1;padding-bottom:30px;background:linear-gradient(#000,transparent);pointer-events:none}
 .app.stage:not(.tank) #top{background:none}
@@ -549,13 +553,6 @@ html.night body{background:#000}
 .say{display:flex;gap:10px;align-items:center;margin-top:12px}
 .say input{flex:1;min-width:0;min-height:48px;padding:0 14px;border-radius:14px;border:0;background:var(--fill);color:var(--ink);font:inherit}
 .say input::placeholder{color:var(--mute);font-size:.9412rem}
-/* what the picture has to say, and what can be done with it, stands on it only when there is a reason */
-.app.stage.tank #treat{display:flex;justify-content:center;position:absolute;left:16px;right:16px;top:25%;z-index:2;pointer-events:none}
-#treat:empty{display:none!important}
-#treat .tip{pointer-events:auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;max-width:100%;padding:8px;border-radius:26px;background:rgba(6,14,20,.8);color:#fff;animation:tin2 .24s var(--ease)}
-#treat .tip span{padding:0 6px 0 12px;font-weight:600;font-size:.9412rem}
-#treat button{min-height:44px;padding:0 18px;border-radius:22px;background:rgba(255,255,255,.2);font-weight:600}
-#treat button.do{background:#fff;color:#07131d;font-weight:700}
 @keyframes tin2{from{opacity:0;transform:translateY(8px)}}
 /* the empty stretches of the day, one after the other */
 .fill .when{display:block;font-size:1.7647rem;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.01em;margin:2px 0 0}
@@ -631,7 +628,6 @@ html.night body{background:#000}
 <body>
 <div class="app">
   <button id="tank" type="button" aria-label="鱼缸"></button>
-  <div id="treat"></div>
   <div id="top"></div>
   <main id="main"></main>
   <nav class="tabs" id="tabs" aria-label="页面"></nav>
@@ -922,7 +918,7 @@ function scheduleSync(ms){
 function isoOff(ms){var d=new Date(ms),o=-d.getTimezoneOffset(),sg=o<0?'-':'+';o=Math.abs(o);return ymd(d)+'T'+pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds())+sg+pad(Math.floor(o/60))+':'+pad(o%60);}
 function syncRow(e){
   var it=itemOf(e.k),o={id:e.id,item:it.name,group:it.group,start:isoOff(e.s),end:e.e==null?null:isoOff(e.e),min:e.e==null?null:Math.round((e.e-e.s)/60000)};
-  if(e.n)o.note=e.n;
+  var nm=didName(e);if(e.n)o.note=e.n;else if(nm!==it.name)o.note=nm;                 /* 洗澡, not only its group 杂事 */
   if(e.lv)o.lv=e.lv;
   return copyMood(e,o);
 }
@@ -1805,6 +1801,7 @@ function loadJust(){
   if(sw&&sw.no!=null)stepNo=Math.max(stepNo,Number(sw.no)||0);
   just={id:o.id,title:o.title||itemOf(e.k).name,sw:sw,endAt:Number(o.endAt)||e.e,startedNextAt:Number(o.startedNextAt)||0,wake:!!o.wake,mood:!!o.mood,wasAsk:!!(o.wasAsk||o.wake||o.mood),en:e.en||0,en0:e.en0||0,enC:Number(o.enC)||0,hp:e.hp||0,hp0:e.hp0||0,hpC:Number(o.hpC)||0,kept:!!o.kept,fromOdd:!!o.fromOdd};
   if(!justValid(Date.now()))clearJust();
+  else if((just.wake||just.mood)&&(just.wake?just.en:just.en&&just.hp))scheduleJustDismiss();
 }
 function clearJust(){clearTimeout(justTimer);justTimer=null;just=null;try{localStorage.removeItem(JUST_KEY);}catch(x){}}
 function onStartNext(now){
@@ -1822,17 +1819,26 @@ function justValid(now){
   just.wake=p.wake;just.mood=p.mood;
   return e;
 }
+/* 3.7: once all is rated the card says so and folds away by itself, whether or not something new is running (HK 12-23: 也没有什么可以确定的
+   地方，就只能让定在这里). For five minutes the line of what was just done stands in its place, with the marks; a tap opens it again */
+var justShut={id:'',t:0};
+function shutJust(){if(!just)return;justShut={id:just.id,t:Date.now()};clearJust();render();}
+function justSays(){
+  var a=just.wake?just.en?['起床精力']:[]:[just.en?'精力':'',just.hp?'开心':''].filter(Boolean),all=just.wake?just.en:just.en&&just.hp;
+  return all?'都存好了':a.length?a[0]+'存好了':'一拖就存，不评也行';
+}
+function paintJust(){var s=document.getElementById('just-says');if(s){s.textContent=justSays();s.parentNode.classList.toggle('ok',!!(just.en||just.hp));}}
 function scheduleJustDismiss(){
   clearTimeout(justTimer);justTimer=null;
-  if(!just||!running())return;
+  if(!just)return;
   var e=entryOf(just.id);if(!e)return;
   var p=justPolicy(e,Date.now(),just,false);
   if(p.filled)justTimer=setTimeout(function(){
     justTimer=null;
-    if(!just||!running())return;
+    if(!just)return;
     if(holdingSlider()){slDeferred.dismiss=true;return;}
-    clearJust();if(quiet())render();
-  },1800);
+    if(quiet())shutJust();else clearJust();
+  },2200);
 }
 function saveJustMood(){
   if(!just)return;
@@ -1853,7 +1859,7 @@ function saveJustMood(){
     var dh=document.getElementById('day-head');
     if(dh){var wl=wakeLevel(Date.now());while(dh.childNodes.length>1)dh.lastChild.remove();if(wl)dh.appendChild(el('span',{text:'起床精力 '+wl}));}
   }
-  scheduleJustDismiss();
+  paintJust();scheduleJustDismiss();
 }
 function openJust(e,next,sw,fromOdd){
   if(!e||e.e==null)return;
@@ -1916,7 +1922,8 @@ function justCard(now){
   }else if(just.wake){
     rows.push(rateRow('起床精力',just,'en',colorOf(e.k),true,saveJustMood,true));
   }
-  var card=el('section',{class:'just',id:'just'},el('div',{class:'just-top'},editBtn,undoBtn),keepBtn,rows);
+  var foot=rows.length?el('div',{class:'just-foot'+(just.en||just.hp?' ok':'')},el('span',{id:'just-says',role:'status',text:justSays()}),el('button',{class:'pill',id:'just-ok',type:'button',text:'好了',onclick:shutJust})):null;
+  var card=el('section',{class:'just',id:'just'},el('div',{class:'just-top'},editBtn,undoBtn),keepBtn,rows,foot);
   card.addEventListener('pointerdown',function(){clearTimeout(justTimer);});
   return card;
 }
@@ -2837,12 +2844,17 @@ function dayGaps(now){
   if(z&&!running()&&now-z>=6e5)out.push({s:z,e:now});
   return mg?out.filter(function(g){return g.s!==mg.s;}):out;
 }
+/* a bath of a minute or more since this morning */
+function bathed(now){var a=dayStart(dkey(now));return entries.some(function(e){return e.s>=a&&endOf(e,now)-e.s>=6e4&&/洗澡|洗漱/.test(didName(e)+(e.n||''));});}
 /* what the big button is about */
 function nowThing(now,r){
   var on=chainOn(now,r),y=r?null:taskNext(now),sl=itemOf(sleepId()).gone?null:sleepId();
   if(r){
     var t=heroFrom(now,r),est=on&&!isBed(on)?willTake(on):'';
-    return {row:on,k:r.k,tag:'现在在做',name:nowName(r,now),t:t,sub:hm(t)+' 开始'+(est?'，'+est:''),word:'结束',pause:on&&!fixed(on)&&isTask(on)&&tasksOnly(now)?function(){pauseNow(r.id);}:null,run:function(){endNow(r.id,on&&!isBed(on)?on:null,on&&isBed(on)?'洗澡':'');}};
+    return {row:on,k:r.k,tag:'现在在做',name:nowName(r,now),t:t,sub:hm(t)+' 开始'+(est?'，'+est:''),word:'结束',pause:on&&!fixed(on)&&isTask(on)&&tasksOnly(now)?function(){pauseNow(r.id);}:null,run:function(){
+      /* ended within the first minute: a slip, not a thing done. It keeps its place on the list (HK 12-23 23:00: 洗澡 was gone after six seconds) */
+      if(on&&!isBed(on)&&tasksOnly(Date.now())&&Date.now()-t<6e4){pauseNow(r.id);return;}
+      endNow(r.id,on&&!isBed(on)?on:null,on&&isBed(on)?'洗澡':'');}};
   }
   /* 3.6: with nothing running he picks what comes next. Only an appointment that is due, and bed at night, are put forward */
   if(tasksOnly(now)&&!(y&&fixed(y))&&!isNight(now)&&!planOld(now)){
@@ -2850,6 +2862,8 @@ function nowThing(now,r){
     return {free:true,row:null,k:null,tag:'现在',name:left?'下一件，你来选':any?'今天的任务做完了':'今天没有定任务',sub:(left?'':'想做什么都行，')+'点一下就开始'+(z&&now-z>=6e4&&z>=dayStart(dkey(now))?'，'+hm(z)+' 起空着':'')};
   }
   if(y&&(tasksOnly(now)||!soft(y,now))){var a=chainGo(y,null),tk2=tasksOnly(now),had=tk2&&!fixed(y)&&taskMs(y,now)>=6e4;return {row:y,k:a.k,tag:had?'停在这里':fixed(y)&&now>=y.s?'到点了':'接下来',name:a.name,sub:fixed(y)?span_(y):isBed(y)?'':taskSub(y,now),word:a.k===sl?'睡觉':had?'接着做':'开始',run:tk2?function(){goTask(y);}:a.fn};}
+  var bath=!y&&isNight(now)&&tasksOnly(now)&&!planOld(now)&&!bathed(now)&&bathId(),br=bath&&openRows(now).filter(hasBath)[0];
+  if(bath)return {row:br||null,k:bath,tag:'接下来',name:'洗澡',sub:br?willTake(br):'',word:'洗澡',run:function(){if(br)goTask(br);else startSaid('洗澡');}};
   if(!y&&sl&&isNight(now))return {row:null,k:sl,tag:'接下来',name:'睡觉',sub:openRows(now).some(function(x){return !extra(x)&&!past(x,now);})?'':'今天的都做完了',word:'睡觉',run:function(){startItem(sl);}};
   if(planOld(now))return {row:null,k:null,tag:'现在',name:'没有在记录',sub:navigator.onLine===false?'没有网络，安排没取到':'今天的安排还没写好',word:'选一件',pick:true};
   return {row:null,k:null,tag:'现在',name:tasksOnly(now)?dayRows(now).some(function(x){return isTask(x)&&!fixed(x);})?'今天的任务做完了':'今天没有定任务':openRows(now).some(function(x){return !extra(x)&&!isBed(x)&&!past(x,now);})?'现在没有必做的':'必做的都做完了',sub:'想做什么，从下面挑',word:'选一件',pick:true};
@@ -2948,7 +2962,9 @@ function stageLine(now,r){
   function dot(){return el('span',{class:'dot','aria-hidden':'true'});}
   /* 3.6: the whole day in one list, offered before bed and on the next morning */
   var hr=new Date(now).getHours(),eve=hr>=21||hr<DAY_HOUR,dk=eve?dkey(now):addDays(dkey(now),-1),tlOn=tk1&&!(r&&isSleep(r.k)&&!eve)&&(eve||hr<12&&!entries.some(function(e){return e.s>=dayStart(dkey(now))&&itemOf(e.k).group==='学习';}))&&entries.some(function(e){return clip(e,dayStart(dk),dayEnd(dk),now)>0;});
-  if(tlOn)box.appendChild(el('button',{class:'ln did day',type:'button',id:'line-day',onclick:function(){view='review';statMode='day';statKey=dayKey=dk;shareText=null;render();}},dot(),el('span',{class:'what',text:eve?'今天的时间线':'昨天的时间线'}),el('span',{class:'act',text:'看'})));
+  var back=!just&&now-justShut.t<3e5&&entryOf(justShut.id),marks=back?(back.en?'精力 '+level(back,'en'):'')+(back.en&&back.hp?'，':'')+(back.hp?'开心 '+level(back,'hp'):''):'';
+  if(marks)box.appendChild(el('button',{class:'ln did saved',type:'button',id:'line-did','aria-label':didName(back)+'，已存 '+marks+'，点一下可以改',onclick:function(){openEdit(back);if(editing){editing.more=true;renderSheet();}}},dot(),el('span',{class:'what',text:didName(back)}),el('span',{class:'val',text:'已存：'+marks})));
+  else if(tlOn)box.appendChild(el('button',{class:'ln did day',type:'button',id:'line-day',onclick:function(){view='review';statMode='day';statKey=dayKey=dk;shareText=null;render();}},dot(),el('span',{class:'what',text:eve?'今天的时间线':'昨天的时间线'}),el('span',{class:'act',text:'看'})));
   else if(d&&!(just&&just.id===d.id))box.appendChild(el('button',{class:'ln did',type:'button',id:'line-did','aria-label':'刚做完的：'+didName(d)+'，'+hm(d.s)+'–'+hm(d.e)+'，点一下可以改',onclick:function(){openEdit(d);}},dot(),el('span',{class:'what',text:didName(d)}),el('span',{class:'val',text:hm(d.s)+'–'+hm(d.e)})));
   /* in the evening, and once he is in bed, also what does not agree. 3.6: the gaps are all there all day; an older plan shows only the one just above */
   var late=new Date(now).getHours()>=21||new Date(now).getHours()<DAY_HOUR||r&&isSleep(r.k)&&now-r.s<36e5,near=gaps.filter(function(g){return g.e===(r?r.s:now);})[0],show=withBefore(late?toCheck(now):tk1?gaps:near?[near]:[],now),odd=show.some(function(g){return g.clash;}),wt=show.length&&show.every(function(g){return !g.clash&&withSaid(g).said;});
@@ -2977,7 +2993,7 @@ function stageLine(now,r){
   if(tk1&&sl&&isNight(now)&&x.k!==sl&&!(r&&isSleep(r.k)))box.appendChild(el('button',{class:'ln next bed',type:'button',id:'line-bed',onclick:press(function(){startItem(sl);})},
     dot(),el('span',{class:'what',text:'睡觉'}),el('span',{class:'act',text:r?'换成它':'开始'})));
   /* 3.7: one way in to all the rest. HK 12-23: not each of them laid out on the front page */
-  if(tk1){box.appendChild(el('button',{class:'ln more',type:'button',id:'line-more',onclick:openPick},dot(),el('span',{class:'what',text:'别的事'}),icon(ICONS.chev)));return box;}
+  if(tk1){box.appendChild(el('button',{class:'ln more',type:'button',id:'line-more',onclick:openPick},dot(),el('span',{class:'what',text:!r&&x.k===sl&&sl?'还不睡，做别的事':'别的事'}),icon(ICONS.chev)));return box;}
   box.appendChild(el('button',{class:'ln more',type:'button',id:'line-more',onclick:openPick},dot(),el('span',{class:'what',text:'别的事，随你挑'}),
     el('span',{class:'val','data-n':String(rest.length-next.length),text:''}),icon(ICONS.chev)));
   moreText(box);return box;
@@ -3417,7 +3433,7 @@ function dateNav(label,onPrev,onNext,canNext,value,onPick){
     mid,
     el('button',{class:'round',type:'button','aria-label':'往后',text:'›',disabled:!canNext,onclick:onNext}));
 }
-function level(e,f){return e[f+'0']?e[f+'0']+'→'+e[f]:String(e[f]);}
+function level(e,f){return e[f+'0']&&e[f+'0']!==e[f]?e[f+'0']+'→'+e[f]:String(e[f]);}
 function moodText(e){var t=[];if(e.en)t.push('精力 '+level(e,'en'));if(e.hp)t.push('开心 '+level(e,'hp'));return t.join('，');}
 function viewReview(now){
   var out=[],today=dkey(now);
@@ -3441,6 +3457,9 @@ function viewReview(now){
   var ids=Object.keys(tot.by).sort(function(x,y){return tot.by[y]-tot.by[x];});
   var groups=ids.length?groupsOf(tot.by):[],fx=effects(r.a,r.b);
 
+  /* 3.7: under their own names, the four longest of each: 洗澡 is 洗澡 here too, its group only adds them up */
+  var called={},dm=readMap(DID_KEY);
+  entries.forEach(function(e){var n=dm[e.id]&&dm[e.id].n,c;if(!n||n===itemOf(e.k).name||!(c=dayPart(e,r.a,r.b,now)))return;var o=called[e.k]=called[e.k]||{};o[n]=(o[n]||0)+c;});
   function allocCard(multi,ndays){
     var gmax=groups[0].sum,gcard=el('div',{class:'group',id:'alloc'});
     groups.forEach(function(g){
@@ -3451,9 +3470,13 @@ function viewReview(now){
         el('div',{class:'head'},el('span',{class:'gname'},el('i',{style:'background:'+g.color}),g.name),
           el('span',null,el('b',{text:durShort(g.sum)}),multi?el('em',{text:'日均 '+durShort(g.sum/ndays)}):null,el('em',{text:Math.round(g.sum/tot.sum*100)+'%'}))),
         track);
-      if(g.ids.length>1||itemOf(g.ids[0]).name!==g.name){
+      if(g.ids.length>1||itemOf(g.ids[0]).name!==g.name||called[g.ids[0]]){
         var chips=el('div',{class:'chips'});
-        g.ids.forEach(function(id){if(tot.by[id]<60000)return;chips.appendChild(el('span',null,el('i',{style:'background:'+colorOf(id)}),itemOf(id).name+' '+durShort(tot.by[id])));});
+        g.ids.forEach(function(id){
+          if(tot.by[id]<60000)return;var left=tot.by[id],add=function(n,ms){if(ms>=60000)chips.appendChild(el('span',null,el('i',{style:'background:'+colorOf(id)}),n+' '+durShort(ms)));};
+          var l=called[id]||{},ns=Object.keys(l).filter(function(n){return l[n]>=60000;}).sort(function(x,y){return l[y]-l[x];}).slice(0,4);
+          ns.forEach(function(n){add(n,l[n]);left-=l[n];});add((ns.length?'其他':'')+itemOf(id).name,left);
+        });
         row.appendChild(chips);
       }
       gcard.appendChild(row);
@@ -3744,7 +3767,7 @@ function viewSetup(){
     el('div',{class:'row'},el('span',{class:'what',text:'首屏显示背景'}),ts),
     el('div',{class:'row'},el('span',{class:'what'},'有没记的时间，打开就问',el('small',{text:'学习和睡觉时不问'})),gp),
     probeDone()?null:el('div',{class:'row'},el('span',{class:'what'},'随机问我在做什么',el('small',{text:'每天 3 次，问满 '+ACC_NEED+' 次就停'})),pr),
-    el('button',{class:'row',id:'setup-tank',type:'button',onclick:tankOpen},el('span',{class:'what',text:'背景的设置和记录本'}),el('span',{class:'val',text:backNow().name}),el('span',{class:'go',text:'›'})),
+    el('button',{class:'row',id:'setup-tank',type:'button',onclick:tankOpen},el('span',{class:'what'},'背景',el('small',{text:'换背景、喂鱼、记录本'})),el('span',{class:'val',text:backNow().name}),el('span',{class:'go',text:'›'})),
     el('button',{class:'row',id:'setup-data',type:'button',onclick:function(){setupSub='data';render();}},el('span',{class:'what',text:'数据和其他'}),el('span',{class:'val'+(ds.warn?' warn':''),id:'data-sync-state',text:ds.text}),el('span',{class:'go',text:'›'})));
   return [
     backBar('回顾',function(){view='review';setupSub=null;render();}),
@@ -3753,8 +3776,9 @@ function viewSetup(){
     el('div',{class:'note',id:'version',text:'版本 '+APP_VERSION+(homeScreen()?'':' · 浏览器'),style:'text-align:center'})
   ];
 }
-/* a ten-point track. The start is where the stretch began: carried over from the stretch before, or set by
-   the first press. Drag to where it ended: the span is the change, upwards or downwards; leaving it is no change.
+/* a ten-point track. Until he touches it the knob waits, faint, in the middle, between two levels: it is no answer, and nothing is stored.
+   A tap, or pulling that knob, gives where the stretch ended; its start is carried over from the stretch before, when there is one.
+   A drag from anywhere else gives both ends: the span is the change, upwards or downwards.
    Both ends stay free: either handle can be dragged, and a drag from anywhere else draws a new span.
    obj[key] is the end level, obj[key+'0'] the start level; 0 means not set, and tapping the number clears both */
 var haptEl=null;
@@ -3788,7 +3812,7 @@ function abortSlide(){if(slCancelFn)slCancelFn();}
 window.addEventListener('blur',abortSlide);
 /* single: one number (起床精力 is a level, not a change) — no start marker, no span */
 function rateRow(label,obj,key,color,single,onChange,inline){
-  var k0=key+'0',N=10,mode=null,i;
+  var k0=key+'0',N=10,MID=(N+1)/2,mode=null,i;
   var val=el('span',{class:'rv','aria-label':'清除'+label}),span=el('span',{class:'span'}),from=el('span',{class:'from'}),knob=el('b');
   var track=el('div',{class:'sl',role:'slider',tabindex:'0',style:color?'--c:'+color:'','aria-label':label,'aria-valuemin':'0','aria-valuemax':String(N)},el('span',{class:'rail'}),span);
   for(i=0;i<N;i++)track.appendChild(el('span',{class:'dot',style:'left:'+(i/(N-1)*100).toFixed(3)+'%'}));
@@ -3797,14 +3821,14 @@ function rateRow(label,obj,key,color,single,onChange,inline){
   var live=null; /* where the finger is, between levels, while dragging */
   function paint(){
     var b=obj[key]||0,a=b&&!single?(obj[k0]||0):0,
-        pa=pos(live&&live.a!=null?live.a:(a||b||1)),pb=pos(live&&live.b!=null?live.b:(b||obj[key+'C']||1));
+        pa=pos(live&&live.a!=null?live.a:(a||b||MID)),pb=pos(live&&live.b!=null?live.b:(b||MID));
     val.textContent='';var t=el('span');val.appendChild(t);
     if(!b)t.textContent='空';
     else if(!a||a===b)t.textContent=String(b);
     else{t.appendChild(document.createTextNode(String(a)));t.appendChild(el('u',{text:'→'}));t.appendChild(document.createTextNode(String(b)));}
     val.classList.toggle('on',!!b);
     track.setAttribute('aria-valuenow',String(b));
-    if(b)track.setAttribute('aria-valuetext',a?a+' 到 '+b:String(b));else track.removeAttribute('aria-valuetext');
+    track.setAttribute('aria-valuetext',!b?'没评':a?a+' 到 '+b:String(b));
     track.classList.toggle('set',!!b);track.classList.toggle('moved',!!a&&a!==b);track.classList.toggle('down',!!a&&b<a);
     span.style.left=Math.min(pa,pb)+'%';span.style.width=Math.abs(pb-pa)+'%';
     from.style.left=pa+'%';knob.style.left=pb+'%';
@@ -3812,7 +3836,7 @@ function rateRow(label,obj,key,color,single,onChange,inline){
   function exact(ev){var r=track.getBoundingClientRect();return Math.min(1,Math.max(0,(ev.clientX-r.left)/r.width))*(N-1)+1;}
   function at(ev){return Math.round(exact(ev));}
   function near(ev,v){var r=track.getBoundingClientRect();return Math.abs(ev.clientX-r.left-r.width*(v-1)/(N-1))<=22;}
-  var downV=0,downX=0,frame=0,tapOff=false,first=false,dragging=false,savedB=0,savedA=0;
+  var downV=0,downX=0,frame=0,tapOff=false,first=false,rest=false,dragging=false,savedB=0,savedA=0;
   function grab(m){mode=m;track.classList.add('drag');track.classList.toggle('grab-a',m==='a');track.classList.toggle('grab-b',m!=='a');}
   function settle(){live=null;track.classList.remove('drag','grab-a','grab-b');paint();}
   function set(k,v){if(obj[k]!==v){obj[k]=v;haptic();}}
@@ -3840,10 +3864,11 @@ function rateRow(label,obj,key,color,single,onChange,inline){
     beginSlide(cancelDrag);
     try{track.setPointerCapture(ev.pointerId);}catch(err){}
     var v=at(ev),b=savedB,a=savedA;
-    downV=v;downX=ev.clientX;
+    downV=v;downX=ev.clientX;rest=false;
     tapOff=!!b&&near(ev,b)&&(single||!a||a===b);
     if(tapOff){grab('b');}
     else if(single){obj[k0]=0;set(key,v);live={b:exact(ev)};grab('b');}
+    else if(!b&&near(ev,MID)){rest=first=true;obj[k0]=0;set(key,v);live={b:exact(ev)};grab('b');}
     else if(!b){obj[k0]=v;obj[key]=v;first=true;haptic();grab('new');}
     else if(near(ev,b))grab('b');
     else if(a&&near(ev,a))grab('a');
@@ -3854,7 +3879,7 @@ function rateRow(label,obj,key,color,single,onChange,inline){
     if(!dragging||!mode||!(ev.buttons||ev.pointerType==='touch'))return;
     try{if(!track.hasPointerCapture(ev.pointerId))return;}catch(err){}
     if(tapOff){if(Math.abs(ev.clientX-downX)<6)return;tapOff=false;}
-    var x=exact(ev);if(Math.abs(ev.clientX-downX)>=6)first=false;
+    var x=exact(ev);if(Math.abs(ev.clientX-downX)>=6&&!rest)first=false;
     if(mode==='pending'){if(Math.abs(ev.clientX-downX)<6)return;set(k0,downV);grab('new');}
     if(mode==='a'){live={a:x};set(k0,Math.round(x));}
     else{live={b:x};if(mode==='new')live.a=downV;set(key,Math.round(x));}
@@ -3866,7 +3891,7 @@ function rateRow(label,obj,key,color,single,onChange,inline){
   track.addEventListener('keydown',function(ev){
     var up=ev.key==='ArrowRight'||ev.key==='ArrowUp',dn=ev.key==='ArrowLeft'||ev.key==='ArrowDown',b=obj[key]||0;
     if(!up&&!dn)return;
-    if(!b){if(up){obj[key]=1;obj[k0]=1;}}
+    if(!b){obj[key]=up?Math.ceil(MID):Math.floor(MID);obj[k0]=single?0:obj[key+'C']||0;}
     else if(ev.shiftKey&&!single)obj[k0]=Math.min(N,Math.max(1,(obj[k0]||b)+(up?1:-1)));
     else{b=Math.min(N,b+(up?1:-1));obj[key]=b;if(b<1)obj[k0]=0;}
     paint();if(onChange)onChange();ev.preventDefault();
@@ -4114,7 +4139,7 @@ function render(){
   m.scrollTop=changed?0:top;
   if(changed){m.classList.remove('enter');void m.offsetWidth;m.classList.add('enter');lastView=view;}
   var r=running();document.title=r?itemOf(r.k).name+' · 时间记录':'时间记录';
-  tankSync(now);treatDraw();
+  tankSync(now);
   applyUpdate();
 }
 function tick(){
@@ -4123,7 +4148,6 @@ function tick(){
   if(holdingSlider()){if(just&&!justPolicy(entryOf(just.id),now,just).show)slDeferred.dismiss=true;return;}
   if(just&&!justValid(now)&&quiet())render();
   if(!tk.f&&document.querySelector('.app.tank'))tankPlay();
-  treatDraw();
 }
 /* ---------- 2.3 the fish tank ----------
    tank/index.html is a page of its own with its own save. This page only tells it what happened and when: 起床 (last night ends),
@@ -4133,10 +4157,10 @@ function tick(){
    3.3: another picture can stand there. BACKS lists them, tt.back holds the one chosen, none chosen is the tank. Each is a page
    that answers window.__fx and draws on #glCanvas, and keeps its still under its own prefix. tankNote keeps the tank's account
    whatever is shown, so it has missed nothing when it comes back; tankDraw is the picture. The shelter needs no account: it reads tt.v1 */
-var TANK='tt.tank',TANK_SAVE='cyberAquarium.v3',tk={f:null,t0:0,off:0,timer:0,open:false,begun:null,water:false,bad:0,fail:0,shot:0,redo:0,fr:-1,frAt:0,sig:null};
+var TANK='tt.tank',TANK_SAVE='cyberAquarium.v3',tk={f:null,t0:0,off:0,timer:0,open:false,begun:null,water:false,bad:0,fail:0,shot:0,redo:0,fr:-1,frAt:0,fed:0,sig:null};
 var BACK_KEY='tt.back',SHELTER='tt.shelter',BACKS=[
-  {k:'tank',name:'鱼缸',url:'tank/index.html',pre:TANK,bg:'#174f68'},
-  {k:'shelter',name:'避难所',url:'shelter/index.html',pre:SHELTER,bg:'#12181b'}
+  {k:'tank',name:'鱼缸',url:'tank/index.html',pre:TANK,bg:'#174f68',feed:'喂鱼'},
+  {k:'shelter',name:'避难所',url:'shelter/index.html',pre:SHELTER,bg:'#12181b',feed:'加餐'}
 ];
 function backNow(){var k='';try{k=localStorage.getItem(BACK_KEY)||'';}catch(x){}return BACKS.filter(function(b){return b.k===k;})[0]||BACKS[0];}
 function backSet(k){
@@ -4266,46 +4290,31 @@ function tankDrop(){
   try{f.contentWindow.__fx.save();}catch(err){}
   f.remove();applyUpdate();
 }
-/* 设置 → 背景的设置和记录本: the whole picture with its own settings, notebook and codes; the names in its bar change which one it is */
+/* 设置 → 背景: the whole picture with its own settings, notebook and codes; the names in its bar change which one it is */
 function tankOpen(){
   if(tk.open||closing)return;tk.open=true;tankDrop();
   var app=document.querySelector('.app'),f=null,
     save=function(){try{f.contentWindow.__fx.save();}catch(err){}},
-    load=function(){var b=backNow();if(f){save();f.remove();}f=el('iframe',{src:b.url+'?app=1',title:b.name});box.appendChild(f);
+    load=function(){var b=backNow();if(f){save();f.remove();}f=el('iframe',{src:b.url+'?app=1',title:b.name});box.appendChild(f);feed.textContent=b.feed;
       box.setAttribute('aria-label',b.name);[].forEach.call(pick.children,function(x){x.setAttribute('aria-pressed',x.value===b.k?'true':'false');});},
     done=function(){if(!tk.open)return;tk.open=false;document.removeEventListener('keydown',esc);
       save();box.remove();app.inert=false;render();var g=document.getElementById('setup-tank');if(g)g.focus();},
     esc=function(ev){if(ev.key==='Escape')done();},
     pick=el('div',{class:'pick',role:'group','aria-label':'背景'},BACKS.map(function(b){return el('button',{type:'button',value:b.k,text:b.name,onclick:function(){if(b.k===backNow().k)return;backSet(b.k);load();}});})),
+    feed=el('button',{type:'button',id:'tank-feed',onclick:function(){try{fxFeed(f.contentWindow.__fx);}catch(err){}}}),
     b=el('button',{type:'button',id:'tank-done',text:'完成',onclick:done}),
-    box=el('div',{id:'tankfull',role:'dialog','aria-modal':'true'},el('div',{class:'bar'},pick,b));
+    box=el('div',{id:'tankfull',role:'dialog','aria-modal':'true'},el('div',{class:'bar'},pick,feed,b));
   load();document.addEventListener('keydown',esc);document.body.appendChild(box);app.inert=true;b.focus();
 }
-/* ---------- 3.4: what the picture can do, on 今天 itself ----------
-   A picture may answer __fx.feed() (a treat, only to look at: it ticks nothing), __fx.feedLabel (what the button says, 喂鱼 when there is none),
-   __fx.tap(x,y) (touched there, both from 0 to 1) and __fx.line() (one short sentence about how it stands). What it does not
-   answer is not offered. The treat comes up by itself once something of ten minutes or more is finished, for three minutes */
-var FED_KEY='tt.fed';
+/* ---------- what the picture can do, on 今天 itself ----------
+   3.7: no button and no word stands on it (HK 12-23: 中间为什么突然冒个按钮). A tap feeds, a stroke to the side brings the next picture; both are
+   in 设置 → 背景 as well. A picture may answer __fx.feed() (a treat, only to look at: it ticks nothing) and __fx.tap(x,y) (touched there, both from 0 to 1) */
 function fxOf(){try{return tk.f&&!tk.rest&&tk.f.classList.contains('on')&&tk.f.contentWindow.__fx||null;}catch(x){return null;}}
-function feedDue(now){
-  var e=lastDone(now),fed='';try{fed=localStorage.getItem(FED_KEY)||'';}catch(x){}
-  return e&&now-e.e<18e4&&e.e-e.s>=6e5&&!isSleep(e.k)&&!/[abgm]/.test(srcOf(e))&&fed!==e.id?e.id:'';
-}
-function treatDraw(){
-  var box=document.getElementById('treat'),now=Date.now(),x=fxOf(),on=document.querySelector('.app.stage.tank')&&x&&!document.querySelector('#hero.catch'),due=on&&x.feed?feedDue(now):'',tip=on&&tk.tip>now,
-    line=tip&&x.line?String(x.line()||'').split('，')[0].slice(0,12):'',key=!on||!tip&&!due?'':[tip?'tip':'due',due,line,backNow().k].join('|');
-  if(box.dataset.key===key)return;box.dataset.key=key;box.textContent='';if(!key)return;
-  var label=x.feed&&(x.feedLabel||'喂鱼'),i=0;while(BACKS[i].k!==backNow().k)i++;var other=BACKS[(i+1)%BACKS.length];
-  box.appendChild(el('div',{class:'tip',role:'group','aria-label':backNow().name},
-    tip?line?el('span',{text:line}):null:el('span',{text:'刚记下一段'}),
-    label?el('button',{class:'do',type:'button',id:'treat-feed',text:label,onclick:function(){
-      try{fxOf().feed();}catch(err){}haptic();tk.tip=0;if(due)try{localStorage.setItem(FED_KEY,due);}catch(err){}treatDraw();}}):null,
-    tip?el('button',{type:'button',id:'treat-back',text:'换'+other.name,onclick:function(){tk.tip=0;backSet(other.k);tankSync(Date.now());treatDraw();}}):null));
-}
+function fxFeed(x){var now=Date.now();if(!x||!x.feed||now-tk.fed<6000)return;tk.fed=now;try{x.feed();}catch(err){}haptic();}   /* one handful at a time */
 function tankTap(ev){
   var r=document.getElementById('tank').getBoundingClientRect(),x=fxOf();
-  if(x&&x.tap&&ev&&ev.clientX)try{x.tap((ev.clientX-r.left)/r.width,(ev.clientY-r.top)/r.height);}catch(err){}
-  if(document.querySelector('.app.stage')){tk.tip=tk.tip>Date.now()?0:Date.now()+7000;treatDraw();}
+  if(x&&x.tap&&backNow().k!=='tank'&&ev&&ev.clientX)try{x.tap((ev.clientX-r.left)/r.width,(ev.clientY-r.top)/r.height);}catch(err){}   /* a knock on the glass would drive the fish from the food */
+  fxFeed(x);
 }
 /* a backup brings its tank along; one that has come further is not replaced */
 function tankRestore(t){
@@ -4315,19 +4324,18 @@ function tankRestore(t){
 function shelterSince(){try{return Number(localStorage.getItem(SHELTER+'.since'))||0;}catch(x){return 0;}}
 /* the shelter has nothing to bring along but the day it began; the earlier one stays */
 function shelterRestore(t){var c=shelterSince();if(!(t>0)||t>Date.now()||(c&&c<=t))return;try{localStorage.setItem(SHELTER+'.since',String(t));}catch(x){}}
-/* a tap touches the picture, a clear stroke to the side brings the next one, whose name stands there for a moment */
+/* a tap touches the picture, a clear stroke to the side brings the next one */
 (function(){
   var box=document.getElementById('tank'),at=null,slid=0;
   box.addEventListener('pointerdown',function(ev){at=ev.isPrimary?{x:ev.clientX,y:ev.clientY}:null;});
   box.addEventListener('pointercancel',function(){at=null;});
   box.addEventListener('pointerup',function(ev){
-    if(!at||closing)return;var dx=ev.clientX-at.x,dy=ev.clientY-at.y,n=BACKS.length,i,t;at=null;
+    if(!at||closing)return;var dx=ev.clientX-at.x,dy=ev.clientY-at.y,n=BACKS.length,i;at=null;
     if(Math.max(Math.abs(dx),Math.abs(dy))>12)slid=Date.now();
     if(Math.abs(dx)<60||Math.abs(dx)<2*Math.abs(dy))return;
     for(i=0;BACKS[i].k!==backNow().k;)i++;
     backSet(BACKS[(i+(dx<0?1:n-1))%n].k);
-    t=box.querySelector('.tname');if(t)t.remove();box.appendChild(t=el('span',{class:'tname',text:backNow().name}));setTimeout(function(){t.remove();},1800);
-    tk.tip=0;tankSync(Date.now());treatDraw();
+    tankSync(Date.now());
   });
   box.addEventListener('click',function(ev){if(Date.now()-slid>400)tankTap(ev);});
 })();

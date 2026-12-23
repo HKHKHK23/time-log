@@ -103,8 +103,9 @@ with sync_playwright() as p:
     # clear, keyboard
     pg.locator('#just .rate:has(.sl[aria-label="精力"]) .rv').click(); ok(rv(pg,'精力','#just')=='空','number clears')
     slider(pg,'精力','#just').focus()
-    for k in ['ArrowRight']*5: pg.keyboard.press(k)
-    ok(rv(pg,'精力','#just')=='1→5','arrows move end',rv(pg,'精力','#just'))
+    pg.keyboard.press('ArrowLeft'); ok(rv(pg,'精力','#just')=='5','(3.7) arrows start from the middle',rv(pg,'精力','#just'))
+    for k in ['Shift+ArrowLeft']*4: pg.keyboard.press(k)
+    ok(rv(pg,'精力','#just')=='1→5','shift arrows give it a start',rv(pg,'精力','#just'))
     pg.keyboard.press('Shift+ArrowRight'); pg.keyboard.press('Shift+ArrowRight'); ok(rv(pg,'精力','#just')=='3→5','shift arrows move start',rv(pg,'精力','#just'))
     for k in ['ArrowRight']*9: pg.keyboard.press(k)
     ok(rv(pg,'精力','#just')=='3→10','end clamps at 10',rv(pg,'精力','#just'))
@@ -117,7 +118,7 @@ with sync_playwright() as p:
     ok(raw(pg)['v']==4,'stored as v4')
     # the next item ends this one → just card again, leave empty
     pg.wait_for_timeout(1100); tile(pg,'驾照'); ok('实验室项目' in pg.locator('#just').inner_text(),'just card on the next switch')
-    pg.wait_for_timeout(200); ok(rv(pg,'精力','#just')=='空' and rv(pg,'开心','#just')=='空' and pg.evaluate("document.querySelector('#just .sl b').style.left").startswith('55.'),'(2.1) nothing chosen yet; the slider rests at the level before',[rv(pg,'精力','#just'),rv(pg,'开心','#just')])
+    pg.wait_for_timeout(200); ok(rv(pg,'精力','#just')=='空' and rv(pg,'开心','#just')=='空' and pg.evaluate("document.querySelector('#just .sl b').style.left")=='50%','(3.7) nothing chosen yet: the knob waits in the middle, whatever the level before',[rv(pg,'精力','#just'),rv(pg,'开心','#just')])
     drag(pg,'精力',6,8,'#just'); ok(rv(pg,'精力','#just')=='6→8','drag from the carried level',rv(pg,'精力','#just'))
     drag(pg,'精力',8,3,'#just'); ok(rv(pg,'精力','#just')=='6→3','carried start: end can go down too',rv(pg,'精力','#just'))
     drag(pg,'精力',9,7,'#just'); ok(rv(pg,'精力','#just')=='9→7','carried start can be replaced: drag from anywhere',rv(pg,'精力','#just'))
@@ -967,7 +968,7 @@ with sync_playwright() as p:
     ctx,pg,rl=wh(11,[('sleep',-0.2,10.4),('misc',10.4,None)],0.8,8.2); rl.sleep['e']=T(8,30); pg.clock.run_for(360000); go(pg); ok(E(pg)[0]==('sleep',-0.2,8.5),'WHOOP corrects itself: followed',E(pg)); bye(ctx,pg,'23 whoop revised')
     # #just 起床精力 is open while WHOOP answers: the time is put right in it, what he has chosen stays
     ctx,pg,rl=at(10.4,OPT(),[('sleep',-0.2,None)]); rl.sleep={'ok':True,'s':T(0,48),'e':T(8,12)}; pg.click('#go-next'); go(pg); ok(pg.locator('#just .sl[aria-label="起床精力"]').count()==1,'结束 睡觉 asks 起床精力 in #just'); x,y=xy(pg,'起床精力',7,'#just'); pg.mouse.click(x,y); pg.clock.run_for(300000); go(pg)
-    ok('08:12' in tx(pg,'#just') and rv(pg,'起床精力','#just')=='7','just card shows 08:12, his 7 is kept',tx(pg,'#just')); e=entries(pg)[0]; ok(e['e']==T(8,12) and e.get('en')==7,'and saves both',e); bye(ctx,pg,'23 whoop sheet')
+    ok(pg.locator('#just').count()==0,'(3.7) rated: the card has folded away by itself',tx(pg,'main')); e=entries(pg)[0]; ok(e['e']==T(8,12) and e.get('en')==7,'and saves both',e); bye(ctx,pg,'23 whoop sheet')
 
     # ---------- 24 (2.2/3.0) one thing after another: simplified front page + 换一件 + 整理 ----------
     def seq(i,n,a,lv='必做',plan='',b=None,done=False): return {'id':str(i)*32,'name':n,'plan':plan,'level':lv,'start':I(T(0,round(a*60))),'end':None if b is None else I(T(0,round(b*60))),'done':done,'skip':False}
@@ -1263,7 +1264,7 @@ with sync_playwright() as p:
         b=pg.locator('#tank').bounding_box(); x,y=b['x']+b['width']/2,b['y']+b['height']*.45; pg.mouse.move(x-dx/2,y-dy/2); pg.mouse.down(); pg.mouse.move(x,y); pg.mouse.move(x+dx/2,y+dy/2); pg.mouse.up(); pg.wait_for_timeout(200)
     nm=lambda pg: pg.get_attribute('#tank','aria-label')
     ctx,pg,rl=at(13.6,ORD((1,)),DAY28,tank=True); tank_until(pg,lambda t:t['wake']); a=LS(pg,'tt.v1'); stroke(pg,20,-160); ok(nm(pg)=='鱼缸' and LS(pg,'tt.back') is None,'up and down: not another picture',nm(pg))
-    stroke(pg,-160); ok(nm(pg)=='避难所' and pg.locator('#tankfull').count()==0 and tx(pg,'#tank')=='避难所','to the side: the shelter, named, not opened',(nm(pg),tx(pg,'#tank')))
+    stroke(pg,-160); ok(nm(pg)=='避难所' and pg.locator('#tankfull').count()==0 and tx(pg,'#tank')=='','(3.7) to the side: the shelter, no word on the picture, not opened',(nm(pg),tx(pg,'#tank')))
     FR="()=>{try{return document.querySelector('#tank iframe').contentWindow.__fx.frames()}catch(e){return -1}}"
     ok(wait_js(pg,SH) and wait_js(pg,"()=>(%s)()>3"%FR),'it moves'); f0=pg.evaluate(FR); pg.wait_for_timeout(1500); ok(pg.evaluate(FR)>f0,'and goes on moving'); ok(LS(pg,'tt.v1')==a,'the records are as they were')
     pg.evaluate("document.querySelector('#tank iframe').contentWindow.document.getElementById('glCanvas').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()"); pg.wait_for_timeout(300); pg.clock.run_for(1000); pg.wait_for_timeout(500); ok(wait_js(pg,"()=>{const f=document.querySelector('#tank iframe');return !!(f&&f.contentWindow.__fx&&!f.contentWindow.__fx.lost())}"),'the drawing surface taken away: made anew')
