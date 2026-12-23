@@ -453,7 +453,7 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 .app.tank{display:flex;flex-direction:column}
 .app.tank #tank{display:block}
 .app.tank main{height:auto;flex:1;min-height:0;padding-top:20px}
-#tank img,#tank iframe{position:absolute;left:-3.5%;top:-1%;width:107%;height:107%;border:0;pointer-events:none}
+#tank img,#tank iframe{position:absolute;left:0;top:0;width:100%;height:100%;border:0;pointer-events:none}
 #tank img{object-fit:cover}
 #tank iframe{opacity:0;transition:opacity .4s}
 #tank iframe.on{opacity:1}
@@ -604,7 +604,7 @@ html.night body{background:#000}
 (function(){var r=document.documentElement,f=parseFloat(getComputedStyle(r).fontSize)||17;if(f>24)r.style.fontSize='24px';else if(f<15)r.style.fontSize='15px';})();
 (function(){
 'use strict';
-var APP_VERSION='3.5.1';
+var APP_VERSION='3.5.2';
 var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=4,PRE2='tt.v1.pre2';
 /* dark enough that white text on a filled tile stays readable */
 /* each activity colour is a pair: the first is used for marks in charts, the pair makes a gradient on the
