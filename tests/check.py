@@ -60,7 +60,7 @@ def pick_swap(pg,name):
         pg.click('#swap-more'); pg.wait_for_timeout(120)
     pg.locator('#swap-temp button',has_text=name).first.click()
 def tile(pg,name): pg.locator('.tile',has_text=name).first.click()
-NOPROBE="try{if(!localStorage.getItem('tt.acc'))localStorage.setItem('tt.acc','{\"from\":\"9999\",\"slots\":[]}')}catch(e){}"  # 3.5 the question at random times would stand over the page; it has its own checks
+NOPROBE="try{if(!localStorage.getItem('tt.acc'))localStorage.setItem('tt.acc','{\"from\":\"9999\",\"slots\":[]}');if(!localStorage.getItem('tt.gapoff'))localStorage.setItem('tt.gapoff','1')}catch(e){}"  # 3.5 the question at random times, and 3.6 the one about empty time, would stand over the page; they have their own checks
 def fresh(br,wake=False,tank=False,**kw):
     ctx=br.new_context(viewport={'width':390,'height':844},device_scale_factor=2,locale='zh-CN',timezone_id='Europe/London',service_workers='block',**kw)
     if not wake: ctx.add_init_script("try{localStorage.setItem('tt.wakeask','off')}catch(e){}")  # 1.43 起床精力 question off except in its own test
@@ -454,14 +454,14 @@ with sync_playwright() as p:
     seed(pg,{'v':4,'items':None,'days':{'2026-12-04':{'u':1,'e':[{'id':'z','k':'sleep','s':s0,'e':e0}]}}})
     review(pg); pg.wait_for_timeout(300)
     row=pg.locator('.row.entry',has_text='睡觉').first.inner_text()
-    ok('接前一天' not in row and '02:34 → 09:40' in row and '7:06' in row,'(2.1) the night is whole on the day he wakes up',row)
+    ok('接前一天' not in row and '02:34' in row and '09:40' in row and '7:06' in row,'(2.1) the night is whole on the day he wakes up',row)
     pg.locator('.nav .round').first.click(); pg.wait_for_timeout(300)
     ok(pg.locator('.row.entry',has_text='睡觉').count()==0,'(2.1) and not listed a second time on the day before')
     pg.locator('.nav .round').last.click(); pg.wait_for_timeout(300)
     pg.locator('.row.entry',has_text='睡觉').first.click(); pg.wait_for_timeout(450)
     pg.fill('#f-end','09:55'); pg.click('#overlay .btn.primary'); pg.wait_for_timeout(450)
     ok(entries(pg)[0]['e']==e0+15*60000,'end moved past 05:00 is saved',entries(pg))
-    ok('02:34 → 09:55' in pg.locator('.row.entry',has_text='睡觉').first.inner_text(),'and shown')
+    ok('09:55' in pg.locator('.row.entry',has_text='睡觉').first.inner_text(),'and shown')
     # 1.33: saving joins two touching stretches of the same item into one
     s1=int(time.mktime((2026,12,5,9,55,0,0,0,0))*1000); e1=int(time.mktime((2026,12,5,11,0,0,0,0,0))*1000)
     seed(pg,{'v':4,'items':None,'days':{'2026-12-04':{'u':1,'e':[{'id':'z','k':'sleep','s':s0,'e':e0+15*60000}]},'2026-12-05':{'u':1,'e':[{'id':'y','k':'sleep','s':s1,'e':e1}]}}})
