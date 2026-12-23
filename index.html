@@ -583,7 +583,7 @@ html.night body{background:#000}
 (function(){var r=document.documentElement,f=parseFloat(getComputedStyle(r).fontSize)||17;if(f>24)r.style.fontSize='24px';else if(f<15)r.style.fontSize='15px';})();
 (function(){
 'use strict';
-var APP_VERSION='3.4';
+var APP_VERSION='3.5';
 var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=4,PRE2='tt.v1.pre2';
 /* dark enough that white text on a filled tile stays readable */
 /* each activity colour is a pair: the first is used for marks in charts, the pair makes a gradient on the
@@ -2944,6 +2944,7 @@ function viewReview(now){
           !cont&&e.en?el('span',{text:'精力 '+level(e,'en')}):null,!cont&&e.hp?el('span',{text:'开心 '+level(e,'hp')}):null));
       if(e.n)what.appendChild(el('small',{text:e.n}));
       if(autoOf(e))what.appendChild(el('small',{class:'auto',text:'起床时间已按 WHOOP 自动改'}));
+      if(e.k==='gym'&&workOf(e))what.appendChild(el('small',{class:'auto',text:'按手环填的'}));
       rows.push(el('button',{class:'row entry',type:'button',onclick:function(){openEdit(e);}},
         chip(e.k,'s'),what,el('span',{class:'len',text:durShort(cont?en-s:full-e.s)})));
       cursor=Math.max(cursor,en);
@@ -3790,9 +3791,9 @@ loadSync();
 loadPlan();
 snapshot();
 render();
-setTimeout(fetchPlan,1200);setTimeout(fetchWake,300);
+setTimeout(fetchPlan,1200);setTimeout(fetchWake,300);setTimeout(fetchWorks,4000);
 setInterval(tick,1000);
-setInterval(function(){fetchWake();if(quiet())render();if(planOn()&&Date.now()-plan.at>3e5)fetchPlan();if(Date.now()-checkedAt>18e5)checkNew();},60000);
+setInterval(function(){fetchWake();fetchWorks();if(quiet())render();if(planOn()&&Date.now()-plan.at>3e5)fetchPlan();if(Date.now()-checkedAt>18e5)checkNew();},60000);
 window.addEventListener('storage',function(ev){if(ev.key!==LS_KEY&&ev.key!==null)return;if(holdingSlider()){slDeferred.storage=true;return;}if(syncFromStorage()){sheetShown=false;render();}});
 document.addEventListener('touchstart',function(){},{passive:true});
 window.addEventListener('online',function(){scheduleSync(500);fetchPlan();});
@@ -3852,6 +3853,38 @@ function fetchWake(){
   if(!known&&e.e!=null&&(now-e.e>6*36e5||wakeDone===e.id+e.e))return;
   wakeBusy=true;wakeSeen=now;
   planCall(sync.url,{op:'ai',whoop:'sleep'}).then(function(res){wakeBusy=false;if(res&&res.ok&&typeof res.s==='number'&&typeof res.e==='number')applyWake(res.s,res.e);}).catch(function(){wakeBusy=false;});
+}
+/* 3.5: 运动 from the band. The relay answers {op:'ai',whoop:'work'} (an older relay: not ok) with {ok, list:[{id,s,e,n}]}. A workout is put
+   where nothing is recorded; a 运动 that is still running ends where the band says it ended. What he recorded himself is never
+   changed, and each workout is looked at once: what he deletes or takes back does not come again. WORK_KEY {band id: {t, e: record}} */
+var WORK_KEY='tt.workauto',workSeen=0,workBusy=false;
+function workOf(e){var m=readMap(WORK_KEY);return Object.keys(m).some(function(i){return m[i].e===e.id&&m[i].to===e.e;});}
+function fetchWorks(){
+  var now=Date.now();if(!sync.url||workBusy||document.hidden||navigator.onLine===false||now-workSeen<9*6e4||!items.some(function(i){return i.id==='gym'&&!i.gone;}))return;
+  workBusy=true;workSeen=now;
+  planCall(sync.url,{op:'ai',whoop:'work'}).then(function(res){workBusy=false;if(res&&res.ok&&res.list)applyWorks(res.list);else if(!res||res.why!=='busy')workSeen=now+3*36e5;}).catch(function(){workBusy=false;});
+}
+function applyWorks(list){
+  if(!quiet()){workSeen=0;return;}
+  var now=Date.now(),m=readMap(WORK_KEY),made=[],back=[],said='';
+  list.forEach(function(w){
+    if(m[w.id]||!(w.e>w.s)||w.e>now||now-w.e>36*36e5)return;
+    var s=Math.floor(w.s/6e4)*6e4,e=Math.floor(w.e/6e4)*6e4,hit=entries.filter(function(o){return o.s<e&&endOf(o,now)>s;}),own=hit.filter(function(o){return o.k==='gym';})[0],walk=/walk|hik/i.test(w.n||''),nm=walk?'散步':'运动';
+    m[w.id]={t:now,e:''};
+    if(own){
+      if(own.e!=null||now-e<5*6e4||e<=own.s){if(own.e==null)delete m[w.id];return;}
+      back.push({id:own.id,e:null});own.e=e;m[w.id].e=own.id;m[w.id].to=e;said=nm+'按手环记到 '+hm(e);return;
+    }
+    /* the ends may touch what stands beside it by a few minutes; anything more is something else he was doing */
+    hit.forEach(function(o){if(o.s<=s)s=Math.max(s,endOf(o,now));else e=Math.min(e,o.s);});
+    if(e-s<10*6e4||e-s<(w.e-w.s)*.8)return;
+    var id=uid();entries.push({id:id,k:'gym',s:s,e:e});made.push(id);nameDid(id,nm);m[w.id].e=id;m[w.id].to=e;said='按手环补上 '+nm+' '+hm(s)+'–'+hm(e);
+  });
+  saveMap(WORK_KEY,m);if(!said)return;
+  snapshot(true);persist();render();
+  toast(said,{label:'撤销',fn:function(){
+    entries=entries.filter(function(e){return made.indexOf(e.id)<0;});
+    back.forEach(function(b){var e=entryOf(b.id);if(e&&!running())e.e=b.e;});persist();render();}});
 }
 function applyWake(ws,we){
   var now=Date.now(),e=wakeTarget(now);
@@ -3935,7 +3968,7 @@ function applyWake(ws,we){
 scheduleSync(2000);setTimeout(wakeAsk,800);
 document.addEventListener('visibilitychange',function(){
   if(document.hidden){abortSlide();tankDrop();loadSync();if(Object.keys(sync.pending).length)runSync();return;}
-  scheduleSync(1000);fetchPlan();fetchWake();tk.fail=0;
+  scheduleSync(1000);fetchPlan();fetchWake();fetchWorks();tk.fail=0;
   if(holdingSlider()){slDeferred.storage=true;slDeferred.render=true;checkNew();return;}
   var changed=syncFromStorage();snapshot();
   if(changed){sheetShown=false;render();}else if(quiet())render();else tankSync(Date.now());
