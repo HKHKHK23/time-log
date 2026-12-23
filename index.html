@@ -990,7 +990,7 @@ function fetchPlan(){
     plan.rows.forEach(function(r){var p=plan.pending[r.id];if(p){r.done=!!p.done;r.skip=!!p.skip;}});
     Object.keys(plan.pending).forEach(function(id){if(!plan.rows.some(function(r){return r.id===id;}))delete plan.pending[id];});
     plan.ok=true;plan.at=Date.now();savePlan();
-    flushPlan();askOrder();
+    flushPlan();askOrder();fetchWake();            /* a cold start: whether last night is missing is only known with the plan here */
     if(quiet()&&(view==='now'||!was))render();
   }).catch(function(){planBusy=false;});
 }
