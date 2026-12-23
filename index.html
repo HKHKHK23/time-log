@@ -2762,7 +2762,7 @@ function moreText(box){
 function stageFit(){
   var app=document.querySelector('.app.stage'),box=document.querySelector('.app.stage .line'),j=document.getElementById('just');if(!box)return;
   var room=app.clientHeight*.6-(j?j.offsetHeight+12:0),more=box.querySelector('.more .val'),l;
-  while(box.offsetHeight>room&&(l=[].filter.call(box.querySelectorAll('.next'),function(x){return !x.classList.contains('fix');})).length>(j?0:1)){l[l.length-1].remove();more.dataset.n=String(+more.dataset.n+1);}
+  while(box.offsetHeight>room&&(l=[].filter.call(box.querySelectorAll('.next'),function(x){return !x.classList.contains('fix');})).length>(j||box.querySelector('.fix')?0:1)){l[l.length-1].remove();more.dataset.n=String(+more.dataset.n+1);}
   moreText(box);
 }
 /* the same button in the same place on every page: into 回顾, and one step back from wherever he is */
