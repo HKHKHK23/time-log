@@ -539,6 +539,7 @@ html.night body{background:#000}
 .ln.quick .q.all{display:flex;align-items:center;margin-left:auto;padding:0 2px 0 6px;background:none;color:var(--mute);font-weight:400}
 .ln.quick .q.all svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .ln.quick .dot{border-style:dashed}
+.since>span{display:inline-block}
 .ln.now .btns{flex:none;display:flex;flex-direction:column;align-items:center}
 .ln.now .ps{min-width:92px;min-height:44px;margin-bottom:-6px;text-align:center;font-weight:600;color:#dfe6ea}
 .accbar{display:flex;gap:2px;height:10px;margin-top:8px}
@@ -2857,7 +2858,7 @@ function stageLine(now,r){
   }
   for(i=0;i<x.name.length;i++)len+=x.name.charCodeAt(i)>255?1:.56;
   if(x.t){c=el('span',{class:'clock',id:'clock'});paintClock(c,now-x.t);}
-  var ink=x.k&&isInk(x.k),how=x.row&&!isBed(x.row)&&planNoteFull(x.row),inner=[el('span',{class:'tag'+(ink?' ink':''),text:x.tag}),el('span',{class:'name'+(len>8.2?' long':''),id:'now-name',text:x.name}),c,x.sub||how?el('span',{class:'since',text:(x.sub||'看做法')+(how?' ›':'')}):null];
+  var ink=x.k&&isInk(x.k),how=x.row&&!isBed(x.row)&&planNoteFull(x.row),inner=[el('span',{class:'tag'+(ink?' ink':''),text:x.tag}),el('span',{class:'name'+(len>8.2?' long':''),id:'now-name',text:x.name}),c,x.sub||how?el('span',{class:'since'},((x.sub||'看做法')+(how?' ›':'')).match(/[^，]+，?/g).map(function(t){return el('span',{text:t});})):null];
   box.appendChild(el('div',{class:'ln now'+(r?' live':' idle'),style:x.k?'--dot:'+(ink?'#8b98a3':colorOf(x.k)):''},dot(),
     x.pick?el('div',{class:'body'},inner):el('button',{class:'body',type:'button',id:'line-now','aria-label':x.tag+'：'+x.name+(x.sub?'，'+x.sub:'')+(x.row?'，看做法':r?'，改时间':''),onclick:function(){if(x.row)openPlan(x.row.id);else if(r)openEdit(r);}},inner),
     el('div',{class:'btns'},el('button',{class:'btn go rd'+(ink?' ink':''),style:x.k?'--g:'+goBg(x.k):'',type:'button',id:'go-next','aria-label':x.pick?'选一件开始':x.word==='接着做'?'接着做 '+x.name:x.word==='结束'?'结束 '+x.name:'开始 '+x.name,onclick:x.pick?openPick:press(x.run)},el('span',{text:x.word})),
@@ -2887,7 +2888,7 @@ function moreText(box){
 function stageFit(){
   var app=document.querySelector('.app.stage'),box=document.querySelector('.app.stage .line'),j=document.getElementById('just');if(!box)return;lifeFit();
   var room=app.clientHeight*.6-(j?j.offsetHeight+12:0),more=box.querySelector('.more .val'),l;
-  while(box.offsetHeight>room&&(l=[].filter.call(box.querySelectorAll('.next'),function(x){return !x.classList.contains('fix')&&!x.classList.contains('bed');})).length>(j?0:1)){l[l.length-1].remove();if(more)more.dataset.n=String(+more.dataset.n+1);}
+  while(box.offsetHeight>room&&(l=[].filter.call(box.querySelectorAll('.next'),function(x){return !x.classList.contains('fix')&&!x.classList.contains('bed');})).length>(j||box.querySelector('.fix')?0:1)){l[l.length-1].remove();if(more)more.dataset.n=String(+more.dataset.n+1);}
   moreText(box);
 }
 /* the same button in the same place on every page: into 回顾, and one step back from wherever he is */
@@ -3014,7 +3015,7 @@ function probeSheet(){
     el('div',{class:'foot'},el('button',{class:'btn sm bare',type:'button',id:'probe-no',text:'不记得了',onclick:once(function(){say('x');})})));
 }
 /* the knock on the lock screen: only when the relay can send one; asked for once, right after an answer */
-function b64(s){s=s.replace(/-/g,'+').replace(/_/g,'/');var b=atob(s+'==='.slice((s.length+3)%4)),u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u;}
+function unb64(s){s=s.replace(/-/g,'+').replace(/_/g,'/');var b=atob(s+'==='.slice((s.length+3)%4)),u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u;}
 function canKnock(){return 'PushManager' in window&&'Notification' in window&&!!navigator.serviceWorker;}
 function knockKey(){return planCall(sync.url,{op:'ai',knock:'key'}).then(function(r){return r&&r.ok&&r.key||'';},function(){return '';});}
 function offerKnock(){
@@ -3028,7 +3029,7 @@ function knockOn(){
   var o=acc();if(!canKnock()||!o.key){toast('现在还不能在锁屏上问');return;}
   Notification.requestPermission().then(function(p){
     if(p!=='granted'){toast('没有打开，打开 App 时还会问');return;}
-    return navigator.serviceWorker.ready.then(function(g){return g.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64(o.key)});}).then(function(sub){
+    return navigator.serviceWorker.ready.then(function(g){return g.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:unb64(o.key)});}).then(function(sub){
       return planCall(sync.url,{op:'ai',knock:'on',to:sub.endpoint,at:probeSlots().filter(function(t){return t>Date.now();})});
     }).then(function(r){if(!r||!r.ok)throw 0;o=acc();o.on=1;accSave(o);toast('好，会在锁屏上问');if(view==='setup')render();});
   }).catch(function(){toast('没有打开，打开 App 时还会问');});
@@ -4014,11 +4015,11 @@ var FED_KEY='tt.fed';
 function fxOf(){try{return tk.f&&!tk.rest&&tk.f.classList.contains('on')&&tk.f.contentWindow.__fx||null;}catch(x){return null;}}
 function feedDue(now){
   var e=lastDone(now),fed='';try{fed=localStorage.getItem(FED_KEY)||'';}catch(x){}
-  return e&&now-e.e<18e4&&e.e-e.s>=6e5&&!isSleep(e.k)&&srcOf(e)==='t'&&fed!==e.id?e.id:'';
+  return e&&now-e.e<18e4&&e.e-e.s>=6e5&&!isSleep(e.k)&&!/[abgm]/.test(srcOf(e))&&fed!==e.id?e.id:'';
 }
 function treatDraw(){
   var box=document.getElementById('treat'),now=Date.now(),x=fxOf(),on=document.querySelector('.app.stage.tank')&&x&&!document.querySelector('#hero.catch'),due=on&&x.feed?feedDue(now):'',tip=on&&tk.tip>now,
-    line=tip&&x.line?String(x.line()||'').slice(0,24):'',key=!on||!tip&&!due?'':[tip?'tip':'due',due,line,backNow().k].join('|');
+    line=tip&&x.line?String(x.line()||'').split('，')[0].slice(0,12):'',key=!on||!tip&&!due?'':[tip?'tip':'due',due,line,backNow().k].join('|');
   if(box.dataset.key===key)return;box.dataset.key=key;box.textContent='';if(!key)return;
   var label=x.feed&&(x.feedLabel||'喂鱼'),i=0;while(BACKS[i].k!==backNow().k)i++;var other=BACKS[(i+1)%BACKS.length];
   box.appendChild(el('div',{class:'tip',role:'group','aria-label':backNow().name},
