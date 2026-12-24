@@ -2866,10 +2866,10 @@ function forkLine(now,r,x){
   function pr(cls,id,left,right,act,fn,aria){return el('button',{class:'pr '+cls,type:'button',id:id,'aria-label':aria||null,onclick:fn},el('span',{class:'l',text:left}),cls==='gap'?null:dot(),el('span',{class:'r'},right?el('span',{text:right}):null,act?el('span',{class:'act',text:act}):null));}
   function tint(k){return k?isInk(k)?'#8b98a3':colorOf(k):'';}
   /* above: what was done. A thing with something in between is drawn as the loop it was */
-  var d=pa.back||pa.did,main=d&&midOf(d)?entryOf(midOf(d)):d,mn=main?didName(main):'',mids=[],own={};
+  var d=pa.back||pa.did,main=d&&midOf(d)?entryOf(midOf(d)):d,mn=main?didName(main):'',mids=[],own={},drawn=just?[just.id]:[];
   if(d&&!held&&!(r&&nowName(r,now)===mn)){entries.forEach(function(e){if(e.s>=dayStart(dkey(now))&&didName(e)===mn)own[e.id]=1;});mids=entries.filter(function(e){return e.e!=null&&own[midOf(e)];}).sort(function(a,b){return a.s-b.s;});}
   if(d&&mids.length&&(pa.back||!pa.day)){
-    var kinds=[],mt=0,c1=tint(main.k),c2=tint(mids[0].k);mids.forEach(function(e){var n=sayEntry(e);if(kinds.indexOf(n)<0)kinds.push(n);mt+=e.e-e.s;});
+    var kinds=[],mt=0,c1=tint(main.k),c2=tint(mids[0].k);drawn=drawn.concat(Object.keys(own));mids.forEach(function(e){var n=sayEntry(e);drawn.push(e.id);if(kinds.indexOf(n)<0)kinds.push(n);mt+=e.e-e.s;});
     box.appendChild(el('div',{class:'lp'},lines('','0 0 60 72',[['M30 0 C30 14 6 10 6 26 V46 C6 62 30 58 30 72',c1],['M30 0 C30 14 54 10 54 26 V46 C54 62 30 58 30 72',c2]]),
       el('button',{class:'a',type:'button',id:'line-did','aria-label':sayEntry(main)+'，点一下可以改',onclick:function(){if(pa.back)openMarks(pa.back);else openEdit(main);}},el('b',{text:sayEntry(main)}),'共 '+lateText(nameMs(mn,now)),pa.marks?el('span',{class:'mk'},('已存：'+pa.marks).match(/[^，]+，?/g).map(function(t){return el('span',{text:t});})):null),
       el('button',{class:'b',type:'button',id:'line-between','aria-label':'中途：'+kinds.join('、')+'，点一下可以改',onclick:function(){if(mids.length===1)openEdit(mids[0]);else openDay(dkey(now));}},el('b',{text:kinds.length>1?kinds[0]+'等 '+mids.length+' 段':kinds[0]}),'中途，'+lateText(mt))));
@@ -2877,7 +2877,7 @@ function forkLine(now,r,x){
   else if(pa.back)box.appendChild(pr('did saved','line-did',sayEntry(d),'已存：'+pa.marks,'',function(){openMarks(d);},sayEntry(d)+'，已存 '+pa.marks+'，点一下可以改'));
   else if(pa.day)box.appendChild(pr('did day','line-day',pa.day.eve?'今天的时间线':'昨天的时间线','','看',function(){openDay(pa.day.key);}));
   else if(d)box.appendChild(pr('did','line-did',sayEntry(d),hm(d.s)+'–'+hm(d.e),'',function(){openEdit(d);},'刚做完的：'+sayEntry(d)+'，'+hm(d.s)+'–'+hm(d.e)+'，点一下可以改'));
-  var sk=Object.keys(own).concat(mids.map(function(e){return e.id;}),d?d.id:[],just?just.id:[]);box.dataset.not=sk.join(' ');box.dataset.till=String(r?r.s:now);
+  if(box.querySelector('#line-did'))drawn.push(d.id);box.dataset.not=drawn.join(' ');box.dataset.till=String(r?r.s:now);
   /* the first two hours after waking fill themselves in as 杂事 once he starts something; until then he is told, and can say what it was */
   var show=pa.show,mg=!r&&!held&&mornGap(now);if(mg&&!mg.next&&now-mg.s>=6e5&&!show.some(function(g){return g.s===mg.s;}))show=show.concat([{s:mg.s,e:now}]);
   if(show.length){
