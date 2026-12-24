@@ -581,6 +581,9 @@ html.night.sky:has(#overlay .scrim){background-color:#000}
 .col.off .clock{color:var(--mute)}
 .col .since{display:block;margin-top:3px;color:var(--mute);font-size:.8824rem;font-variant-numeric:tabular-nums}
 .col.dim .name,.col.dim .since{opacity:.62}
+.cols:has(.tip){align-items:stretch}
+.cols:has(.tip) .fbs{margin-top:auto;padding-top:10px}
+.col .how{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
 .col .fbs{display:flex;justify-content:center;gap:8px;margin-top:10px;max-width:100%}
 .col .fb{flex:none;min-width:58px;min-height:46px;padding:0 15px;border-radius:23px;font-size:1rem;font-weight:600;display:flex;align-items:center;justify-content:center;white-space:nowrap;background:#2a2a2e;color:var(--ink)}
 .col .fb.main{background:var(--g,#ececee);color:#0b1016}
@@ -654,7 +657,7 @@ html.night.sky:has(#overlay .scrim){background-color:#000}
 (function(){var r=document.documentElement,f=parseFloat(getComputedStyle(r).fontSize)||17;if(f>24)r.style.fontSize='24px';else if(f<15)r.style.fontSize='15px';})();
 (function(){
 'use strict';
-var APP_VERSION='3.9.1';
+var APP_VERSION='3.10';
 var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=4,PRE2='tt.v1.pre2';
 /* one flat colour per kind of activity, all at a like lightness and a low saturation so that none shouts over the others; dark text (#141416)
    reads on every one but the last. The numbers keep their hue families, so stored colour numbers still mean the same hue */
@@ -1245,7 +1248,7 @@ function fixTime(sw){return {label:'改时间',fn:function(){
   checkin={id:e.id,t0:sw.at,next:sw.nid,back:Math.round((sw.at-e.e)/60000),endOnly:true,odd:null,sw:sw,en:0,en0:0,hp:0,hp0:0};renderSheet();}};}
 function switchToast(sw){
   var e=entryOf(sw.pid),n=entryOf(sw.nid);if(!n)return;
-  toast(sw.to?(e?(sw.stop?'先停下 ':'已结束 ')+sayName(sw.what||itemOf(e.k).name,e.k)+'，':'')+(sw.again?'接着做 ':'开始 ')+sayName(sw.to,n.k):e?'已结束'+itemOf(e.k).name+'，开始'+itemOf(n.k).name:'开始记 '+itemOf(n.k).name,[{label:'撤销',fn:function(){undoSwitch(sw);}}].concat(e&&!checkin?[fixTime(sw)]:[]));
+  toast(sw.to?(e?(sw.stop?'先停下 ':'已结束 ')+sayName(sw.what||itemOf(e.k).name,e.k)+'，':'')+(sw.again?'接着做 ':'开始 ')+((readMap(DID_KEY)[n.id]||{}).tip?sw.to:sayName(sw.to,n.k)):e?'已结束'+itemOf(e.k).name+'，开始'+itemOf(n.k).name:'开始记 '+itemOf(n.k).name,[{label:'撤销',fn:function(){undoSwitch(sw);}}].concat(e&&!checkin?[fixTime(sw)]:[]));
 }
 /* 1.51: 完成 is written to plan.pending like every other mark, so a failed or offline call can no longer lose the tap:
    it goes out as a plain set once the network is back. Only the moving of later stretches needs the server. */
@@ -2385,6 +2388,7 @@ function isNight(now){var h=new Date(now).getHours();return h>=22||h<DAY_HOUR;}
 /* 2.1: while something is being timed the big button is only about that: 结束 X. What the plan has next stands below it, smaller,
    as 换成 Y. Only when nothing is timed does the big button say 开始 Y, and a stretch marked 可选 never takes it.
    {main, alt}: each {k: item for its colour, icon, text, fn} */
+var TIP_ROW=/^推荐\s*[：:]\s*/;
 function optional(r){return /可选/.test(r.name);}
 function running2(c,now,r){var ci=c?itemForSlot(c.name):null;return !!(c&&r&&!isBed(c)&&under(c,now,r)&&(!ci||ci.id===r.k));}
 function nextActs(now,r,c){
@@ -2437,8 +2441,8 @@ function endNow(id,c,what){
 function chain(rows){return (rows||plan.rows).some(function(r){return !r.e&&r.lv!=='固定';});}
 function fixed(r){return r.lv==='固定'||!!r.e&&/出门|回程|路上|通勤|出发/.test(r.name);}
 function fixEnd(r){return r.e||r.s+36e5;}
-function extra(r){return !fixed(r)&&!isBed(r)&&(r.lv==='可丢'||optional(r));}
-function shortName(r){return r.name.replace(/\s*[（(]可选[）)]/,'');}
+function extra(r){return !fixed(r)&&!isBed(r)&&(r.lv==='可丢'||optional(r)||TIP_ROW.test(r.name));}
+function shortName(r){return r.name.replace(/\s*[（(]可选[）)]/,'').replace(TIP_ROW,'');}
 /* how long it should take, in minutes: 执行方案 begins with 约 30 分钟 or 约 1 小时 40 分钟. 0 = not said */
 var EST=/^\s*约\s*(?:(\d+(?:\.\d+)?)\s*个?小时(半)?\s*(?:(\d+)\s*分钟?)?|(?:\d+\s*[–\-~～至到]\s*)?(\d+)\s*分钟?)\s*[，。；、：,;:]?\s*/;
 function noEst(t){return String(t||'').replace(EST,'');}
@@ -2853,7 +2857,7 @@ function pauseNow(id){
   var on=chainOn(now,r),d=readMap(DID_KEY)[id],nm=nowName(r,now);
   var was=holdGet();if(was&&was.back!==id)was=null;if(was)delete was.was;
   r.e=now;lastSw=null;stepNo++;persist();nameDid(id,nm);
-  holdPut({was:was,id:id,t:now,n:nm,k:r.k,row:on?on.id:'',free:!!(d&&d.free)});render();openPick();
+  holdPut({was:was,id:id,t:now,n:nm,k:r.k,row:on?on.id:'',free:!!(d&&d.free&&!d.tip),tip:!!(d&&d.tip)});render();openPick();
 }
 /* called for every start: what begins while something is on hold belongs to the time in between, unless it is that thing, another task or sleep */
 function holdStart(p,n,r,out){
@@ -2867,7 +2871,7 @@ function resumeNow(){
   if(!said&&!r&&x&&now-p.t<6e4){unpause(p);render();return;}
   var row=plan.rows.filter(function(o){return o.id===p.row&&!handled(o);})[0],mid=r?chainOn(now,r):null;
   if(mid&&(isTask(mid)||isBed(mid)||now-r.s<6e4))mid=null;
-  goingBack=true;try{if(row)goTask(row);else if(p.free)startSaid(p.n);else{startItem(p.k,true);nameDid(running().id,p.n);render();}}finally{goingBack=false;}
+  goingBack=true;try{if(row)goTask(row);else if(p.free)startSaid(p.n);else{startItem(p.k,true);if(p.tip)tipMark(running().id,p.n);else nameDid(running().id,p.n);render();}}finally{goingBack=false;}
   if(mid)markPlan(mid.id,'done',true);                                           /* he has come back from his lunch: that is its end */
   if(!said){var o=document.getElementById('toast');if(o)o.remove();openFill([{s:p.t,e:now,mid:p}]);}
 }
@@ -2876,6 +2880,7 @@ function unpause(p){
   var x=entryOf(p.id),b=p.back&&entryOf(p.back),m;if(!x)return;
   if(b)entries=entries.filter(function(e){return e!==b;});x.e=b?b.e:null;lastSw=null;stepNo++;
   if(p.free&&x.e==null){m=readMap(DID_KEY);m[x.id]={n:p.n,t:Date.now(),free:1};saveMap(DID_KEY,m);}
+  if(p.tip&&x.e==null)tipMark(x.id,p.n);
   if(p.row&&x.e==null)setBegun(p.row,x.s);
   holdPut(p.was||null);persist();
 }
@@ -2927,6 +2932,62 @@ function lines(cls,box,l){
   l.forEach(function(p){var e=document.createElementNS(ns,'path');e.setAttribute('d',p[0]);e.setAttribute('vector-effect','non-scaling-stroke');if(p[2])e.setAttribute('class','dash');else if(p[1])e.style.stroke=p[1];s.appendChild(e);});
   return s;
 }
+/* ---- 3.10: something small once the tasks are done (HK 12-24: 随便推荐我一件什么的，不要就是说完了就是完了吧) ----
+   One at a time and always optional: nothing reminds him of it and nothing is held against him. First what the day's plan has for it, a row named
+   推荐：… or an optional one that is study or exercise; after that this list, starting further on every day and leaving out what he has done
+   in the last four. Three a day, then it is enough. A tap on the name shows another, as everywhere on this page */
+var TIP_KEY='tt.tip',TIP_MAX=3,TIPS=[
+  ['散步','运动',15,'出门走一圈，手机放口袋',8,20],
+  ['回想一道题','专业课',10,'合上讲义，把学过的一题说一遍'],
+  ['和人说说话','杂事',10,'找室友，或者打个电话，聊什么都行',9,22],
+  ['拉伸','运动',5,'脖子、肩膀、腿，各拉一会儿'],
+  ['看一篇新东西','支线探索',10,'挑一篇感兴趣的，看完说一句学到什么'],
+  ['收拾桌面','杂事',5,'只收桌面，别的不管'],
+  ['练一段表达','支线探索',5,'挑今天一件小事，出声讲一分钟'],
+  ['写三句话','杂事',5,'写今天做成了什么，三句就够'],
+  ['做几组深蹲','运动',5,'每组 10 个，做 3 组，中间歇一分钟'],
+  ['读几页书','支线探索',15,'手边哪本都行，读到哪算哪'],
+  ['背几个英文词','支线探索',5,'挑 5 个，每个造一句'],
+  ['想明天一件事','杂事',5,'明天最想做成哪一件，写下来']];
+function tipRow(x){return TIP_ROW.test(x.name)||extra(x)&&/^(学习|运动)$/.test((itemForSlot(x.name)||{}).group);}
+function tipOn(now,r){
+  if(!r)return false;var d=readMap(DID_KEY)[r.id];if(d&&d.tip)return true;
+  var on=chainOn(now,r);return !!on&&tipRow(on)&&!openTasks(now).some(function(o){return !fixed(o);});
+}
+function tipDone(d,from){                                                         /* the names from the list he spent a minute on since then */
+  var t={};entries.forEach(function(e){var n=d[e.id]&&d[e.id].n;if(n&&e.e!=null&&e.s>=from)t[n]=(t[n]||0)+e.e-e.s;});
+  return function(n){return t[n]>=6e4;};
+}
+function tipList(now){
+  var a=dayStart(dkey(now)),h=new Date(now).getHours(),d=readMap(DID_KEY),today=tipDone(d,a),late=tipDone(d,a-4*864e5),n=0,out=[],moved=0;
+  if(isNight(now))return out;
+  entries.forEach(function(e){if(e.e!=null&&e.s>=a&&itemOf(e.k).group==='运动')moved+=e.e-e.s;});
+  dayRows(now).forEach(function(x){if(tipRow(x)&&x.done)n++;});TIPS.forEach(function(t){if(today(t[0]))n++;});
+  if(n>=TIP_MAX)return out;
+  var rows=openRows(now).filter(function(x){return tipRow(x)&&!past(x,now);}),pre=function(x){return TIP_ROW.test(x.name)?0:1;};
+  rows.sort(function(x,y){return pre(x)-pre(y)||x.s-y.s;}).forEach(function(x){
+    var how=(noEst(x.plan).trim().match(/^[^。；\n]+/)||[''])[0];
+    out.push({row:x,n:TIP_ROW.test(x.name)?shortName(x):sayRow(x),est:estText(x),how:how});
+  });
+  var from=Math.round(a/864e5)*5%TIPS.length,l=TIPS.slice(from).concat(TIPS.slice(0,from)).filter(function(t){
+    return !today(t[0])&&!(t[4]&&(h<t[4]||h>=t[5]))&&!(t[1]==='运动'&&moved>=6e5)&&!out.some(function(o){return o.n===t[0];});});
+  var fresh=l.filter(function(t){return !late(t[0]);});
+  return out.concat((fresh.length?fresh:l).map(function(t){return {t:t,n:t[0],est:'约 '+t[2]+' 分',how:t[3]};}));
+}
+function tipFor(now){
+  var l=tipList(now),o=readMap(TIP_KEY).day,i=o&&o.d===dkey(now)?l.map(function(x){return x.n;}).indexOf(o.n):0;return l[i<0?0:i]||null;
+}
+function tipNext(){
+  var now=Date.now(),l=tipList(now),c=tipFor(now),i=l.map(function(x){return x.n;}).indexOf(c&&c.n);if(l.length<2)return;
+  saveMap(TIP_KEY,{day:{t:now,d:dkey(now),n:l[(i+1)%l.length].n}});render();
+}
+function tipMark(id,n){var m=readMap(DID_KEY);m[id]={n:n,t:Date.now(),free:1,tip:1};saveMap(DID_KEY,m);}
+function goTip(o){
+  if(o.row){goTask(o.row);return;}
+  var r=running(),nm=r?nowName(r,Date.now()):'',it=live().filter(function(i){return i.name===o.t[1];})[0]||itemOf('misc');
+  startItem(it.id,true);var n=running();if(!n||r&&n.id===r.id)return;
+  if(r)nameDid(r.id,nm);tipMark(n.id,o.n);persist();saidSwitch(r,nm,o.n);joinRun();
+}
 /* ---- 3.8: two ways on from 现在 (HK 12-24: 实际上是有两条分支的) ----
    Left what is set for today, right anything else, the same size and at the same height, so neither looks like it has to come first. The one he is on is
    lit and has the clock. On hold, the thing that waits is on the left with its clock standing still, and what he does in between runs on the right */
@@ -2956,7 +3017,7 @@ function forkLine(now,r,x){
     box.appendChild(pr('gap','line-gap',odd?show.length+' 段要你看':one?hm(show[0].s)+(show[0].e===now?' 起没记':' 没记'):show.length+' 段没记',odd?'':(one?'':'共 ')+lateText(sum),odd?'看一眼':'补上',function(){openFill(show);}));
   }
   /* which side he is on */
-  var left=held||r&&on&&isTask(on),k=held?(r?r.k:held.k):x.t?x.k:null,c=tint(k),lit=r&&k?c:'';
+  var left=held||r&&(on&&isTask(on)||tipOn(now,r)),k=held?(r?r.k:held.k):x.t?x.k:null,c=tint(k),lit=r&&k?c:'';
   var nw=held?hm(held.t)+' 停下':r?x.sub.split('，')[0]:'现在';
   box.appendChild(el('button',{class:'pr nw',type:'button',id:'line-begun',disabled:!r||held?true:null,style:lit?'--dot:'+lit:null,'aria-label':r&&!held?nw+'，点一下改时间':null,onclick:function(){openEdit(r);}},el('span'),dot(),el('span',{class:'r',text:nw})));
   box.appendChild(lines('fs','0 0 100 36',[['M50 0 C50 23 25 7 25 36',held?'':left?lit:'',r&&!(left&&!held)||held],['M50 0 C50 23 75 7 75 36',held||!left?lit:'',r&&left&&!held||held&&!r]].sort(function(a,b){return !!b[2]-!!a[2];})));
@@ -2965,7 +3026,7 @@ function forkLine(now,r,x){
   function btn(cls,id,word,aria,fn,kk){return el('button',{class:'fb '+cls,type:'button',id:id,style:kk?'--g:'+(isInk(kk)?'#e4eaee':goBg(kk)):null,'aria-label':aria,text:word,onclick:fn});}
   /* the one that has the clock, or the one that waits */
   function active(cls,pick){
-    var nm=held?sayName(held.n,held.k):on&&!isBed(on)?sayRow(on):sayName(x.name,x.k),kk=x.k,est=!held&&on&&!isBed(on)?willTake(on):'';
+    var nm=held?held.tip?held.n:sayName(held.n,held.k):on&&!isBed(on)?sayRow(on):r&&(readMap(DID_KEY)[r.id]||{}).tip?x.name:sayName(x.name,x.k),kk=x.k,est=!held&&on&&!isBed(on)?willTake(on):'';
     return el('div',{class:'col '+cls,style:'--dot:'+tint(kk)},dot(),
       el('button',{class:'body',type:'button',id:pick?'line-more':'line-now','aria-label':(held?'暂停中：':'现在在做：')+nm+(pick?'，点一下换一件':x.row?'，看做法':'，改时间'),onclick:pick?openPick:function(){if(x.row)openPlan(x.row.id);else openEdit(held?entryOf(held.id):r);}},name(nm,'now-name'),held?clock('',x.ms):clock('clock',now-x.t),est?el('span',{class:'since',text:est}):null),
       el('div',{class:'fbs'},btn('main','go-next',x.word,x.word+' '+nm,press(x.run),kk),
@@ -2975,7 +3036,7 @@ function forkLine(now,r,x){
   function info(o){return fixed(o)?span_(o):taskSub(o,now);}
   function again(o){return !fixed(o)&&taskMs(o,now)>=6e4?'接着做':'开始';}
   function bed(){return el('button',{class:'xt next bed',type:'button',id:'line-bed','aria-label':'开始 睡觉',onclick:press(function(){startItem(sl);})},'睡觉');}
-  var L,R,rest=tasks.filter(function(o){return o!==on&&o!==x.row;}),done=dayRows(now).filter(function(o){return isTask(o)&&!fixed(o);}).length,dueNow=!r&&!held&&x.row&&fixed(x.row)?x.row:null;
+  var tip,L,R,rest=tasks.filter(function(o){return o!==on&&o!==x.row;}),done=dayRows(now).filter(function(o){return isTask(o)&&!fixed(o);}).length,dueNow=!r&&!held&&x.row&&fixed(x.row)?x.row:null;
   if(left)L=active(held?'off':'on');
   else if(r&&night&&sl&&!tasks.length)L=el('button',{class:'col dim next bed',type:'button',id:'line-bed','aria-label':'换成 睡觉',onclick:press(function(){startItem(sl);})},dot(),el('span',{class:'body'},name('睡觉'),el('span',{class:'since',text:'换过去'})));
   else if(!r&&(dueNow||x.k===sl&&sl)){                                             /* an appointment that is due, or bed */
@@ -2987,6 +3048,12 @@ function forkLine(now,r,x){
     L=r?el('button',{class:'col dim next',type:'button','data-id':o.id,'aria-label':'换成 '+sayRow(o)+'，'+info(o),onclick:start(o)},dot(),el('span',{class:'body'},name(sayRow(o)),el('span',{class:'since',text:info(o)}),el('span',{class:'since',text:'换过去做'})))
       :el('div',{class:'col'},dot(),el('button',{class:'body',type:'button',id:'line-now','aria-label':sayRow(o)+'，看做法',onclick:function(){openPlan(o.id);}},name(sayRow(o),'now-name'),el('span',{class:'since',text:info(o)+(planNoteFull(o)?' ›':'')})),
         el('div',{class:'fbs'},btn('main wide next','task-go',again(o),again(o)+' '+sayRow(o),start(o))));
+  }
+  else if(tip=tipFor(now)){                                                        /* nothing left that has to be done */
+    var all=done?'任务都做完了':'今天没定任务',how=[tip.est,tip.how].filter(Boolean).join('，');
+    L=r?el('button',{class:'col dim next tip',type:'button',id:'line-tip','aria-label':all+'。可选：换成 '+tip.n+(tip.est?'，'+tip.est:''),onclick:press(function(){goTip(tip);})},dot(),el('span',{class:'body'},name(tip.n),el('span',{class:'since',text:all+'，可选'}),tip.est?el('span',{class:'since',text:tip.est}):null))
+      :el('div',{class:'col tip'},dot(),el('button',{class:'body',type:'button',id:'line-tip','aria-label':all+'。可选：'+tip.n+'，'+how+'。点一下换一件',onclick:tipNext},name(tip.n,'now-name'),el('span',{class:'since',text:all+'，可选'}),how?el('span',{class:'since how',text:how}):null),
+        el('div',{class:'fbs'},btn('main wide next','tip-go','开始','开始 '+tip.n,press(function(){goTip(tip);}))));
   }
   else L=el('div',{class:'col'+(r?' dim':'')},dot(),el('div',{class:'body'},name(done?'任务做完了':'没有定任务',r?'':'now-name'),band?el('span',{class:'since',text:'睡觉手环会记，不用点'}):done?el('span',{class:'since',text:'今天定了 '+done+' 件'}):null));
   rest.forEach(function(o){var v=info(o);L.appendChild(el('button',{class:'xt next',type:'button','data-id':o.id,'aria-label':(r?'换成 ':'开始 ')+sayRow(o)+(v?'，'+v:''),onclick:start(o)},sayRow(o),v?el('small',{text:v}):null));});
