@@ -1924,7 +1924,9 @@ function foldAll(l){
     if(stepNo!==no)return false;
     entries=was.map(function(x){return cleanEntry(x);}).filter(Boolean);persist();
     Object.keys(raw).forEach(function(k){try{if(raw[k]==null)localStorage.removeItem(k);else localStorage.setItem(k,raw[k]);}catch(x){}});
-    if(!free){var m=readMap(SEAM_KEY);l.forEach(function(x){m[x[1].id]={t:Date.now()};});saveMap(SEAM_KEY,m);}
+    if(!free){                                                                  /* these seams stay open, and the ones on either side of them */
+      var m=readMap(SEAM_KEY),in_={};l.forEach(function(x){in_[x[0].id]=in_[x[1].id]=1;});sortEntries();
+      entries.forEach(function(e,i){if(in_[e.id]||i&&in_[entries[i-1].id])m[e.id]={t:Date.now()};});saveMap(SEAM_KEY,m);}
     return true;
   };
 }
