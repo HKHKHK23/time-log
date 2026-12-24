@@ -1,0 +1,7 @@
+/* 海边渔港：轮到哪件事、说什么话 */
+const LIVE = (() => {
+  const calm = c => !c.quiet, day = c => !c.night && !c.quiet, dry = c => c.wx != 'rain', xmas = c => c.hol == 'xmas' && !c.quiet, up = c => c.power >= .45 || c.act != 'idle';
+  const L = WorldLive('harbor', { rare: [{ k: 'bigfish', when: c => calm(c) && up(c) }, { k: 'gullsteal', when: day }, { k: 'lowtide', when: c => calm(c) && dry(c) && c.act == 'idle' }, { k: 'dolphins', when: c => !c.night && up(c) }, { k: 'storm', when: c => calm(c) && c.wx != 'snow' }, { k: 'lightfix', when: c => calm(c) && c.night }, { k: 'cat', when: calm }, { k: 'seal', when: c => calm(c) && up(c) }, { k: 'ferry', when: c => calm(c) && up(c) }, { k: 'kite', when: c => day(c) && dry(c) }, { k: 'birds', when: c => !c.night }, { k: 'sleigh', when: xmas, n: 4 }, { k: 'lanterns', when: c => (c.hol == 'spring' || c.hol == 'moon') && c.night && up(c), n: 4 }, { k: 'fireworks', when: c => (c.hol == 'newyear' || c.hol == 'spring') && c.night && !c.quiet, n: 4 }], lucky: [{ k: 'whale', when: up }, { k: 'chest', when: c => calm(c) && up(c) }] });
+  const line = s => s.run ? { wall: '他们在造那条木船。', power: '他们在刷灯塔、补渔网。', scavenge: '有人划船，有人拉绳。', house: '他们在扫码头、搬鱼箱。', rest: '围着火桶吃点热的。', sleep: '船都靠了岸，灯塔还亮着。' }[s.run.job] : s.dawn > 0 ? '天亮了，第一条船快进港了。' : s.power < .45 ? '退潮了。开始一件事，水就涨回来。' : '渔船卸完鱼，又出海了。';
+  return { ...L, day: s => `渔港第 ${s.day} 天`, line, today: s => s.today ? `今天做完 ${s.today} 件` : '', brief: s => `渔港第 ${s.day} 天` + (s.today ? `，今天做完 ${s.today} 件` : ''), feed: '热汤' };
+})();

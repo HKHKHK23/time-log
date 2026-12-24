@@ -2,7 +2,7 @@
 # three.js 0.186.0（MIT）从 shelter/index.html 里取，和避难所用同一份；贴图、网格、小人、事件排期也用 shelter/src 里的
 import sys, re, pathlib
 d = pathlib.Path(__file__).resolve().parent; root = d.parent
-WORLDS = {'town': ('Town', '雪山小镇', '#10161f')}
+WORLDS = {'town': ('Town', '雪山小镇', '#10161f'), 'harbor': ('Harbor', '海边渔港', '#0f1b24')}
 read = lambda p: p.read_text(encoding='utf-8')
 three = re.search(r'<script>(.*?)</script>', read(root / 'shelter/index.html'), re.S).group(1)
 for k in sys.argv[1:] or WORLDS:
