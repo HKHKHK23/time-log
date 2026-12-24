@@ -4235,7 +4235,8 @@ var BACK_KEY='tt.back',SHELTER='tt.shelter',BACKS=[
   {k:'town',name:'雪山小镇',url:'town/index.html',pre:'tt.town',bg:'#10161f',feed:'热饮'},
   {k:'ink',name:'手绘工位',url:'ink/index.html',pre:'tt.ink',bg:'#f3ead8',feed:'打招呼'},
   {k:'anime',name:'日漫工位',url:'anime/index.html',pre:'tt.anime',bg:'#e9dfd2',feed:'打招呼'},
-  {k:'harbor',name:'海边渔港',url:'harbor/index.html',pre:'tt.harbor',bg:'#0f1b24',feed:'热汤'}
+  {k:'harbor',name:'海边渔港',url:'harbor/index.html',pre:'tt.harbor',bg:'#0f1b24',feed:'热汤'},
+  {k:'manga',name:'漫画工位',url:'manga/index.html',pre:'tt.manga',bg:'#f5f4f0',feed:'打招呼'}
 ];
 function backNow(){var k='';try{k=localStorage.getItem(BACK_KEY)||'';}catch(x){}return BACKS.filter(function(b){return b.k===k;})[0]||BACKS[0];}
 function backSet(k){
