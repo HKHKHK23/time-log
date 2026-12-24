@@ -2402,9 +2402,9 @@ function openRows(now){var d=dkey(now);return dayRows(now).filter(function(r){re
 /* the stretch of the plan that the timer is on: the one he started here, else the first one timed as this item. 杂事 stands
    for anything, so it is never taken for a stretch he did not start; nor is one meant for much later in the day */
 function matchRow(rows,run){
-  var b=begunId(),hit=null,fits=function(x){var it=itemForSlot(x.name);return isBed(x)?run.k===bathId():!it||it.id===run.k;};
+  var b=begunId(),hit=null,own=readMap(DID_KEY)[run.id],plainly=own&&own.n===itemOf(run.k).name&&itemOf(run.k).group==='杂事',fits=function(x){var it=itemForSlot(x.name);return isBed(x)?run.k===bathId():!it||it.id===run.k;};
   rows.forEach(function(x){
-    if(x.id!==b||!fits(x))return;
+    if(x.id!==b||!fits(x)||plainly&&shortName(x)!==own.n)return;                /* he picked 杂事 itself, not the task that happens to be filed there */
     if(isMeal(x)&&past(x,run.s)&&run.s-begunAt(x.id)>=30*6e4)return;
     hit=x;
   });
@@ -2742,7 +2742,7 @@ function goTask(o){
 }
 /* begins one of his kinds. What ran before keeps its name and, when it was a task, its place */
 function goKind(id,again){
-  var r=running(),nm=r?nowName(r,Date.now()):'';startItem(id,again);var n=running();if(!r||!n||n.id===r.id)return;
+  var r=running(),nm=r?nowName(r,Date.now()):'';startItem(id,again);var n=running();if(n&&(!r||n.id!==r.id))nameDid(n.id,itemOf(id).name);if(!r||!n||n.id===r.id)return;
   nameDid(r.id,nm);saidSwitch(r,nm,itemOf(id).name);
 }
 /* ended within the minute: the record ends, the thing keeps its place on today's list */
@@ -2808,8 +2808,16 @@ function endHeld(){
     var q=holdGet();if(!q||q.id!==p.id)return;delete q.done;holdPut(q);if(row)markPlan(row.id,'',true);if(just&&just.id===p.id)clearJust();render();}});
 }
 /* a thing outside the plan in his own words; the keyboard's microphone writes as well */
+/* what he wrote belongs to one of his kinds only when it is nothing but its name, a name from the plan, or one plain word for it. A kind that is merely
+   mentioned (没做专业课，跟室友聊睡觉) says nothing about what he did: that stays 杂事, under his own words */
+var SAID_WORD=[[/^(散步|走路|健身|跑步|打球|游泳)$/,'运动'],[/^(早饭|早餐|午饭|中饭|晚饭|吃饭|做饭)$/,'做饭吃饭']];
+function saidItem(t){
+  var l=live(),hit=null;SAID_WORD.forEach(function(w){if(w[0].test(t))hit=w[1];});
+  var it=l.filter(function(i){return i.name===(hit||t);})[0];
+  return it||(plan.rows.some(function(x){return shortName(x)===t;})?itemForSlot(t):null)||itemOf('misc');
+}
 function startSaid(t){
-  t=String(t||'').trim().slice(0,60);if(!t)return;var it=itemForSlot(t)||itemOf('misc'),r=running(),nm=r?nowName(r,Date.now()):'';
+  t=String(t||'').trim().slice(0,60);if(!t)return;var it=saidItem(t),r=running(),nm=r?nowName(r,Date.now()):'';
   startItem(it.id,true);var n=running();if(!n||r&&n.id===r.id)return;
   if(r)nameDid(r.id,nm);n.n=t;if(lastSw)lastSw.said=t;var m=readMap(DID_KEY);m[n.id]={n:t,t:Date.now(),free:1};saveMap(DID_KEY,m);
   persist();saidSwitch(r,nm,t);
@@ -3220,7 +3228,7 @@ function fillSheet(){
     l.forEach(function(x){var id=uid()+f.ids.length,o={id:id,k:x.k,s:x.s,e:x.e};if(x.n&&x.n!==itemOf(x.k).name)o.n=x.n;entries.push(o);f.ids.push(id);if(o.n)nameDid(id,x.n);(by[x.how]=by[x.how]||[]).push(id);if(g.mid)midMark(id,g.mid);});
     var was=saidDrop(g.s,g.e);Object.keys(was).forEach(function(k){f.words[k]=was[k];});persist();Object.keys(by).forEach(function(h){srcSet(by[h],h);});haptic();on();
   }
-  function own(t){t=String(t||'').trim().slice(0,200);if(t)keep([{s:g.s,e:g.e,k:(itemForSlot(t)||itemOf('misc')).id,n:t,how:'b'}]);}
+  function own(t){t=String(t||'').trim().slice(0,200);if(t)keep([{s:g.s,e:g.e,k:saidItem(t).id,n:t,how:'b'}]);}
   function put(it,how){keep([{s:g.s,e:g.e,k:it.id,how:how||'b'}]);}
   var dk=dkey(g.s),td=dkey(Date.now()),day=dk===td?'':dk===addDays(td,-1)?'昨天 ':parts(dk)[1]+' 月 '+parts(dk)[2]+' 日 ',cnt=n>1?'第 '+(f.i+1)+' 段，一共 '+n+' 段':'',gs=g.clash?null:guess(g);
   /* two sources that do not agree: he says which one is right */
