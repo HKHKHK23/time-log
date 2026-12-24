@@ -480,7 +480,7 @@ with sync_playwright() as p:
     def row(i,n,a,b,done=False,skip=False,plan=''): return {'id':str(i)*32,'name':n,'plan':plan,'start':I(T(0,round(a*60))),'end':I(T(0,round(b*60))),'done':done,'skip':skip}
     class Relay:
         """a stand-in for the relay: mode ok / down (no answer) / no (refuses to move) / hold (answers wait) / old (knows no plan)"""
-        def __init__(s,rows): s.rows=rows; s.before=None; s.log=[]; s.days={}; s.mode='ok'; s.held=[]; s.stt=True
+        def __init__(s,rows): s.rows=rows; s.before=None; s.log=[]; s.days={}; s.mode='ok'; s.held=[]
         def ops(s,op): return [q for q in s.log if q['op']==op]
         def __call__(s,route):
             b=json.loads(route.request.post_data or '{}'); q=b.get('plan')
@@ -503,11 +503,7 @@ with sync_playwright() as p:
             if op=='undo':
                 s.rows=s.before or s.rows; return s.ans(route,{'ok':True,'rows':s.rows})
             s.before=json.loads(json.dumps(s.rows))
-            if op=='ai' and q.get('audio'): return s.ans(route,{'ok':True,'text':'晚饭推迟半小时'} if s.stt else {'ok':False,'why':'402'})
-            if op=='ai':
-                for r in s.rows:
-                    if r['name']=='晚饭': r['start'],r['end']=I(T(18,30)),I(T(19,30))
-                return s.ans(route,{'ok':True,'reply':'晚饭挪到 18:30。','undo':True,'rows':s.rows})
+            if op=='ai': return s.ans(route,{'ok':False,'why':'empty'})
             i=[r['id'] for r in s.rows].index(q['id']); ms=lambda x:int(datetime.datetime.fromisoformat(x).timestamp()*1000)
             if op=='shift': d=q['end']-ms(s.rows[i]['end']); s.rows[i]['end']=I(q['end']); s.rows[i]['done']=q['done']; i+=1
             else: d=q['start']-ms(s.rows[i]['start'])
@@ -545,7 +541,7 @@ with sync_playwright() as p:
     ok(tx(pg,'#now-name')=='健身' and '运动 · 14:00 开始' in tx(pg,'#hero') and pg.locator('#hero').count()==1 and pg.content().count('id="clock"')==1,'one 现在: the stretch, its item, one clock',tx(pg,'#hero'))
     ok('到 15:00，还有 30 分' in tx(pg,'#plan-line'),'the plan only says when it was meant to end',tx(pg,'#plan-line'))
     ok(tx(pg,'#go-next')=='结束 健身' and tx(pg,'#swap-next')=='换成 洗澡' and tx(pg,'#switch-toggle')=='换别的','(2.1) the big button ends what runs; the next stretch is below it',tx(pg,'#go-next'))
-    for s in ('#go-next','#swap-next','#switch-toggle','#ai-mic'):
+    for s in ('#go-next','#swap-next','#switch-toggle'):
         bb=pg.locator(s).bounding_box(); ok(bb['height']>=44 and bb['width']>=44,s+' is a real target',bb)
     ok([tx(pg,f'#plan-list .prow:nth-child({i}) .what') for i in (1,2,3,4)]==['洗澡','专业课 1','晚饭','上床'],'接下来 lists what is still to come',tx(pg,'#plan-list'))
     pg.click('#plan-more'); go(pg,100); ok(pg.locator('#plan-list .prow').count()==6 and '已完成' in tx(pg,'#plan-list .prow:nth-child(1)') and '当前' in tx(pg,'#plan-list .prow:nth-child(2)'),'全部 shows the whole day',tx(pg,'#plan-list'))
@@ -560,7 +556,7 @@ with sync_playwright() as p:
     ok(len(rl.ops('shift'))==1 and rl.ops('shift')[0]['done'] and not rl.ops('set'),'(1.51) one shift call carries 完成, no separate set',rl.log)
     ok(tx(pg,'#now-name')=='洗澡' and tx(pg,'#go-next')=='结束 洗澡' and pg.locator('#swap-next').count()==0,'the page has moved on; before a gap only 结束',tx(pg,'#hero'))
     ok('后面 4 段跟上了' in tx(pg,'#toast') or '段跟上了' in tx(pg,'#toast'),'the bar says the rest moved',tx(pg,'#toast'))
-    tb=pg.locator('#toast').bounding_box(); ib=pg.locator('#ai-bar').bounding_box(); ok(tb['y']<80 and tb['y']+tb['height']<ib['y'],'the bar sits at the top, clear of the text box',tb)
+    tb=pg.locator('#toast').bounding_box(); ok(tb['y']<80,'the bar sits at the top',tb)
     pg.locator('#toast button',has_text='撤销').click(); go(pg)
     ok(E(pg)==[('gym',14,None)] and tx(pg,'#now-name')=='健身' and rl.ops('undo'),'撤销: the plan and the timer are both back',(E(pg),tx(pg,'#hero')))
     # skip from the panel
@@ -729,38 +725,12 @@ with sync_playwright() as p:
     ctx,pg,rl=at(14.5,DAY(),[('gym',14,None)],size=(320,640)); pg.click('#switch-toggle'); go(pg)
     ok(pg.evaluate("[...document.querySelectorAll('#swap-temp button')].every(t=>{const r=t.getBoundingClientRect();return r.height>=44&&r.right<=320})"),'换一件 fits 320 px'); bye(ctx,pg,'16f 320')
 
-    # ---------- 16d one sentence, and the voice ----------
-    ctx,pg,rl=at(16.5,[dict(r,done=i<3) for i,r in enumerate(DAY())],[('course',16,None)])
-    ok(not pg.locator('#ai-go').is_visible() and pg.locator('#ai-mic').is_visible(),'empty box: a microphone'); pg.fill('#ai-text','x'); ok(pg.locator('#ai-go').is_visible() and not pg.locator('#ai-mic').is_visible(),'text: send')
-    pg.fill('#ai-text','晚饭晚点'); pg.press('#ai-text','Enter'); go(pg)
-    ok(rl.ops('ai')[0]['text']=='晚饭晚点' and '18:30' in tx(pg,'#ai-reply') and pg.locator('#ai-changes li').count()==1 and 'chg' in pg.locator('#plan-list .prow',has_text='晚饭').get_attribute('class'),'answer and change on the page',tx(pg,'#ai-res'))
-    pg.click('#ai-undo'); go(pg); ok(rl.ops('undo') and pg.locator('#ai-res').count()==0,'and undone')
-    pg.evaluate('''window.SpeechRecognition=window.webkitSpeechRecognition=function(){var r=this;window.__sr=r;r.start=function(){};r.stop=function(){r.onend();};};0''')
-    pg.click('#ai-mic'); go(pg,300); ok(pg.locator('#ai-stop').count()==1 and pg.locator('#ai-wave i').count()==9 and '在听' in tx(pg,'#ai-rect'),'listening: a wave, no red dot')
-    pg.evaluate("(()=>{var a=[{transcript:'午饭提前十分钟'}];a.isFinal=true;__sr.onresult({results:[a]});__sr.onend();})()"); go(pg,200); ok(pg.input_value('#ai-text')=='午饭提前十分钟' and len(rl.ops('ai'))==1,'the words land in the box, nothing is sent')
-    pg.fill('#ai-text',''); pg.click('#ai-mic'); go(pg,200); pg.evaluate("__sr.onerror({error:'network'});__sr.onend()"); go(pg,200)
-    ok(tx(pg,'#ai-note').startswith('没识别出来') and pg.locator('#ai-retry').count()==1 and '识别' not in tx(pg,'#toast'),'a miss is said under the box, with 再说一次',tx(pg,'#ai-note'))
-    pg.click('#ai-retry'); go(pg,200); ok(pg.locator('#ai-stop').count()==1 and pg.locator('#ai-note').count()==0,'which listens again'); pg.click('#ai-stop'); go(pg,200)
-    ok('没听到声音' in tx(pg,'#ai-note'),'silence is said the same way'); bye(ctx,pg,'16d')
-    # an iPhone web app on the Home Screen has no speech service: no microphone is shown there, the box itself stays
-    ctx,pg,rl=at(16.5,DAY(),[('course',16,None)],init="Object.defineProperty(navigator,'standalone',{get:()=>true});window.SpeechRecognition=window.webkitSpeechRecognition=function(){window.__used=1;};")
-    ok(pg.locator('#ai-text').count()==1 and pg.locator('#ai-mic').count()==0,'Home Screen app: no dead microphone'); pg.fill('#ai-text','晚饭晚点'); ok(pg.locator('#ai-go').is_visible(),'typing still works'); bye(ctx,pg,'16d home')
-    # recording through the relay, where the browser has no recognition (real clock: MediaRecorder needs it)
-    ctx,pg=fresh(br); rl=Relay([row(1,'晚饭',0,1)]); rl.rows=[{'id':'1'*32,'name':'晚饭','plan':'','start':datetime.datetime.now(datetime.timezone.utc).isoformat(),'end':(datetime.datetime.now(datetime.timezone.utc)+datetime.timedelta(hours=1)).isoformat(),'done':False,'skip':False}]
-    pg.route('https://relay.test/**',rl); pg.goto(BASE); pg.evaluate("localStorage.setItem('tt.sync',JSON.stringify({url:'https://relay.test/x?k=1',pending:{},last:Date.now(),err:''}))"); pg.goto(BASE); pg.wait_for_timeout(1800)
-    pg.evaluate('window.webkitSpeechRecognition=undefined;window.SpeechRecognition=undefined')
-    pg.evaluate('''navigator.mediaDevices.getUserMedia=async()=>{const ac=new AudioContext(),o=ac.createOscillator(),g=ac.createGain(),d=ac.createMediaStreamDestination();g.gain.value=.3;o.connect(g);g.connect(d);o.start();return d.stream;}''')
-    pg.click('#ai-mic'); pg.wait_for_timeout(1500); h=pg.evaluate("Math.max(...[...document.querySelectorAll('#ai-wave i')].map(b=>+b.style.transform.replace(/[^0-9.]/g,'')))"); ok(h>.3,'the wave follows the sound',h)
-    pg.click('#ai-stop'); pg.wait_for_timeout(2500); a=[q for q in rl.ops('ai') if q.get('audio')]
-    ok(len(a)==1 and len(a[0]['audio'])>20000 and pg.input_value('#ai-text')=='晚饭推迟半小时','a WAV goes to the relay, the words land in the box')
-    pg.fill('#ai-text',''); rl.stt=False; pg.click('#ai-mic'); pg.wait_for_timeout(900); pg.click('#ai-stop'); pg.wait_for_timeout(2500)
-    ok('键盘' in tx(pg,'#ai-note') and not pg.locator('#ai-text').is_disabled(),'transcription down: the keyboard is pointed to',tx(pg,'#ai-note')); ctx.close()
+    # ---------- 16d (3.8) no AI any more: no sentence box, no microphone, nothing of the kind is sent ----------
+    ctx,pg,rl=at(16.5,[dict(r,done=i<3) for i,r in enumerate(DAY())],[('course',16,None)]); go(pg,1500)
+    ok(pg.locator('#ai-bar,#ai-text,#ai-mic,#replan').count()==0,'no sentence box, no microphone')
+    ok(not [q for q in rl.log if isinstance(q,dict) and (q.get('text') or q.get('audio') or q.get('fill') or q.get('op')=='wake')],'nothing for an AI is sent',rl.log); bye(ctx,pg,'16d')
 
-    # ---------- 16e two skips in a row offer 重排 (1.47); the backup reminder (1.41); the copy kept from 1.50 ----------
-    ctx,pg,rl=at(14.5,[row(1,'驾照 W3',13,14,skip=True),row(2,'健身',14,15),row(3,'午饭',15,15.5),row(4,'专业课 2',16,17)],[('gym',14,None)])
-    ok(pg.locator('#replan').count()==0,'one skip is no reason'); pg.click('#plan-line'); go(pg,400); pg.click('#plan-sheet .pdo.skip'); go(pg)
-    ok('手动 1、自动 1' in tx(pg,'#replan'),'two skips: 重排 offered, hand and server apart',tx(pg,'#replan')); pg.click('#replan-go'); go(pg)
-    ok('驾照 W3' in rl.ops('ai')[0]['text'] and '健身' in rl.ops('ai')[0]['text'] and pg.locator('#replan').count()==0,'asks once'); bye(ctx,pg,'16e')
+    # ---------- 16e the backup reminder (1.41); the copy kept from 1.50 ----------
     def bk(days):
         ctx,pg=fresh(br); pg.route('https://relay.test/**',lambda r:r.fulfill(status=200,content_type='application/json',headers=HDR,body='{"ok":true}')); now=int(time.time()*1000); pg.goto(BASE)
         pg.evaluate('([k,v])=>localStorage.setItem(k,v)',['tt.v1',json.dumps({'v':4,'items':None,'days':{'d':{'u':1,'e':[{'id':'bk1','k':'course','s':now-9*86400000,'e':now-9*86400000+3600000}]}}})])
@@ -1002,7 +972,7 @@ with sync_playwright() as p:
     # switching from 换一件 ends, ticks and begins in one tap; 撤销 takes all three back
     ctx,pg,rl=at(10.5,DAY(done=(1,)),[NIGHT,('course',10,None)]); pg.click('#line-more'); go(pg,300); pg.locator('#swap-main .swap-row',has_text='过一遍英文').click(); go(pg)
     ok(E(pg)[1:]==[('course',10,10.5),('misc',10.5,None)] and tx(pg,'#now-name')=='过一遍英文' and marks(rl)==[('2',True,False)],'换一件 pick: ended, ticked, begun',(E(pg),marks(rl)))
-    ok('一道题' in tx(pg,'#just') and pg.locator('#just-undo').count()==1,'just card shows ended study with 撤销',tx(pg,'#just')); pg.click('#just-undo'); go(pg)
+    ok('专业课' in tx(pg,'#just') and pg.locator('#just-undo').count()==1,'just card shows ended study with 撤销',tx(pg,'#just')); pg.click('#just-undo'); go(pg)
     ok(E(pg)[1:]==[('course',10,None)] and marks(rl)[-1]==('2',False,False) and tx(pg,'#now-name')=='一道题','撤销 puts all of it back',(E(pg),marks(rl))); bye(ctx,pg,'24 swap')
     # two in a row on the same item: one record, the clock of each its own
     ctx,pg,rl=at(20,DAY(done=(1,3,4,5,6)),[NIGHT,('course',19.5,None)]); pg.click('#line-more'); go(pg,300); pg.locator('#swap-extra .swap-row').first.click(); go(pg)
@@ -1048,7 +1018,7 @@ with sync_playwright() as p:
     ctx,pg,rl=at(15.2,DAY(done=(1,)),[NIGHT,('course',10.2,None)]); ok('专业课几点结束的？' in tx(pg,'#hero') and '到现在 5 小时' in tx(pg,'#hero') and pg.locator('.line').count()==0,'left on for five hours',tx(pg,'#hero')[:200])
     set_end(pg,'10:42'); pg.click('#catch-go'); go(pg); ok(marks(rl)==[] and E(pg)[-1]==('course',10.2,10.7),'one tap: the record, no ticks',(E(pg),marks(rl)))
     pg.locator('#toast button',has_text='撤销').click(); go(pg); ok(E(pg)[1:]==[('course',10.2,None)] and marks(rl)==[],'撤销',(E(pg),marks(rl))); bye(ctx,pg,'24 forgotten')
-    ctx,pg,rl=at(10.2,DAY(done=(1,)),[NIGHT]); pg.click('#go-next'); go(pg); pg.clock.run_for(5*3600000); go(pg); ok('一道题几点结束的？' in tx(pg,'#hero') and '还在做' in tx(pg,'#catch-keep'),'started from the plan: called by its name',tx(pg,'#hero')); set_end(pg,'10:42'); pg.click('#catch-go'); go(pg); ok(marks(rl)==[('2',True,False)],'and ticked, only that one',marks(rl))
+    ctx,pg,rl=at(10.2,DAY(done=(1,)),[NIGHT]); pg.click('#go-next'); go(pg); pg.clock.run_for(5*3600000); go(pg); ok('专业课几点结束的？' in tx(pg,'#hero') and '还在' in tx(pg,'#catch-keep'),'started from the plan: called by its name',tx(pg,'#hero')); set_end(pg,'10:42'); pg.click('#catch-go'); go(pg); ok(marks(rl)==[('2',True,False)],'and ticked, only that one',marks(rl))
     pg.locator('#toast button',has_text='撤销').click(); go(pg); ok(E(pg)[-1][2] is None and marks(rl)[-1]==('2',False,False),'撤销 takes back both',(E(pg),marks(rl))); bye(ctx,pg,'24 forgotten own')
     ctx,pg,rl=at(11.6,DAY(done=(1,)),[NIGHT,('course',10.2,None)]); ok(go_label(pg)=='结束 一道题','84 minutes on a 30 minute thing is only slow',tx(pg,'#hero')); bye(ctx,pg,'24 slow')
     # yesterday's order is not today's
@@ -1073,24 +1043,11 @@ with sync_playwright() as p:
     # left open over night: 回顾 goes along to the new day, a day he turned to stays
     ctx,pg,rl=at(23.5,DAY(done=(1,)),[NIGHT]); review(pg); go(pg); a=tx(pg,'main .nav'); pg.clock.run_for(9*3600000); go(pg); ok('今天' in a and '今天' in tx(pg,'main .nav') and tx(pg,'main .nav')!=a,'next morning: 回顾 shows the new day',(a,tx(pg,'main .nav')))
     pg.locator('.nav .round').first.click(); go(pg); a=tx(pg,'main .nav'); pg.clock.run_for(3*60000); go(pg); ok('今天' not in a and tx(pg,'main .nav')==a,'the day before stays when chosen',tx(pg,'main .nav')); bye(ctx,pg,'24 day turns')
-    # 2.2.1/3.0: 一句话改安排 is inside 换一件 → 整理, and waits for a relay that keeps the order
-    ctx,pg,rl=at(11,DAY(done=(1,)),[NIGHT]); go(pg,1500); pg.click('#line-more'); go(pg,300); pg.click('#swap-tidy'); go(pg,200); ok(pg.locator('#ai-bar').count()==0,'old relay: not offered in 整理',tx(pg,'#swap'))
-    rl.sleep={'ok':False,'why':'none'}; pg.goto(BASE); go(pg,1500); go(pg,1500); pg.click('#line-more'); go(pg,300); pg.click('#swap-tidy'); go(pg,200); ok(pg.locator('#ai-text').count()==1,'new relay: offered in 整理'); bye(ctx,pg,'24 relay')
+    ctx,pg,rl=at(11,DAY(done=(1,)),[NIGHT]); rl.sleep={'ok':False,'why':'none'}; go(pg,1500); pg.click('#line-more'); go(pg,300); pg.click('#swap-tidy'); go(pg,200); ok(pg.locator('#ai-bar,#ai-text').count()==0,'(3.8) no AI box in 整理',tx(pg,'#swap')); bye(ctx,pg,'24 relay')
     # the morning is over once he has studied: 起床流程 is asked about, not offered at noon
     ctx,pg,rl=at(11.9,DAY(),[NIGHT,('misc',8.2,10.4),('course',10.4,11.6),('fun',11.6,None)]); ok('起床流程' not in tx(pg,'.app')+rest(pg) and not any(r['done'] for r in rl.rows),'after studying the morning routine is neither next nor asked about',rest(pg)); pg.click('#line-more'); go(pg,300); pg.click('#swap-tidy'); go(pg,200); ok('起床流程' in tx(pg,'#swap'),'整理 still has it',tx(pg,'#swap')); bye(ctx,pg,'24 morning over')
     ctx,pg,rl=at(12,DAY(),[('sleep',-0.2,8.2),('misc',8.2,10.4),('course',10.4,11.6),('fun',11.6,None)]); ok('起床流程' not in rest(pg) and '起床流程' not in rest(pg),'at 12:00 morning routine is past and not asked',(rest(pg),rest(pg))); bye(ctx,pg,'24 morning past')
     ctx,pg,rl=at(9,DAY(),[NIGHT,('misc',8.2,None)]); ok('起床流程' in tx(pg,'#hero')+rest(pg) and '做了吗' not in tx(pg,'.app'),'in the morning it is there as before',tx(pg,'main')); bye(ctx,pg,'24 morning')
-    # 2.2.2/3.0: a sentence typed in 整理 but not sent is not lost to a new version; once it is gone the update comes
-    ctx,pg,rl=at(11,DAY(done=(1,)),[NIGHT],pre={'tt.relayorder':'1'},init="Object.defineProperty(document,'hidden',{configurable:true,get:()=>window.__h===true});"); src=open(os.path.join(os.getcwd(),'index.html'),encoding='utf-8').read(); src=re.sub(r"APP_VERSION='[^']+'","APP_VERSION='9'",src,count=1)
-    pg.route(lambda u:'127.0.0.1' in u and 'icon' not in u and 'manifest' not in u,lambda rt:rt.fulfill(body=src,content_type='text/html; charset=utf-8')); back="window.__h=true;document.dispatchEvent(new Event('visibilitychange'));window.__h=false;document.dispatchEvent(new Event('visibilitychange'))"; is9=lambda: "APP_VERSION='9'" in pg.content()
-    pg.click('#line-more'); go(pg,300); pg.click('#swap-tidy'); go(pg,200)
-    pg.fill('#ai-text','晚饭晚点'); pg.evaluate("document.activeElement.blur()"); pg.locator('#overlay .scrim').click(position={'x':5,'y':5}); go(pg,300)
-    go(pg,65000); pg.evaluate(back); go(pg,1500); ok(not is9(),'typed, not sent: no reload even after closing sheet')
-    pg.click('#line-more'); go(pg,300); pg.click('#swap-tidy'); go(pg,200); ok(pg.input_value('#ai-text')=='晚饭晚点','draft preserved')
-    pg.press('#ai-text','Enter'); go(pg,1500); pg.locator('#overlay .scrim').click(position={'x':5,'y':5}); go(pg,300)
-    pg.evaluate(back); go(pg,1500); ok(not is9(),'sent: the answer and 撤销 stay')
-    pg.click('#line-more'); go(pg,300); pg.click('#swap-tidy'); go(pg,200); ok(pg.locator('#ai-undo').count()==1,'answer visible in 整理',tx(pg,'#ai-res'))
-    pg.click('#ai-ok'); pg.locator('#overlay .scrim').click(position={'x':5,'y':5}); pg.evaluate("document.activeElement&&document.activeElement.blur()"); go(pg,1500); pg.wait_for_timeout(500); ok(is9(),'answer closed: the new version comes'); bye(ctx,pg,'24 draft')
     # small phone, dark
     ctx,pg,rl=at(12.8,DAY(GP,done=(1,2,3)),[NIGHT,('life',11.8,None)],size=(320,640)); ok(pg.evaluate("document.documentElement.scrollWidth<=innerWidth"),'320 px: nothing sticks out'); bye(ctx,pg,'24 small')
 
