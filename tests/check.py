@@ -867,10 +867,7 @@ with sync_playwright() as p:
     pg.goto(BASE); n0=pg.evaluate('Date.now()')
     pg.evaluate("([n])=>{localStorage.setItem('tt.v1',JSON.stringify({v:4,items:null,days:{'2026-12-16':{e:[{id:'sl',k:'sleep',s:n-8*3600000,e:null}],u:1}}}))}",[n0])
     pg.goto(BASE); pg.clock.run_for(1500); pg.wait_for_timeout(300)
-    ok(pg.locator('#wake-q').count()==1,'(1.43) sleep still running at 09:30: 起床了 asks 精力')
-    pg.mouse.click(*xy(pg,'精力',7)); pg.wait_for_timeout(100); pg.locator('#overlay button:has-text("记下")').first.click(); pg.clock.run_for(800); pg.wait_for_timeout(300)
-    e=entries(pg); ok(len(e)==1 and e[0]['e'] is not None and e[0].get('en'),'(1.43) 记下 ends the sleep now and keeps 精力',e)
-    pg.reload(); pg.clock.run_for(1500); pg.wait_for_timeout(300); ok(pg.locator('#wake-q').count()==0,'(1.43) only once a day')
+    ok(pg.locator('#wake-q').count()==0 and pg.locator('#overlay .sheet').count()==0,'(3.9) opening the App in the morning asks nothing')
     ok(not pg._errs,'no errors (20)',pg._errs); ctx.close()
     # ---------- 23 (2.1) one thing running: end it, change to the next, take it back; nights; WHOOP ----------
     P=lambda pg:[(r['name'],r['s'],r['e'],r['done'],r['skip']) for r in json.loads(pg.evaluate("localStorage.getItem('tt.plan')"))['rows']]
@@ -927,16 +924,18 @@ with sync_playwright() as p:
     def wh(h,ents,s,e,pre=None,mode='ok'):
         c,g_,q=at(h,OPT(),ents,pre=pre,mode='down'); q.mode=mode; q.sleep={'ok':True,'s':T(0,round(s*60)),'e':T(0,round(e*60))}; g_.goto(BASE); go(g_,1500); return c,g_,q
     ctx,pg,rl=wh(10.4,[('gym',-3,-0.2),('sleep',-0.2,None)],0.8,8.2)
-    ok(E(pg)==[('gym',-3,-0.2),('sleep',-0.2,8.2)] and '按 WHOOP 改成 08:12' in tx(pg,'#toast'),'still running at 10:24: ended at the time WHOOP has',(E(pg),tx(pg,'#toast')))
-    pg.locator('#toast button',has_text='撤销').click(); go(pg); ok(E(pg)[-1]==('sleep',-0.2,None),'撤销: it runs again',E(pg)); pg.goto(BASE); go(pg,1500); ok(E(pg)[-1]==('sleep',-0.2,None),'and is not changed a second time',E(pg)); bye(ctx,pg,'23 whoop running')
-    ctx,pg,rl=wh(11,[('sleep',-0.2,10.4),('misc',10.4,None)],0.8,8.2); ok(E(pg)==[('sleep',-0.2,8.2),('misc',10.4,None)],'switched late: the end moves back, what he recorded after stays',E(pg))
-    review(pg); go(pg); ok('起床时间已按 WHOOP 自动改' in tx(pg,'.row.entry:has-text("睡觉")') and pg.locator('.row.gap',has_text='08:12').count()==1,'the record says so, the time after is open to fill in',tx(pg,'main'))
-    pg.locator('.row.entry',has_text='睡觉').click(); go(pg,400); ok('原来是 10:24' in tx(pg,'#f-auto'),'its sheet says what it was',tx(pg,'#f-auto')); pg.locator('#f-auto button').click(); go(pg,900); ok(E(pg)==[('sleep',-0.2,10.4),('misc',10.4,None)],'改回去 puts it back',E(pg)); bye(ctx,pg,'23 whoop late')
+    ok(E(pg)==[('gym',-3,-0.2),('sleep',0.8,8.2)] and pg.locator('#toast').count()==0,'(3.9) still running at 10:24: both ends from the band, nothing said',(E(pg),tx(pg,'#toast')))
+    review(pg); go(pg); pg.locator('.row.entry',has_text='睡觉').first.click(); go(pg,400); pg.locator('#f-auto button').click(); go(pg,900); ok(E(pg)[-1]==('sleep',-0.2,None),'改回去: it runs again',E(pg)); pg.goto(BASE); go(pg,1500); ok(E(pg)[-1]==('sleep',-0.2,None),'and is not changed a second time',E(pg)); bye(ctx,pg,'23 whoop running')
+    ctx,pg,rl=wh(11,[('sleep',-0.2,10.4),('misc',10.4,None)],0.8,8.2); ok(E(pg)==[('sleep',0.8,8.2),('misc',10.4,None)],'switched late: the end moves back, what he recorded after stays',E(pg))
+    review(pg); go(pg); ok('手环记的' in tx(pg,'.row.entry:has-text("睡觉")') and pg.locator('.row.gap',has_text='08:12').count()==1,'the record says so, the time after is open to fill in',tx(pg,'main'))
+    pg.locator('.row.entry',has_text='睡觉').click(); go(pg,400); ok('原来 23:48–10:24' in tx(pg,'#f-auto'),'its sheet says what it was',tx(pg,'#f-auto')); pg.locator('#f-auto button').click(); go(pg,900); ok(E(pg)==[('sleep',-0.2,10.4),('misc',10.4,None)],'改回去 puts it back',E(pg)); bye(ctx,pg,'23 whoop late')
     ctx,pg,rl=at(11,OPT(),[('sleep',-0.2,10.4),('misc',10.4,None)]); review(pg); go(pg); pg.locator('.row.entry',has_text='睡觉').click(); go(pg,400); pg.fill('#f-end','09:30'); pg.click('#overlay .btn.primary'); go(pg); rl.sleep={'ok':True,'s':T(0,48),'e':T(8,12)}; pg.goto(BASE); go(pg,1500)
     ok(E(pg)[0]==('sleep',-0.2,9.5),'a time he has set himself is never touched',E(pg)); bye(ctx,pg,'23 whoop hand')
-    for nm,ents,s,e in (('ended about then',[('sleep',-0.2,8.25),('misc',8.25,None)],0.8,8.2),('another night',[('sleep',-0.2,10.4),('misc',10.4,None)],-24,-16),('a nap in the relay',[('sleep',-0.2,10.4),('misc',10.4,None)],9,10),('later than his end',[('sleep',-0.2,7),('misc',7,None)],0.8,8.2)):
+    for nm,ents,s,e in (('another night',[('sleep',-0.2,10.4),('misc',10.4,None)],-24,-16),('a nap in the relay',[('sleep',-0.2,10.4),('misc',10.4,None)],9,10)):
         ctx,pg,rl=wh(11,ents,s,e); ok(E(pg)==ents,'left alone: '+nm,E(pg)); bye(ctx,pg,'23 whoop '+nm)
-    ctx,pg,rl=wh(11,[('sleep',-0.2,10.4),('misc',10.4,None)],0.8,8.2); rl.sleep['e']=T(8,30); pg.clock.run_for(360000); go(pg); ok(E(pg)[0]==('sleep',-0.2,8.5),'WHOOP corrects itself: followed',E(pg)); bye(ctx,pg,'23 whoop revised')
+    for nm,x in (('ended about then',8.25),('later than his end',7)):
+        ctx,pg,rl=wh(11,[('sleep',-0.2,x),('misc',x,None)],0.8,8.2); ok(E(pg)==[('sleep',0.8,x),('misc',x,None)],'(3.9) his own end stays, the beginning is the band\'s: '+nm,E(pg)); bye(ctx,pg,'23 whoop '+nm)
+    ctx,pg,rl=wh(11,[('sleep',-0.2,10.4),('misc',10.4,None)],0.8,8.2); rl.sleep['e']=T(8,30); pg.clock.run_for(360000); go(pg); ok(E(pg)[0]==('sleep',0.8,8.5),'WHOOP corrects itself: followed',E(pg)); bye(ctx,pg,'23 whoop revised')
     # #just 起床精力 is open while WHOOP answers: the time is put right in it, what he has chosen stays
     ctx,pg,rl=at(10.4,OPT(),[('sleep',-0.2,None)]); rl.sleep={'ok':True,'s':T(0,48),'e':T(8,12)}; pg.click('#go-next'); go(pg); ok(pg.locator('#just .sl[aria-label="起床精力"]').count()==1,'结束 睡觉 asks 起床精力 in #just'); x,y=xy(pg,'起床精力',7,'#just'); pg.mouse.click(x,y); pg.clock.run_for(300000); go(pg)
     ok(pg.locator('#just').count()==1 and 'en' not in entries(pg)[0],'(3.7) not saved yet: the card stays, nothing is in the record',tx(pg,'main')); pg.click('#just-ok'); go(pg); ok(pg.locator('#just').count()==0,'(3.7) 保存 folds the card away',tx(pg,'main')); e=entries(pg)[0]; ok(e['e']==T(8,12) and e.get('en')==7,'and saves both',e); bye(ctx,pg,'23 whoop sheet')

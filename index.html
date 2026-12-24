@@ -643,7 +643,7 @@ html.night body{background:#000}
 (function(){var r=document.documentElement,f=parseFloat(getComputedStyle(r).fontSize)||17;if(f>24)r.style.fontSize='24px';else if(f<15)r.style.fontSize='15px';})();
 (function(){
 'use strict';
-var APP_VERSION='3.8';
+var APP_VERSION='3.9';
 var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=4,PRE2='tt.v1.pre2';
 /* one flat colour per kind of activity, all at a like lightness and a low saturation so that none shouts over the others; dark text (#141416)
    reads on every one but the last. The numbers keep their hue families, so stored colour numbers still mean the same hue */
@@ -871,8 +871,8 @@ function backupDue(now){
   return now-(lastBackup||first)>7*864e5;
 }
 /* 3.5: where each record comes from. Kept beside the records: SRC_KEY {id: {s, t}}, s = a the band, t he tapped it as it happened, b he put it in
-   afterwards, g worked out from the phone or the band and confirmed by him. Decided here, in the one place every change passes: what is within ten minutes of now is as it happened */
-var SRC_KEY='tt.src',srcWas={},SRC_NAME={a:'手环记的',t:'当时点的',b:'后来补的',g:'推断的，你确认过',m:'自动补的，起床到第一件事'};
+   afterwards, g worked out from the phone or the band and confirmed by him, e worked out from how it usually goes and not confirmed. Decided here, in the one place every change passes: what is within ten minutes of now is as it happened */
+var SRC_KEY='tt.src',srcWas={},SRC_NAME={a:'手环记的',t:'当时点的',b:'后来补的',g:'推断的，你确认过',m:'自动补的，起床到第一件事',e:'按平时推断的'};
 function srcShot(){srcWas={};entries.forEach(function(e){srcWas[e.id]=[e.k,e.s,e.e];});}
 function srcOf(e){var m=readMap(SRC_KEY)[e.id];return m&&m.s||'';}
 function srcSet(ids,v){var m=readMap(SRC_KEY);ids.forEach(function(i){m[i]={s:v,t:Date.now()};});saveMap(SRC_KEY,m);}
@@ -1034,7 +1034,7 @@ function fetchPlan(){
     plan.rows.forEach(function(r){var p=plan.pending[r.id];if(p){r.done=!!p.done;r.skip=!!p.skip;}});
     Object.keys(plan.pending).forEach(function(id){if(!plan.rows.some(function(r){return r.id===id;}))delete plan.pending[id];});
     plan.ok=true;plan.at=Date.now();savePlan();
-    flushPlan();fetchWake();setTimeout(askGap,600);            /* a cold start: whether last night is missing is only known with the plan here */
+    nightTidy();flushPlan();fetchWake();setTimeout(askGap,600);            /* a cold start: whether last night is missing is only known with the plan here */
     if(quiet()&&(view==='now'||!was))render();
   }).catch(function(){planBusy=false;});
 }
@@ -1457,7 +1457,8 @@ function catchUp(now){
   var r=running();if(!r||planMode())return null;
   if(just&&just.sw&&!passed(just.sw)&&justValid(now))return null;
   try{var k=JSON.parse(localStorage.getItem(KEEP_KEY)||'null');if(k&&k.id===r.id&&now-k.t<3*36e5)return null;}catch(x){}
-  var d=now-r.s;if(isSleep(r.k))return d>=14*36e5?r:null;
+  var d=now-r.s,g;if(isSleep(r.k))return d>=14*36e5?r:null;
+  if((g=nightMissing(now))&&r.s<=g.s)return null;                                /* 3.9: he slept since, nightTidy ends it */
   var on=catchRow(r);
   if(on!==undefined)return d>=catchMs(r,on)?r:null;
   var c=planOn()&&!planOld(now)?curRow():null,ci=c&&c.s<=now?itemForSlot(c.name):null;
@@ -2384,7 +2385,7 @@ function usualMin(r){
     if(e.e==null||e.s<now-60*864e5)return;
     var len=e.e-e.s,own=names[e.id]&&names[e.id].n||e.n||'',it=itemOf(e.k),h=new Date(e.s).getHours();
     if(meal?!(it.group==='做饭吃饭'&&(own&&own!==it.name?meal[0].test(own):h>=meal[1]&&h<meal[2])):(own||it.name)!==nm)return;
-    var k=isTask(r)?dkey(e.s):e.id,o=by[k]=by[k]||{t:0};o.t+=len;if(len>USUAL_MAX||src[e.id]&&src[e.id].s==='g')o.no=1;
+    var k=isTask(r)?dkey(e.s):e.id,o=by[k]=by[k]||{t:0};o.t+=len;if(len>USUAL_MAX||src[e.id]&&/[ge]/.test(src[e.id].s))o.no=1;
   });
   Object.keys(by).forEach(function(k){var o=by[k];if(!o.no&&o.t>=5*6e4&&o.t<=USUAL_MAX)l.push(o.t);});
   return usualC.m[key]=l.length<3?0:Math.max(5,Math.round(mid(l)/3e5)*5);
@@ -2652,7 +2653,8 @@ function dayGaps(now){
     z=Math.max(z,en);
   });
   if(z&&!running()&&now-z>=6e5)out.push({s:z,e:now});
-  var pz=pausedNow(now);if(pz)out=out.filter(function(g){return g.s<pz.t;});       /* asked when he goes on */
+  var pz=pausedNow(now),nm=nightMissing(now);if(pz)out=out.filter(function(g){return g.s<pz.t;});       /* asked when he goes on */
+  if(nm)out=out.filter(function(g){return g.s>=nm.e;});                              /* the night has its own line */
   return mg?out.filter(function(g){return g.s!==mg.s;}):out;
 }
 /* what the big button is about */
@@ -2668,12 +2670,12 @@ function nowThing(now,r){
       endNow(r.id,on&&!isBed(on)?on:null,on&&isBed(on)?'洗澡':'');}};
   }
   /* 3.6: with nothing running he picks what comes next. Only an appointment that is due, and bed at night, are put forward */
-  if(tasksOnly(now)&&!(y&&fixed(y))&&!isNight(now)&&!planOld(now)){
+  if(tasksOnly(now)&&!(y&&fixed(y))&&(bandOn()||!isNight(now))&&!planOld(now)){
     var left=openTasks(now).some(function(x){return !fixed(x);}),any=dayRows(now).some(function(x){return isTask(x)&&!fixed(x);}),z=idleSince(now);
     return {free:true,row:null,k:null,tag:'现在',name:left?'下一件，你来选':any?'今天的任务做完了':'今天没有定任务',sub:(left?'':'想做什么都行，')+'点一下就开始'+(z&&now-z>=6e4&&z>=dayStart(dkey(now))?'，'+hm(z)+' 起空着':'')};
   }
   if(y&&(tasksOnly(now)||!soft(y,now))){var a=chainGo(y,null),tk2=tasksOnly(now),had=tk2&&!fixed(y)&&taskMs(y,now)>=6e4;return {row:y,k:a.k,tag:had?'停在这里':fixed(y)&&now>=y.s?'到点了':'接下来',name:a.name,sub:fixed(y)?span_(y):isBed(y)?'':taskSub(y,now),word:a.k===sl?'睡觉':had?'接着做':'开始',run:tk2?function(){goTask(y);}:a.fn};}
-  if(!y&&sl&&isNight(now))return {row:null,k:sl,tag:'接下来',name:'睡觉',sub:openRows(now).some(function(x){return !extra(x)&&!past(x,now);})?'':'今天的都做完了',word:'睡觉',run:function(){startItem(sl);}};
+  if(!y&&sl&&isNight(now)&&!bandOn())return {row:null,k:sl,tag:'接下来',name:'睡觉',sub:openRows(now).some(function(x){return !extra(x)&&!past(x,now);})?'':'今天的都做完了',word:'睡觉',run:function(){startItem(sl);}};
   if(planOld(now))return {row:null,k:null,tag:'现在',name:'没有在记录',sub:navigator.onLine===false?'没有网络，安排没取到':'今天的安排还没写好',word:'选一件',pick:true};
   return {row:null,k:null,tag:'现在',name:tasksOnly(now)?dayRows(now).some(function(x){return isTask(x)&&!fixed(x);})?'今天的任务做完了':'今天没有定任务':openRows(now).some(function(x){return !extra(x)&&!isBed(x)&&!past(x,now);})?'现在没有必做的':'必做的都做完了',sub:'想做什么，从下面挑',word:'选一件',pick:true};
 }
@@ -2842,7 +2844,7 @@ function lines(cls,box,l){
    Left what is set for today, right anything else, the same size and at the same height, so neither looks like it has to come first. The one he is on is
    lit and has the clock. On hold, the thing that waits is on the left with its clock standing still, and what he does in between runs on the right */
 function forkLine(now,r,x){
-  var tasks=openTasks(now).filter(function(o){return !fixed(o);}),on=r?chainOn(now,r):null,held=x.held,box=el('section',{class:'line fk',id:'hero'}),pa=pastLine(now,r,x),sl=itemOf(sleepId()).gone?null:sleepId(),night=isNight(now);
+  var tasks=openTasks(now).filter(function(o){return !fixed(o);}),on=r?chainOn(now,r):null,held=x.held,box=el('section',{class:'line fk',id:'hero'}),pa=pastLine(now,r,x),sl=itemOf(sleepId()).gone?null:sleepId(),night=isNight(now),band=night&&bandOn();if(band)night=false;                 /* 3.9: the band writes the night down, 睡觉 is not put forward */
   function dot(){return el('span',{class:'dot','aria-hidden':'true'});}
   function pr(cls,id,left,right,act,fn,aria){return el('button',{class:'pr '+cls,type:'button',id:id,'aria-label':aria||null,onclick:fn},el('span',{class:'l',text:left}),cls==='gap'?null:dot(),el('span',{class:'r'},right?el('span',{text:right}):null,act?el('span',{class:'act',text:act}):null));}
   function tint(k){return k?isInk(k)?'#8b98a3':colorOf(k):'';}
@@ -2857,9 +2859,10 @@ function forkLine(now,r,x){
   }
   else if(pa.back)box.appendChild(pr('did saved','line-did',sayEntry(d),'已存：'+pa.marks,'',function(){openMarks(d);},sayEntry(d)+'，已存 '+pa.marks+'，点一下可以改'));
   else if(pa.day)box.appendChild(pr('did day','line-day',pa.day.eve?'今天的时间线':'昨天的时间线','','看',function(){openDay(pa.day.key);}));
-  else if(d)box.appendChild(pr('did','line-did',sayEntry(d),hm(d.s)+'–'+hm(d.e),'',function(){openEdit(d);},'刚做完的：'+sayEntry(d)+'，'+hm(d.s)+'–'+hm(d.e)+'，点一下可以改'));
-  /* the first two hours after waking fill themselves in as 杂事 once he starts something; until then he is told, and can say what it was */
-  var show=pa.show,mg=!r&&!held&&mornGap(now);if(mg&&!mg.next&&now-mg.s>=6e5&&!show.some(function(g){return g.s===mg.s;}))show=show.concat([{s:mg.s,e:now}]);
+  if(d&&!pa.back&&!(mids.length&&!pa.day)&&(!pa.day||!pa.day.eve&&isSleep(d.k)))box.appendChild(pr('did','line-did',sayEntry(d),hm(d.s)+'–'+hm(d.e),'',function(){if(isSleep(d.k))openMarks(d);else openEdit(d);},'刚做完的：'+sayEntry(d)+'，'+hm(d.s)+'–'+hm(d.e)+'，点一下可以改'));
+  var nl=nightLine(now);if(nl)box.appendChild(nl.put?pr('gap','line-night','昨晚没手环数据',hm(nl.s)+'–'+hm(nl.e),'记上',nl.put,'昨晚没手环数据，按平时记上 '+hm(nl.s)+' 到 '+hm(nl.e)):el('div',{class:'pr did',id:'line-night'},el('span',{class:'l',text:'昨晚睡觉'}),dot(),el('span',{class:'r',text:'等手环数据'})));
+  /* 3.9: the first two hours after waking fill themselves in as 杂事 once he starts something, nothing is said about them until then */
+  var show=pa.show;
   if(show.length){
     var sum=show.reduce(function(t,g){return t+g.e-g.s;},0),one=show.length===1,odd=show.some(function(g){return g.clash;});
     box.appendChild(pr('gap','line-gap',odd?show.length+' 段要你看':one?hm(show[0].s)+(show[0].e===now?' 起没记':' 没记'):show.length+' 段没记',odd?'':(one?'':'共 ')+lateText(sum),odd?'看一眼':'补上',function(){openFill(show);}));
@@ -2896,7 +2899,7 @@ function forkLine(now,r,x){
       :el('div',{class:'col'},dot(),el('button',{class:'body',type:'button',id:'line-now','aria-label':sayRow(o)+'，看做法',onclick:function(){openPlan(o.id);}},name(sayRow(o),'now-name'),el('span',{class:'since',text:info(o)+(planNoteFull(o)?' ›':'')})),
         el('div',{class:'fbs'},btn('main wide next','task-go',again(o),again(o)+' '+sayRow(o),start(o))));
   }
-  else L=el('div',{class:'col'+(r?' dim':'')},dot(),el('div',{class:'body'},name(done?'任务做完了':'没有定任务',r?'':'now-name'),done?el('span',{class:'since',text:'今天定了 '+done+' 件'}):null));
+  else L=el('div',{class:'col'+(r?' dim':'')},dot(),el('div',{class:'body'},name(done?'任务做完了':'没有定任务',r?'':'now-name'),band?el('span',{class:'since',text:'睡觉手环会记，不用点'}):done?el('span',{class:'since',text:'今天定了 '+done+' 件'}):null));
   rest.forEach(function(o){var v=info(o);L.appendChild(el('button',{class:'xt next',type:'button','data-id':o.id,'aria-label':(r?'换成 ':'开始 ')+sayRow(o)+(v?'，'+v:''),onclick:start(o)},sayRow(o),v?el('small',{text:v}):null));});
   if(night&&sl&&x.k!==sl&&L.id!=='line-bed')L.appendChild(bed());
   if(held){
@@ -2920,7 +2923,8 @@ function stageLine(now,r){
   function dot(){return el('span',{class:'dot','aria-hidden':'true'});}
   if(pa.back)box.appendChild(el('button',{class:'ln did saved',type:'button',id:'line-did','aria-label':sayEntry(pa.back)+'，已存 '+pa.marks+'，点一下可以改',onclick:function(){openMarks(pa.back);}},dot(),el('span',{class:'what',text:sayEntry(pa.back)}),el('span',{class:'val',text:'已存：'+pa.marks})));
   else if(pa.day)box.appendChild(el('button',{class:'ln did day',type:'button',id:'line-day',onclick:function(){openDay(pa.day.key);}},dot(),el('span',{class:'what',text:pa.day.eve?'今天的时间线':'昨天的时间线'}),el('span',{class:'act',text:'看'})));
-  else if(d)box.appendChild(el('button',{class:'ln did',type:'button',id:'line-did','aria-label':'刚做完的：'+sayEntry(d)+'，'+hm(d.s)+'–'+hm(d.e)+'，点一下可以改',onclick:function(){openEdit(d);}},dot(),el('span',{class:'what',text:sayEntry(d)}),el('span',{class:'val',text:hm(d.s)+'–'+hm(d.e)})));
+  else if(d)box.appendChild(el('button',{class:'ln did',type:'button',id:'line-did','aria-label':'刚做完的：'+sayEntry(d)+'，'+hm(d.s)+'–'+hm(d.e)+'，点一下可以改',onclick:function(){if(isSleep(d.k))openMarks(d);else openEdit(d);}},dot(),el('span',{class:'what',text:sayEntry(d)}),el('span',{class:'val',text:hm(d.s)+'–'+hm(d.e)})));
+  var nl=nightLine(now);if(nl)box.appendChild(nl.put?el('button',{class:'ln gap',type:'button',id:'line-night',onclick:nl.put},el('span',{class:'what',text:'昨晚没手环数据，'+hm(nl.s)+'–'+hm(nl.e)}),el('span',{class:'act',text:'记上'})):el('div',{class:'ln did',id:'line-night'},dot(),el('span',{class:'what',text:'昨晚睡觉'}),el('span',{class:'val',text:'等手环数据'})));
   var show=pa.show,odd=show.some(function(g){return g.clash;});
   if(show.length){
     var sum=show.reduce(function(t,g){return t+g.e-g.s;},0),one=show.length===1;
@@ -3033,7 +3037,7 @@ function accDay(key,now){
   if(!up)entries.forEach(function(e){if(endOf(e,now)>a&&(!up||e.s<up))up=Math.max(e.s,a);});
   entries.forEach(function(e){if(isSleep(e.k)&&e.s>up&&e.s<z&&(isNight_(e,now)||e.e==null))z=e.s;});
   if(!up||z-up<6e4)return null;
-  entries.forEach(function(e){var c=clip(e,up,z,now);if(c>0&&e!==doubt)by[{g:'b',m:'a'}[srcOf(e)]||srcOf(e)||'u']+=c;});
+  entries.forEach(function(e){var c=clip(e,up,z,now);if(c>0&&e!==doubt)by[{g:'b',m:'a',e:'a'}[srcOf(e)]||srcOf(e)||'u']+=c;});
   return {up:z-up,by:by,none:Math.max(0,z-up-by.a-by.t-by.b-by.u)};
 }
 /* a probe: {t the moment asked about, say, rec what the record said then, or '' }. An empty moment is judged once it has been filled */
@@ -3120,7 +3124,8 @@ function knockTimes(now){
     if(!r&&z)l.push(z+30*6e4,z+120*6e4);
     else if(r&&!isSleep(r.k)){var on=catchRow(r);l.push(r.s+catchMs(r,on)+6e4);}
   }
-  return l.filter(function(t){var h=new Date(t).getHours();return t>now&&(h>=9&&h<23);}).sort(function(a,b){return a-b;}).slice(0,45);
+  /* 3.9: only those of today. Nobody tells the phone any more that he is asleep, so tomorrow's wait until he has opened the App */
+  return l.filter(function(t){var h=new Date(t).getHours();return t>now&&dkey(t)===dkey(now)&&(h>=9&&h<23);}).sort(function(a,b){return a-b;}).slice(0,45);
 }
 var knockWas='',knockTimer=null;
 function knockSync(){
@@ -3411,7 +3416,6 @@ function viewReview(now){
         el('small',{class:'meta'},midOf(e)?el('span',{class:'src',text:'中途'}):null,nm!==it.name?el('span',{text:it.name}):null,nt&&ymd(new Date(e.s))!==ymd(new Date(full))||cont?el('span',{text:nt?nightText(e,now):'前一天 '+hm(e.s)+' 开始'}):null,
           srcs[e.id]&&SRC_NAME[srcs[e.id].s]?el('span',{class:'src',text:SRC_NAME[srcs[e.id].s]}):null,!cont&&e.en?el('span',{text:'精力 '+level(e,'en')}):null,!cont&&e.hp?el('span',{text:'开心 '+level(e,'hp')}):null));
       if(e.n&&e.n!==nm)what.appendChild(el('small',{text:e.n}));
-      if(autoOf(e))what.appendChild(el('small',{class:'auto',text:'起床时间已按 WHOOP 自动改'}));
       line('entry',e.s,e.e,cont?en-s:full-e.s,what,durShort(cont?en-s:full-e.s),function(){openEdit(e);});
       rows[rows.length-1].style.setProperty('--c',colorOf(e.k));
       cursor=Math.max(cursor,en);
@@ -4065,6 +4069,7 @@ function tankFacts(now){
       /* any hour counts; a nap, over in less than 3 hours, puts the light out only while it lasts */
       if(e.e!=null&&e.e-e.s<3*36e5)return;
       if(e.s>=a&&e.s<z&&!(o.sleep&&o.sleep.t>e.s))o.sleep={t:e.s,id:e.id};
+      else if(e.e!=null&&e.e>=a&&e.e<z&&!o.sleep&&(autoOf(e)||{}).mine)o.sleep={t:e.e,id:e.id};
       if(e.e!=null&&e.e>=a&&e.e<z&&!(o.wake&&o.wake.t>e.e))o.wake={t:e.e,id:e.id};
     }else if(e.k==='gym'&&e.e!=null&&e.e>=a&&e.e<z&&e.e-e.s>=30*6e4)o.exercise={t:e.e,id:e.id};
   });
@@ -4087,7 +4092,7 @@ function tankSync(now){
 function tankNote(now){
   var day=dkey(now),log=tankGet('.log'),q=tankGet('.q')||[],f=tankFacts(now),changed=false,go=false;
   if(!log||log.d!==day){log={d:day,k:{}};changed=true;}
-  ['wake','study','exercise','sleep'].forEach(function(k){
+  (f.sleep&&f.wake&&f.sleep.id===f.wake.id?['sleep','wake','study','exercise']:['wake','study','exercise','sleep']).forEach(function(k){
     var id=log.k[k],n=q.length,u,i;
     if(id&&!(f[k]&&f[k].id===id)&&tankGone(k,id)){
       /* taken back: the tank as it was before this one, then what came after it once more */
@@ -4249,10 +4254,12 @@ loadJust();
 loadSync();
 loadPlan();
 snapshot();
+seenMark();
+nightTidy();
 render();
 setTimeout(fetchPlan,1200);setTimeout(fetchWake,300);setTimeout(fetchWorks,4000);setTimeout(fetchPhone,6000);setTimeout(accSend,9000);setTimeout(askGap,1500);setTimeout(askProbe,1600);probeSlots();setTimeout(knockSync,5000);
 setInterval(tick,1000);
-setInterval(function(){fetchWake();fetchWorks();fetchPhone();accSend();askGap();askProbe();if(quiet()){dropSlips();autoMorning();render();}if(planOn()&&Date.now()-plan.at>3e5)fetchPlan();if(Date.now()-checkedAt>18e5)checkNew();},60000);
+setInterval(function(){if(!document.hidden){seenMark();nightTidy();}fetchWake();fetchWorks();fetchPhone();accSend();askGap();askProbe();if(quiet()){dropSlips();autoMorning();render();}if(planOn()&&Date.now()-plan.at>3e5)fetchPlan();if(Date.now()-checkedAt>18e5)checkNew();},60000);
 window.addEventListener('storage',function(ev){if(ev.key!==LS_KEY&&ev.key!==null)return;if(holdingSlider()){slDeferred.storage=true;return;}if(syncFromStorage()){sheetShown=false;render();}});
 document.addEventListener('touchstart',function(){},{passive:true});
 window.addEventListener('online',function(){scheduleSync(500);fetchPlan();setTimeout(askGap,1500);});
@@ -4267,52 +4274,160 @@ window.addEventListener('online',function(){scheduleSync(500);fetchPlan();setTim
   if(ok){a.e=at(15,10,49);r.s=at(15,10,49);entries=entries.filter(function(o){return o!==b&&o!==c;});persist();render();}
   try{localStorage.setItem(KEY,ok?'done':'skip');}catch(err){}
 })();
-/* 1.43: 起床精力 is asked once a day, the first time the App is opened after 05:00 (until 14:00), if today has none yet:
-   on the sleep that is still running (记下 ends it now) or on the night's sleep that already ended */
-function wakeAsk(){
-  var now=Date.now(),h=new Date(now).getHours(),day=dkey(now);
-  if(h<5||h>=14||editing||checkin||sheetShown||wakeLevel(now))return;
-  try{var w=localStorage.getItem('tt.wakeask');if(w===day||w==='off')return;}catch(err){return;}
-  var run=running(),a=dayStart(day),e=null,endNow=false;
-  if(run&&isSleep(run.k)&&now-run.s>=3*36e5){e=run;endNow=true;}
-  else entries.forEach(function(o){if(o.e!=null&&o.e>=a&&o.e<=now&&isSleep(o.k)&&o.e-o.s>=3*36e5&&!o.en)e=o;});
-  if(!e)return;
-  try{localStorage.setItem('tt.wakeask',day);}catch(err){}
-  checkin={id:e.id,t0:endNow?now:e.e,next:null,back:0,wake:true,endNow:endNow,en:0,en0:0,hp:0,hp0:0};renderSheet();
-}
-/* 2.1: he forgets to end 睡觉. When WHOOP has the time he woke up, the end of that night is moved to it, said where it shows, and
-   can be taken back. A time he has set himself is never touched. The relay answers {op:'ai',whoop:'sleep'} (an older relay: not ok) with {ok,s,e}: the
-   last night WHOOP has. Kept outside the records: AUTO_KEY {id: {to, was, t}}, HAND_KEY {id: t} */
-var AUTO_KEY='tt.sleepauto',HAND_KEY='tt.sleephand',wakeBusy=false,wakeSeen=0,wakeDone='';
+/* ---- 3.9: the night writes itself down (HK 12-24: 自己就能检测出来，我就可以不用花时间去点) ----
+   One 睡觉 a night, from when he fell asleep to when he woke, both from the band, whether he tapped 睡觉 or not. The relay answers {op:'ai',whoop:'sleep'}
+   (an older relay: not ok) with {ok,s,e}, the last night the band has. The band corrects itself in the hours after, so it is asked again until the
+   evening and the record follows. What he set himself in the sheet is never touched, and the moments he tapped he was awake.
+   AUTO_KEY {id: {t, ws, we what the band said; s, to what was made of it; from, was as he tapped it, or mine; cut: what it ended}},
+   HAND_KEY {id: t}, NIGHT_KEY {day he woke: t}: that night is dealt with, one he deletes does not come again */
+var AUTO_KEY='tt.sleepauto',HAND_KEY='tt.sleephand',NIGHT_KEY='tt.nightauto',SEEN_KEY='tt.seen',NIGHT_MIN=3*36e5,wakeBusy=false,wakeSeen=0;
 function readMap(k){try{return JSON.parse(localStorage.getItem(k)||'{}')||{};}catch(x){return {};}}
 function saveMap(k,o){var t=Date.now();Object.keys(o).forEach(function(i){var v=o[i],a=v&&v.t||v;if(t-a>60*864e5)delete o[i];});try{localStorage.setItem(k,JSON.stringify(o));}catch(x){}}
 function handSleep(id){var h=readMap(HAND_KEY);h[id]=Date.now();saveMap(HAND_KEY,h);var a=readMap(AUTO_KEY);if(a[id]){delete a[id];saveMap(AUTO_KEY,a);}}
-function autoOf(e){if(!isSleep(e.k)||e.e==null)return null;var a=readMap(AUTO_KEY)[e.id];return a&&a.to===e.e?a:null;}
+function autoOf(e){if(!isSleep(e.k)||e.e==null)return null;var a=readMap(AUTO_KEY)[e.id];return a&&a.to===e.e&&(a.s==null||a.s===e.s)?a:null;}
 function autoRow(f){
-  var e=f.id?entryOf(f.id):null,a=e&&isSleep(f.k)?autoOf(e):null;if(!a)return null;
-  return el('div',{class:'autorow',id:'f-auto'},el('span',{text:'起床时间按 WHOOP 自动改过，原来'+(a.was==null?'还在记':'是 '+hm(a.was))}),
+  var e=f.id?entryOf(f.id):null,a=e&&isSleep(f.k)?autoOf(e):null;if(!a||a.mine)return null;
+  return el('div',{class:'autorow',id:'f-auto'},el('span',{text:'按手环改过，原来 '+hm(a.from==null?e.s:a.from)+(a.was==null?' 起还在记':'–'+hm(a.was))}),
     el('button',{class:'btn sm bare',type:'button',text:'改回去',onclick:function(){closeSheet(function(){undoWake(e.id);});}}));
 }
 function undoWake(id){
   var e=entryOf(id),a=e&&autoOf(e);if(!a)return;
-  /* what he has recorded since stays: the night goes back at most to where the next stretch begins */
-  var nx=null;entries.forEach(function(o){if(o!==e&&o.s>=e.e&&(nx==null||o.s<nx))nx=o.s;});
+  /* what else is recorded stays: the night goes back at most to where that begins */
+  var nx=null,pv=0;entries.forEach(function(o){if(o===e)return;if(o.s>=e.e){if(nx==null||o.s<nx)nx=o.s;}else if(o.e!=null&&o.e<=e.s)pv=Math.max(pv,o.e);});
+  if(a.from!=null)e.s=Math.max(a.from,pv);
   e.e=a.was==null?nx:nx==null?a.was:Math.min(a.was,nx);
   handSleep(id);persist();render();toast('已改回');
 }
-function wakeTarget(now){
-  var a=now-20*36e5,h=readMap(HAND_KEY),best=null;
-  entries.forEach(function(e){if(isSleep(e.k)&&endOf(e,now)>a&&endOf(e,now)-e.s>=3*36e5&&!h[e.id]&&(!best||e.s>best.s))best=e;});
+function bandOn(){return !!sync.url;}
+/* when the App was open, first and last moment of each time: the only sign of where he was before he fell asleep */
+function seenList(){try{var l=JSON.parse(localStorage.getItem(SEEN_KEY)||'[]');return Array.isArray(l)?l:[];}catch(x){return [];}}
+function seenMark(){
+  var now=Date.now(),l=seenList().filter(function(t){return t<=now&&now-t<36*36e5;}),n=l.length;if(n&&now-l[n-1]<3e4)return;
+  if(n>1&&now-l[n-1]<6e5&&l[n-1]-l[n-2]<6e5)l[n-1]=now;else l.push(now);
+  try{localStorage.setItem(SEEN_KEY,JSON.stringify(l.slice(-90)));}catch(x){}
+}
+/* the hours he was away for the night: the longest stretch, four hours at least, in which the App was not opened and nothing was begun or ended */
+function awayNight(now){
+  var a=now-30*36e5,l=seenList().filter(function(t){return t>a&&t<now;}),best=null,i;
+  entries.forEach(function(e){if(e.s>a&&e.s<now)l.push(e.s);if(e.e!=null&&e.e>a&&e.e<now)l.push(e.e);});
+  l.push(now);l.sort(function(x,y){return x-y;});
+  for(i=1;i<l.length;i++)if(l[i]-l[i-1]>=4*36e5&&dkey(l[i])===dkey(now)&&new Date((l[i]+l[i-1])/2).getHours()<12&&(!best||l[i]-l[i-1]>best.e-best.s))best={s:l[i-1],e:l[i]};
+  return best;
+}
+/* he has slept and there is no record of it yet */
+function nightMissing(now){
+  if(!bandOn()||!stageOn()||new Date(now).getHours()<DAY_HOUR||itemOf(sleepId()).gone||readMap(NIGHT_KEY)[dkey(now)])return null;
+  var a=dayStart(dkey(now));if(entries.some(function(e){return isNight_(e,now)&&endOf(e,now)>a;}))return null;
+  return awayNight(now);
+}
+/* the night as it usually is, inside the hours he was away: the middle of the last three weeks */
+function nightUsual(g){
+  var d=new Date(g.e),noon=new Date(d.getFullYear(),d.getMonth(),d.getDate()-1,12).getTime(),b=[],w=[],s=g.s,e=g.e;
+  entries.forEach(function(o){
+    if(o.e==null||!isNight_(o,g.e)||g.e-o.e>21*864e5||srcOf(o)==='e')return;
+    var x=new Date(o.e),n=new Date(x.getFullYear(),x.getMonth(),x.getDate()-1,12).getTime();b.push(o.s-n);w.push(o.e-n);
+  });
+  if(b.length>2){s=Math.max(s,noon+mid(b));e=Math.min(e,noon+mid(w));}
+  if(e-s<NIGHT_MIN){s=g.s;e=g.e;}
+  return {s:Math.round(s/3e5)*3e5<g.s?g.s:Math.round(s/3e5)*3e5,e:Math.round(e/3e5)*3e5>g.e?g.e:Math.round(e/3e5)*3e5};
+}
+/* where a thing ended that was left running into the night: after as long as it usually takes, not before the App was last seen open with it, not after `max` */
+function nightCut(o,max){
+  var on=catchRow(o),it=on&&itemForSlot(on.name),m=it&&it.id===o.k?longMin(on)*6e4:0,l=[],src=m?null:readMap(SRC_KEY),t;
+  if(!m){
+    entries.forEach(function(e){var d=e.e==null?0:e.e-e.s;if(e!==o&&e.k===o.k&&e.s>max-60*864e5&&d>=5*6e4&&d<=USUAL_MAX&&!(src[e.id]&&/[ge]/.test(src[e.id].s)))l.push(d);});
+    m=l.length>2?mid(l):0;
+  }
+  if(!m)return max;
+  t=o.s+m;seenList().forEach(function(x){if(x>o.s&&x<max)t=Math.max(t,x);});
+  t=Math.floor(t/6e4)*6e4;return max-t<6e5?max:t;
+}
+/* in the morning, before the band has answered: what still runs from last night has ended */
+function nightTidy(){
+  var now=Date.now(),r=running(),g=r&&!isSleep(r.k)&&quiet()&&nightMissing(now);if(!g||r.s>g.s)return;
+  snapshot(true);r.e=nightCut(r,nightUsual(g).s);persist();srcSet([r.id],'e');
+}
+/* the line on the front page while the night is missing. The band may still answer; from two in the afternoon he can put it in with one tap */
+function nightLine(now){
+  var g=nightMissing(now),u;if(!g)return null;if(new Date(now).getHours()<14)return {};
+  u=nightUsual(g);u.put=press(function(){
+    var id=uid(),m=readMap(AUTO_KEY),n=readMap(NIGHT_KEY),t=Date.now();if(!nightMissing(t))return;
+    snapshot(true);entries.push({id:id,k:sleepId(),s:u.s,e:u.e});m[id]={t:t,s:u.s,to:u.e,mine:1};saveMap(AUTO_KEY,m);n[dkey(t)]=t;saveMap(NIGHT_KEY,n);
+    persist();srcSet([id],'e');autoMorning();render();
+    toast('已记上 睡觉 '+hm(u.s)+'–'+hm(u.e),{label:'撤销',fn:function(){entries=entries.filter(function(x){return x.id!==id;});var k=readMap(NIGHT_KEY);delete k[dkey(t)];saveMap(NIGHT_KEY,k);persist();render();}});
+  });
+  return u;
+}
+/* the record of the night the band speaks of: the one that shares at least half of it */
+function nightOf(ws,we,now){
+  var best=null,most=(we-ws)/2;
+  entries.forEach(function(e){var o=Math.min(endOf(e,now),we)-Math.max(e.s,ws);if(isSleep(e.k)&&o>=most){best=e;most=o;}});
   return best;
 }
 function fetchWake(){
-  var now=Date.now(),e=wakeTarget(now);loadSync();
-  if(!sync.url||wakeBusy||navigator.onLine===false||now-wakeSeen<4*6e4)return;
-  if(!e&&!nightOpen(now))return;
-  var known=e&&readMap(AUTO_KEY)[e.id];if(known&&now-known.t>3*36e5)return;            /* long settled */
-  if(e&&!known&&e.e!=null&&(now-e.e>6*36e5||wakeDone===e.id+e.e))return;
+  var now=Date.now(),day=dkey(now),a0=dayStart(day),e=null,a;loadSync();
+  if(!sync.url||wakeBusy||document.hidden||navigator.onLine===false||now-wakeSeen<4*6e4)return;
+  entries.forEach(function(o){if(isNight_(o,now)&&endOf(o,now)>Math.max(a0,now-20*36e5)&&(!e||o.s<e.s))e=o;});
+  if(e){
+    if(readMap(HAND_KEY)[e.id])return;
+    a=readMap(AUTO_KEY)[e.id];if(a&&(new Date(now).getHours()>=20||now-a.t>3*36e5&&now-wakeSeen<20*6e4))return;       /* settled, but it may still be corrected */
+  }else if(!stageOn()||new Date(now).getHours()<DAY_HOUR||readMap(NIGHT_KEY)[day])return;
   wakeBusy=true;wakeSeen=now;
   planCall(sync.url,{op:'ai',whoop:'sleep'}).then(function(res){wakeBusy=false;if(res&&res.ok&&typeof res.s==='number'&&typeof res.e==='number')applyWake(res.s,res.e);}).catch(function(){wakeBusy=false;});
+}
+function applyWake(ws,we){
+  var now=Date.now(),sl=itemOf(sleepId()).gone?null:sleepId(),day=dkey(we),nights,e,a,old,c,cut=null,fold=[],s,z,m,mk,x,made=false;
+  if(!sl||we>now||we-ws<NIGHT_MIN||day!==dkey(now))return;
+  if(!quiet()){wakeSeen=0;return;}                                                /* he is typing: asked again within the minute */
+  ws=Math.floor(ws/6e4)*6e4;we=Math.floor(we/6e4)*6e4;nights=readMap(NIGHT_KEY);
+  e=nightOf(ws,we,now);m=readMap(AUTO_KEY);old=e&&m[e.id];a=e&&autoOf(e);
+  if(e?readMap(HAND_KEY)[e.id]||old&&!a:nights[day]||!stageOn())return;
+  if(a&&a.ws===ws&&a.we===we)return;
+  /* 杂事 between waking and the first thing moves with the waking time */
+  mk=e&&readMap(MORN_KEY)[e.id];x=mk&&entryOf(mk.id);if(x&&(x.s!==mk.s||x.e!==mk.e))x=null;
+  c=a&&a.cut&&entryOf(a.cut.id);if(c&&c.e!==a.cut.to)c=null;
+  s=ws;z=we;
+  entries.slice().sort(function(p,q){return p.s-q.s;}).forEach(function(o){
+    if(o===e||o===x)return;
+    var end=o===c?(a.cut.e==null?we:a.cut.e):endOf(o,now);if(o.s>=z||end<=s)return;
+    if(o.s<ws){
+      /* begun before he fell asleep. Left running into the night it ended there; ended by his own tap, he was awake until then */
+      if(o===c||o.e==null||srcOf(o)==='e'||Math.min(end,we)-ws>(we-ws)/2)cut=o;else s=Math.max(s,end);
+    }else{
+      var part=(o.s-ws)/(we-ws),left=o.e==null||srcOf(o)==='e'||end-o.s>(we-ws)/2;
+      if(part>.2&&part<.8&&(left||end-o.s<=9e5))fold.push(o);                    /* a look at the phone in the middle of the night */
+      else if(part<=.2&&left){cut=o;s=Math.max(s,o.s+3e5);}
+      else if(end-ws<=(we-ws)/5)s=Math.max(s,end);
+      else z=Math.min(z,o.s);
+    }
+  });
+  /* what was ended in the morning without the band is worked out again, now that the hour is known */
+  if(!cut)entries.forEach(function(o){if(o!==e&&o.e!=null&&o.e<=s&&s-o.e<12*36e5&&(o===c||srcOf(o)==='e'&&!isSleep(o.k))&&(!cut||o.s>cut.s))cut=o;});
+  if(e){
+    var from=a?a.from:e.s,was=a?a.was:e.e;if(a&&a.mine)from=was=null;
+    if(from!=null&&Math.abs(from-s)<5*6e4&&from<z)s=Math.max(s,from);
+    /* he ended it by his own tap: he was up then, unless he slept on for an hour and more */
+    if(was!=null&&(Math.abs(was-z)<5*6e4||z>was&&z-was<36e5))z=Math.min(was,z===we?was:z);
+  }
+  if(z-s<(we-ws)*.8){
+    if(!e){nights[day]=now;saveMap(NIGHT_KEY,nights);clashAdd('n'+day,ws,we,sl,'手环','手环记到睡觉');render();}
+    return;
+  }
+  if(!a)snapshot(true);
+  var rec={t:a?a.t:now,ws:ws,we:we,s:s,to:z},src={};
+  if(cut){
+    rec.cut={id:cut.id,e:cut===c?a.cut.e:cut.e};cut.e=Math.max(nightCut(cut,s),Math.min(s,cut.s+6e4));rec.cut.to=cut.e;src[cut.id]=cut.e===s?'a':'e';
+  }
+  if(!e){e={id:uid(),k:sl};entries.push(e);made=true;}
+  if(made||a&&a.mine)rec.mine=1;else{rec.from=from;rec.was=was;}
+  e.s=s;e.e=z;src[e.id]='a';
+  if(x&&z>=x.e)entries=entries.filter(function(o){return o!==x;});
+  if(fold.length){                                                               /* one night stays one record; what he tapped in it is kept as its note */
+    e.n=[e.n].concat(fold.map(function(o){return hm(o.s)+' 醒过，点了'+sayEntry(o);})).filter(Boolean).join('；');
+    entries=entries.filter(function(o){return fold.indexOf(o)<0;});
+  }
+  m[e.id]=rec;saveMap(AUTO_KEY,m);nights[day]=now;saveMap(NIGHT_KEY,nights);
+  persist();Object.keys(src).forEach(function(i){srcSet([i],src[i]);});autoMorning();render();
 }
 /* 3.5: 运动 from the band. The relay answers {op:'ai',whoop:'work'} (an older relay: not ok) with {ok, list:[{id,s,e,n}]}. A workout is put
    where nothing is recorded; a 运动 that is still running ends where the band says it ended. What he recorded himself is never
@@ -4344,38 +4459,6 @@ function applyWorks(list){
   toast(said,{label:'撤销',fn:function(){
     entries=entries.filter(function(e){return made.indexOf(e.id)<0;});
     back.forEach(function(b){var e=entryOf(b.id);if(e&&!running())e.e=b.e;});persist();render();}});
-}
-/* 3.5: a night he never tapped 睡觉 for is put in from the band, once: where nothing is recorded, or where something was left running
-   through it, which then ends as he falls asleep. NIGHT_KEY {day he woke: t} */
-var NIGHT_KEY='tt.nightauto';
-function nightOpen(now){var h=new Date(now).getHours(),a=now-20*36e5;return stageOn()&&h>=DAY_HOUR&&h<20&&!readMap(NIGHT_KEY)[dkey(now)]&&!entries.some(function(e){return isSleep(e.k)&&endOf(e,now)>a&&endOf(e,now)-e.s>=3*36e5;});}
-function addNight(ws,we){
-  var now=Date.now(),sl=itemOf(sleepId()).gone?null:sleepId(),m,on=null,was=null,id=uid();
-  if(!sl||!nightOpen(now)||!quiet()||we>now||we-ws<3*36e5||dkey(we)!==dkey(now))return;
-  ws=Math.floor(ws/6e4)*6e4;we=Math.floor(we/6e4)*6e4;var s=ws,e=we;
-  entries.forEach(function(o){var z=endOf(o,now);if(o.s>=e||z<=s)return;if(o.e==null&&o.s<s)on=o;else if(o.s<=s)s=z;else e=Math.min(e,o.s);});
-  m=readMap(NIGHT_KEY);m[dkey(now)]=now;saveMap(NIGHT_KEY,m);
-  if(e-s<(we-ws)*.8){clashAdd('n'+dkey(now),ws,we,sl,'手环','手环记到睡觉');render();return;}
-  snapshot(true);if(on){was=on.id;on.e=s;}
-  entries.push({id:id,k:sl,s:s,e:e});persist();srcSet(was?[id,was]:[id],'a');render();
-  toast('按手环补上 睡觉 '+hm(s)+'–'+hm(e),{label:'撤销',fn:function(){
-    entries=entries.filter(function(x){return x.id!==id;});var o=was&&entryOf(was);if(o&&!running())o.e=null;persist();render();}});
-}
-function applyWake(ws,we){
-  var now=Date.now(),e=wakeTarget(now);if(!e){addNight(ws,we);return;}
-  if(!e||we>now||we-ws<3*36e5||editing&&editing.id===e.id)return;
-  we=Math.floor(we/6e4)*6e4;
-  var end=endOf(e,now),over=Math.min(end,we)-Math.max(e.s,ws),a=autoOf(e);
-  if(over<(we-ws)/2||we<=e.s)return;                         /* another night */
-  if(a?Math.abs(we-e.e)<6e4:end-we<5*6e4){if(!a)wakeDone=e.id+e.e;return;}             /* already right, or he ended it himself about then */
-  if(a&&we>e.e&&entries.some(function(o){return o!==e&&o.s<we&&endOf(o,now)>e.e;}))return;
-  snapshot(true);
-  var was=a?a.was:e.e,m=readMap(AUTO_KEY);m[e.id]={to:we,was:was,t:now};saveMap(AUTO_KEY,m);
-  e.e=we;persist();srcSet([e.id],'a');autoMorning();
-  /* 起床了 may be open on this very night: it goes on, with the time put right */
-  if(checkin&&checkin.id===e.id){checkin.endNow=false;checkin.t0=we;checkin.next=null;checkin.odd=null;renderSheet();}
-  render();
-  toast('起床时间按 WHOOP 改成 '+hm(we),{label:'撤销',fn:function(){undoWake(e.id);}});
 }
 /* 1.44: 起床精力 is one number. A night's sleep saved with a start level (the old two-ended slider) keeps only 精力止, the level shown last */
 (function(){
@@ -4440,14 +4523,16 @@ function applyWake(ws,we){
   if(did.length){persist();render();}
   try{localStorage.setItem(KEY,did.length?did.join(','):'skip');}catch(err){}
 })();
-scheduleSync(2000);setTimeout(wakeAsk,800);
+scheduleSync(2000);
 document.addEventListener('visibilitychange',function(){
+  seenMark();
   if(document.hidden){abortSlide();tankDrop();loadSync();if(Object.keys(sync.pending).length)runSync();return;}
   scheduleSync(1000);fetchPlan();fetchWake();fetchWorks();setTimeout(askGap,800);setTimeout(askProbe,900);tk.fail=0;
   if(holdingSlider()){slDeferred.storage=true;slDeferred.render=true;checkNew();return;}
   var changed=syncFromStorage();snapshot();
+  nightTidy();
   if(changed){sheetShown=false;render();}else if(quiet())render();else tankSync(Date.now());
-  applyUpdate();checkNew();wakeAsk();
+  applyUpdate();checkNew();
 });
 if('serviceWorker' in navigator){try{
   navigator.serviceWorker.addEventListener('message',function(ev){var d=ev.data;if(d&&d.type==='tt-knock'){askGap();askProbe();}if(d&&d.type==='tt-updated'&&d.id&&!seenUpdate(d.id)){updateReady=d.id;applyUpdate();}});
