@@ -2996,7 +2996,7 @@ function stagePast(now){
   var box=document.querySelector('.app.stage .fk');if(!box||!box.dataset.till)return;
   var a=dayStart(dkey(now)),till=+box.dataset.till,skip=box.dataset.not.split(' '),h=box.offsetHeight,first=box.firstChild,rid=(running()||{}).id||'';
   var old=entries.filter(function(e){return e.e!=null&&e.e>a&&e.s<till&&skip.indexOf(e.id)<0;}).sort(function(x,y){return x.s-y.s;});if(!old.length)return;
-  old.forEach(function(e){var n=sayEntry(e),t=hm(e.s)+'–'+hm(e.e);box.insertBefore(el('button',{class:'pr did old',type:'button','aria-label':n+'，'+t+'，点一下可以改',onclick:function(){openEdit(e);}},el('span',{class:'l',text:n}),el('span',{class:'dot','aria-hidden':'true'}),el('span',{class:'r'},el('span',{text:t}))),first);});
+  old.forEach(function(e){var n=sayEntry(e),t=hm(e.s)+'–'+hm(e.e);box.insertBefore(el('button',{class:'pr did old',type:'button','aria-label':n+'，'+t+'，点一下可以改',onclick:function(){if(isSleep(e.k))openMarks(e);else openEdit(e);}},el('span',{class:'l',text:n}),el('span',{class:'dot','aria-hidden':'true'}),el('span',{class:'r'},el('span',{text:t}))),first);});
   box.style.height=h+'px';var rest=box.scrollHeight-h;
   box.scrollTop=pulled&&pulled.id===rid&&now-pulled.t<2e4?rest-pulled.d:rest;
   box.addEventListener('scroll',function(){var d=rest-box.scrollTop;pulled=d>1?{d:d,t:Date.now(),id:rid}:null;},{passive:true});
@@ -3207,7 +3207,7 @@ function dozing(g,woke,now){
   return now-back<MORN_MAX;
 }
 function gapsDue(now){
-  var r=running();if(gapOff()||!stageOn()||r&&(isSleep(r.k)||itemOf(r.k).group==='学习')||catchUp(now))return [];
+  var r=running();if(gapOff()||!stageOn()||bandOn()&&new Date(now).getHours()<DAY_HOUR||r&&(isSleep(r.k)||itemOf(r.k).group==='学习')||catchUp(now))return [];
   var m=readMap(GAPASK_KEY),l=Object.keys(m).map(function(i){return m[i];}),n=lastNight(now);
   return dayGaps(now).filter(function(g){
     var c=0;if(n&&dozing(g,n.e,now))return false;l.forEach(function(o){c+=Math.max(0,Math.min(g.e,o.e)-Math.max(g.s,o.s));});
@@ -3244,7 +3244,7 @@ function withBefore(list,now){
 }
 /* ---- the sheet ---- */
 var filling=null;
-function openFill(list){if(closing)return;filling={list:list.map(function(g){return g.clash||g.mid?g:withSaid(g);}),i:0,ids:[],words:{},was:entries.map(plain)};renderSheet();}
+function openFill(list){if(closing)return;filling={t:Date.now(),list:list.map(function(g){return g.clash||g.mid?g:withSaid(g);}),i:0,ids:[],words:{},was:entries.map(plain)};renderSheet();}
 function fillSheet(){
   var f=filling,g=f.list[f.i],n=f.list.length;
   function on(){
@@ -4390,8 +4390,14 @@ function nightCut(o,max){
   t=o.s+m;seenList().forEach(function(x){if(x>o.s&&x<max)t=Math.max(t,x);});
   t=Math.floor(t/6e4)*6e4;return max-t<6e5?max:t;
 }
+/* a question he left open and never answered does not stand in the way of the night. It is on the front page as well */
+function dropFill(){
+  var f=filling,i=document.querySelector('#fill input,#fill textarea');
+  if(f&&!closing&&Date.now()-f.t>2*36e5&&!f.ids.length&&!f.i&&!(i&&i.value.trim()))closeSheet(render);
+}
 /* in the morning, before the band has answered: what still runs from last night has ended */
 function nightTidy(){
+  dropFill();
   var now=Date.now(),r=running(),g=r&&!isSleep(r.k)&&quiet()&&nightMissing(now);if(!g||r.s>g.s)return;
   snapshot(true);r.e=nightCut(r,nightUsual(g).s);persist();srcSet([r.id],'e');
   try{localStorage.setItem(TIDY_KEY,JSON.stringify({id:r.id,e:r.e}));}catch(x){}
@@ -4414,10 +4420,10 @@ function nightLine(now){
   });
   return u;
 }
-/* the record of the night the band speaks of: the one that shares at least half of it */
+/* the record of the night the band speaks of: the one that shares at least half of it, or lies in it with half of itself (he woke once and slept on) */
 function nightOf(ws,we,now){
-  var best=null,most=(we-ws)/2;
-  entries.forEach(function(e){var o=Math.min(endOf(e,now),we)-Math.max(e.s,ws);if(isSleep(e.k)&&o>=most){best=e;most=o;}});
+  var best=null,most=0;
+  entries.forEach(function(e){var end=endOf(e,now),o=Math.min(end,we)-Math.max(e.s,ws);if(isSleep(e.k)&&o>most&&o>=Math.min(we-ws,end-e.s)/2){best=e;most=o;}});
   return best;
 }
 function fetchWake(){
