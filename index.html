@@ -2813,13 +2813,14 @@ function endHeld(){
 /* what he wrote belongs to one of his kinds only when it is nothing but its name, a name from the plan, or one plain word for it. A kind that is merely
    mentioned (没做专业课，跟室友聊睡觉) says nothing about what he did: that stays 杂事, under his own words */
 var SAID_WORD=[[/^(散步|走路|健身|跑步|打球|游泳)$/,'运动'],[/^(早饭|早餐|午饭|中饭|晚饭|吃饭|做饭)$/,'做饭吃饭']];
+function saidText(t,n){return String(t||'').trim().replace(/[。．.，,！!]+$/,'').slice(0,n);}
 function saidItem(t){
   var l=live(),hit=null;SAID_WORD.forEach(function(w){if(w[0].test(t))hit=w[1];});
   var it=l.filter(function(i){return i.name===(hit||t);})[0];
   return it||(plan.rows.some(function(x){return shortName(x)===t;})?itemForSlot(t):null)||itemOf('misc');
 }
 function startSaid(t){
-  t=String(t||'').trim().slice(0,60);if(!t)return;var it=saidItem(t),r=running(),nm=r?nowName(r,Date.now()):'';
+  t=saidText(t,60);if(!t)return;var it=saidItem(t),r=running(),nm=r?nowName(r,Date.now()):'';
   startItem(it.id,true);var n=running();if(!n||r&&n.id===r.id)return;
   if(r)nameDid(r.id,nm);n.n=t;if(lastSw)lastSw.said=t;var m=readMap(DID_KEY);m[n.id]={n:t,t:Date.now(),free:1};saveMap(DID_KEY,m);
   persist();saidSwitch(r,nm,t);
@@ -3233,7 +3234,7 @@ function fillSheet(){
     l.forEach(function(x){var id=uid()+f.ids.length,o={id:id,k:x.k,s:x.s,e:x.e};if(x.n&&x.n!==itemOf(x.k).name)o.n=x.n;entries.push(o);f.ids.push(id);if(o.n)nameDid(id,x.n);(by[x.how]=by[x.how]||[]).push(id);if(g.mid)midMark(id,g.mid);});
     var was=saidDrop(g.s,g.e);Object.keys(was).forEach(function(k){f.words[k]=was[k];});persist();Object.keys(by).forEach(function(h){srcSet(by[h],h);});haptic();on();
   }
-  function own(t){t=String(t||'').trim().slice(0,200);if(t)keep([{s:g.s,e:g.e,k:saidItem(t).id,n:t,how:'b'}]);}
+  function own(t){t=saidText(t,200);if(t)keep([{s:g.s,e:g.e,k:saidItem(t).id,n:t,how:'b'}]);}
   function put(it,how){keep([{s:g.s,e:g.e,k:it.id,how:how||'b'}]);}
   var dk=dkey(g.s),td=dkey(Date.now()),day=dk===td?'':dk===addDays(td,-1)?'昨天 ':parts(dk)[1]+' 月 '+parts(dk)[2]+' 日 ',cnt=n>1?'第 '+(f.i+1)+' 段，一共 '+n+' 段':'',gs=g.clash?null:guess(g);
   /* two sources that do not agree: he says which one is right */
