@@ -4,11 +4,11 @@ THREE.ColorManagement.enabled = false;
 const World = (() => {
   const T = THREE, X0 = -48, Z0 = -64, NX = 96, NZ = 96, NY = 32, A = new Uint8Array(NX * NY * NZ), SL = new Uint8Array(A.length), BL = new Uint8Array(A.length), DEF = [null], ID = {};
   const ix = (x, y, z) => ((y * NZ) + (z - Z0)) * NX + (x - X0), inn = (x, y, z) => x >= X0 && x < X0 + NX && z >= Z0 && z < Z0 + NZ && y >= 0 && y < NY;
-  /* 贴图 t 顶 b 底 s 侧 f 前 a 全部；o.sh 形状（1/16 格的盒子），o.x 十字草，o.cut 带镂空，o.em 发光几级，o.glow 自己不受光 */
+  /* 贴图 t 顶 b 底 s 侧 f 前 a 全部；o.sh 形状（1/16 格的盒子），o.x 十字草，o.cut 带镂空，o.tread 常有人走、积不住雪，dry 不积雪，em 发光几级，o.glow 自己不受光 */
   function def(name, tex, o = {}) {
     if (typeof tex == 'string') tex = { a: tex };
     const pick = k => { const n = tex[k] || (k == 'b' && tex.t) || (k != 't' && tex.s) || tex.a || tex.s; if (!(n in TEX.id)) throw Error('没有贴图 ' + n); return TEX.id[n]; }, full = !o.sh && !o.x;
-    DEF.push({ name, f: ['e', 'w', 't', 'b', 'f', 'n'].map(pick), full, op: full && !o.thin, em: o.em || 0, sh: o.sh, x: o.x, cut: o.cut || o.x, glow: o.glow }); ID[name] = DEF.length - 1;
+    DEF.push({ name, f: ['e', 'w', 't', 'b', 'f', 'n'].map(pick), full, op: full && !o.thin, em: o.em || 0, sh: o.sh, x: o.x, cut: o.cut || o.x, glow: o.glow, sn: o.glow || o.x || o.cut || o.dry ? 0 : o.tread ? .2 : .3 }); ID[name] = DEF.length - 1;
   }
   /* 近处（|x|≤24）改了方块，记下要重切的那块 */
   const dirty = new Set(), ck = (x, z) => (Math.floor(x / 16) + 8) * 16 + Math.floor(z / 16) + 8, NEAR = (x, z) => x >= -16 && x < 16 && z >= -16 && z < 32;
@@ -18,6 +18,7 @@ const World = (() => {
     if (live) for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) if (NEAR(x + a, z + b)) dirty.add(ck(x + a, z + b));
   }
   const get = (x, y, z) => inn(x, y, z) ? A[ix(x, y, z)] : 0, name = (x, y, z) => { const d = DEF[get(x, y, z)]; return d ? d.name : ''; };
+  const solid = (x, y, z) => { const d = DEF[get(Math.floor(x), y, Math.floor(z))]; return !!d && !d.x; };
   const box = (x0, x1, y0, y1, z0, z1, n) => { for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) set(x, y, z, typeof n == 'function' ? n(x, y, z) : n); };
 
   /* ---------- 光 ---------- */
@@ -59,6 +60,9 @@ const World = (() => {
         if (d.glow) for (let j = 0; j < 4; j++) { L.push([15, 15, 1, 1]); K.push(1); }
         else if (!d.sh || edge && f == 2) for (const e of F.nb) { const w = e.map(n => inn(x + n[0], y + n[1], z + n[2]) ? ix(x + n[0], y + n[1], z + n[2]) : -1), h = w.map(i => i >= 0 && full(i)), k = h[0] && h[1] ? 0 : 3 - h[0] - h[1] - h[2], n0 = ix(nx, ny, nz); let s = SL[n0], q = BL[n0], m = 1; w.forEach((i, j) => { if (i >= 0 && !h[j] && !(j == 2 && h[0] && h[1])) { s += SL[i]; q += BL[i]; m++; } }); K.push(AO[k]); L.push([s / m, q / m, sh * AO[k], 0]); }
         else for (let j = 0; j < 4; j++) { const o = d.op ? ix(nx, ny, nz) : me; L.push([SL[o], BL[o], sh, 0]); K.push(1); }
+        if (d.sn) { // 露天的顶面记下能积多少雪，侧面顶边也挂一点
+          const w = f == 2 ? (d.sh ? SL[me] : SL[ix(nx, Math.min(ny, NY - 1), nz)]) == 15 ? d.sn : 0 : f != 3 && d.full && d.sn > .25 && y < NY - 1 && SL[me + NX * NZ] == 15 ? .4 : 0; if (w) L.forEach(l => l[3] = w);
+        }
         quad(M, P, faceUV(f, b.slice(0, 3), b.slice(3, 6)), d.f[f], L, K[0] + K[2] < K[1] + K[3]);
       }
     }
@@ -66,15 +70,19 @@ const World = (() => {
   }
 
   /* ---------- 材质 ---------- */
-  const V3 = (...a) => new T.Vector3(...a), uniforms = { map: { value: null }, sky: { value: V3(1, 1, 1) }, amb: { value: .05 }, fogC: { value: V3() }, fogR: { value: new T.Vector2(50, 90) }, fireK: { value: 1 }, time: { value: 0 }, fire: { value: TEX.id.fire0 } };
+  const V3 = (...a) => new T.Vector3(...a), uniforms = { map: { value: null }, sky: { value: V3(1, 1, 1) }, amb: { value: .05 }, fogC: { value: V3() }, fogR: { value: new T.Vector2(50, 90) }, fireK: { value: 1 }, time: { value: 0 }, fire: { value: TEX.id.fire0 }, xl: { value: TEX.id.xl0 }, snow: { value: 0 } };
   const LIT = `uniform vec3 sky; uniform float amb,fireK;
     float cv(float l){ float f=l/15.; return f/(4.-3.*f); }
     vec3 lit(float s,float b){ float c=cv(b)*fireK; vec3 w=vec3(c,c*((c*.6+.4)*.62+.38),c*(c*c*.55+.38)); vec3 v=clamp(cv(s)*sky+w*1.15+amb,0.,1.); return v+(1.-v)*v*.28; }`;
+  /* 雪：按像素盖上去，薄的时候一块一块的 */
+  const SNOW = `uniform float snow; float hh(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
+    vec3 snowy(vec3 c,vec2 p,float k){ if(snow*k>1.) return vec3(.9,.945,1.)*(.95+.05*hh(p+7.)); float h=hh(p),n=.62*hh(floor(p/8.))+.26*hh(floor(p/3.))+.12*h; return n<snow*k?vec3(.9,.945,1.)*(.95+.05*hh(p+7.)):c; }`;
   const FS = cut => `precision highp float; uniform sampler2D map; uniform vec3 fogC; varying vec3 vC; varying vec2 vU; varying float vT,vF;
     void main(){ float t=floor(vT+.5); ivec2 b=ivec2(int(mod(t,${TEX.N}.)),int(floor(t/${TEX.N}.)))*16; vec4 c=texelFetch(map,b+ivec2(clamp(vU,.01,15.99)),0); ${cut ? 'if(c.a<.5) discard;' : ''} gl_FragColor=vec4(mix(c.rgb*vC,fogC,vF),1.); }`;
+  const FSB = cut => FS(cut).replace('void main(){', `varying float vW; varying vec3 vP; ${SNOW} void main(){`).replace('gl_FragColor=', `if(snow>.02&&vW>.05&&vW<.5){ if(vW>.35){ vec2 q=floor(vec2(vP.x+vP.z,vP.y)*16.+.01); if(vU.y<snow*(1.+3.*hh(vec2(q.x,floor(vP.y+.01))))) c.rgb=vec3(.88,.93,1.); } else c.rgb=snowy(c.rgb,floor(vP.xz*16.+.01),vW>.25?1.05:.42); } gl_FragColor=`);
   const FOG = 'uniform vec2 fogR; varying float vF;', FOGV = 'vF=clamp((length(q.xyz)-fogR.x)/(fogR.y-fogR.x),0.,1.);';
-  const blockMat = cut => new T.ShaderMaterial({ uniforms, side: cut ? T.DoubleSide : T.FrontSide, fragmentShader: FS(cut), vertexShader: `attribute vec3 aT; attribute vec4 aL; varying vec3 vC; varying vec2 vU; varying float vT; uniform float time,fire; ${FOG} ${LIT}
-    void main(){ vT=aT.z; if(abs(vT-fire)<.5) vT+=floor(mod(time*7.,4.)); vU=aT.xy; vC=aL.w>.5?vec3(1.):lit(aL.x,aL.y)*aL.z; vec4 q=viewMatrix*vec4(position,1.); ${FOGV} gl_Position=projectionMatrix*q; }` });
+  const blockMat = cut => new T.ShaderMaterial({ uniforms, side: cut ? T.DoubleSide : T.FrontSide, fragmentShader: FSB(cut), vertexShader: `attribute vec3 aT; attribute vec4 aL; varying vec3 vC,vP; varying float vW; varying vec2 vU; varying float vT; uniform float time,fire,xl; ${FOG} ${LIT}
+    void main(){ vT=aT.z; if(abs(vT-fire)<.5) vT+=floor(mod(time*7.,4.)); if(abs(vT-xl)<.5||abs(vT-xl-4.)<.5) vT+=floor(mod(time*1.2,4.)); vW=aL.w; vP=position; vU=aT.xy; vC=aL.w>.5?vec3(1.):lit(aL.x,aL.y)*aL.z; vec4 q=viewMatrix*vec4(position,1.); ${FOGV} gl_Position=projectionMatrix*q; }` });
   const mats = [blockMat(false), blockMat(true)];
 
   /* ---------- 场景里的样子 ---------- */
@@ -83,5 +91,5 @@ const World = (() => {
   /* 灯变了：重算院子周围的火光；一格画面只重切一块，不卡 */
   const relight = sky => { light([-26, 26, -26, 30], sky); for (const k of chunks.keys()) dirty.add(k); };
   function update(all) { for (const k of dirty) { const c = chunks.get(k); dirty.delete(k); if (c) { put(mesh(c[0], c[0] + 15, c[1], c[1] + 15), c[2]); if (!all) return; } } }
-  return { def, set, get, name, box, at, build, relight, update, group, uniforms, FACE, LIT, FOG, FOGV, FS, X0, Z0, NX, NZ, NY, DEF };
+  return { def, set, get, solid, name, box, at, build, relight, update, group, uniforms, FACE, LIT, FOG, FOGV, FS, SNOW, X0, Z0, NX, NZ, NY, DEF };
 })();

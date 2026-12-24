@@ -67,4 +67,14 @@ const sign=str=>{const q=str.length>3?3:4,cw=4*q,w=str.length*cw-q,x0=(48-w)>>1,
   if(u>=0&&v>=0&&v<5*q&&u<w){const i=(u%cw)/q|0,j=v/q|0;if(i<3&&DG[str[u/cw|0]][j*3+i]=='1')c=u%cw%q==q-1||v%q==q-1?'f2cf7a':'ffeeb8'}
   const k=id.sg0+(Y>>4)*3+(X>>4);im.data.set(C(c),(((k/N|0)*S+(Y&15))*N*S+k%N*S+(X&15))*4)}if(tx){tx.needsUpdate=true}};let tx=null;
 tile('blob',(x,y)=>Math.max(Math.abs(x-7.5),Math.abs(y-7.5))+.5*Math.min(Math.abs(x-7.5),Math.abs(y-7.5))<7.4?[0,0,0,255]:null);
+// 节日和天气用的
+const grainR=rng(77);tile('grain',()=>pick(grainR,['ffffff','f3f3f3','e8e8e8','fafafa','ededed']));
+const BULB=['ffd34d','ff5a4a','5fc3ff','ffffff'],XB=[[3,3],[11,2],[7,7],[1,11],[13,9],[6,13]];
+for(let k=0;k<4;k++){const R=rng(4242);tile('xl'+k,(x,y)=>{const a=R(),b=R(),i=XB.findIndex(q=>x>=q[0]&&x<q[0]+2&&y>=q[1]&&y<q[1]+2);return i>=0?(i+k)%4==3?'6b5a3a':BULB[i%4]:a<.13?'20361f':['355e34','3f6d3b','2d5230','47784a'][b*4|0]})}
+for(let k=0;k<4;k++)tile('li'+k,(x,y)=>{const w=4+Math.round(Math.sin((x+.5)/16*Math.PI)*3),b=x>>2,u=x&3;return u>0&&u<3&&y>w&&y<w+3?(b+k)%4==3?'7a6a4a':BULB[b%4]:y==w?'2b3a2c':null});
+tile('star',(x,y)=>{const a=Math.abs(x-7.5),b=Math.abs(y-7.5);return a+b<8&&(a<2||b<2||a+b<5)?a+b<4?'fffbe0':'ffd34d':null});
+for(const[k,a,b,c]of[[0,'b5342c','a32d26','f2cf5a'],[1,'3f6fae','38639c','e8ecee'],[2,'4e8a3e','457b37','e05a48']])tile('gift'+k,(x,y,r)=>x>6&&x<9||y>7&&y<9?c:r()<.3?b:a);
+tile('flags',(x,y)=>{const u=x&7,i=x>>3,h=y-2;return y==1||y==2&&u==7?'e8e0c8':h>=0&&u<7&&h<=7-Math.abs(u-3)*2?['d0483c','f0b83a'][i]:null});
+tile('reds',(x,y)=>{const u=x&7,w=2;return y==w?'5a2a1a':u==3&&y>w&&y<5?'5a2a1a':u>0&&u<7&&y>4&&y<10?(y==5||y==9)&&(u==1||u==6)?null:u==3?'ff8a50':'d8322a':(u==3||u==4)&&y>9&&y<13?'f2cf5a':null});
+tile('lanR',(x,y,r)=>y<2||y>13?'f2cf5a':x%5==2?'ff9a5a':r()<.2?'c92a24':'e0382e');
 return{tile,id,N,pick,P,rng,sign,done(){tx=new THREE.DataTexture(im.data,N*S,N*S);tx.magFilter=tx.minFilter=THREE.NearestFilter;tx.generateMipmaps=false;tx.needsUpdate=true;return tx}}})();

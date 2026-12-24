@@ -21,8 +21,8 @@ __SRC__
 /* 和 tank/index.html 用同一套接口：?embed=1 放在首屏（没有字，不接手势），?app=1 是点开的大图；
    window.__fx = {play, save, water, pause, lost, frames, line, feed, feedLabel, tap}，画布 id 是 glCanvas，首屏从它截静止图 */
 const L = ShelterLive, $ = s => document.querySelector(s), embed = /[?&]embed=1/.test(location.search), SEEN = 'tt.shelter.seen';
-const get = k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, KEYS = ['wall', 'crates', 'beds', 'posts', 'people'];
-let sc, cur, timer = 0, off = false, lost = false; // lost：手机收走了画面，首屏看到后会重新打开这一页
+const get = k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, KEYS = ['wall', 'crates', 'beds', 'posts', 'people'], test = (location.search.match(/[?&]event=(\w+)/) || [])[1]; // ?event=名字：测试时直接看某一件
+let sc, cur, at, timer = 0, off = false, lost = false; // lost：手机收走了画面，首屏看到后会重新打开这一页
 const since = () => { const v = +get('tt.shelter.since'); return v > 0 ? v : Date.now(); };
 const put = (e, t) => { if (e.textContent != t) e.textContent = t; };
 function read(first) {
@@ -31,14 +31,17 @@ function read(first) {
   const won = old && s.done > old.done && KEYS.every(k => typeof old[k] == 'number');
   if (!embed) { put($('#day'), `守到第 ${s.day} 天`); put($('#say'), L.line(s, now)); put($('#got'), L.today(s)); }
   if (first) { sc.set(won ? { ...look, ...Object.fromEntries(KEYS.map(k => [k, old[k]])) } : look); sc.settle(embed ? 8 : 16); } // 先摆成上次看到的样子，再把新收获演出来
-  const show = () => { sc.set(look); if (won) { sc.event('finish'); if (s.people > old.people) sc.event('join'); } };
+  const step = [3, 7, 14, 30].some(n => s.best >= n && old && old.best < n), back = first && !won && old && s.away > 1440;
+  const show = () => { sc.set(look); if (look.act == 'sleep') return; if (won) { sc.event('finish', s.done); if (s.people > old.people) sc.event('join'); } if (won && step) sc.event('streak'); else if (back) sc.event('welcome'); };
   clearTimeout(timer); if (won && first) timer = setTimeout(show, 900); else show();
-  cur = { done: s.done }; KEYS.forEach(k => cur[k] = Math.floor(s[k])); try { localStorage.setItem(SEEN, JSON.stringify(cur)); } catch (e) {}
+  at = look; cur = { done: s.done, best: s.best }; KEYS.forEach(k => cur[k] = Math.floor(s[k])); try { localStorage.setItem(SEEN, JSON.stringify(cur)); } catch (e) {}
 }
 const fit = () => { const w = innerWidth, h = innerHeight; sc.stage.shift = embed ? [0, h > w ? .04 : 0] : w > h ? [0, .06] : [0, .1]; sc.resize(); };
 document.body.classList.toggle('embed', embed);
 try {
   sc = Shelter($('#glCanvas'), { keep: true }); fit(); read(true); sc.play(); setInterval(() => { if (!document.hidden && !off) read(); }, 15000);
+  /* 每秒看一眼该不该来一件稀有事 */
+  setInterval(() => { if (document.hidden || off || !at) return; const quiet = at.act == 'sleep' || at.act == 'dawn', k = test ? !sc.happening && test : L.EV.tick(Date.now(), { ...at, quiet, night: at.light == 'night' || at.light == 'sleep' }, sc.busy); if (k) sc.event(k); }, 1000);
   addEventListener('storage', e => { if (e.key == 'tt.v1' && !off) read(); }); addEventListener('resize', fit);
   document.addEventListener('visibilitychange', () => document.hidden || off ? sc.stop() : (read(), sc.play()));
   $('#glCanvas').addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; if (!embed) location.reload(); });

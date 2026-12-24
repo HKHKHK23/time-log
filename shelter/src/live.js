@@ -23,7 +23,7 @@ const ShelterLive = (() => {
     const items = Array.isArray(o.items) ? o.items : [], seen = new Set(), list = [];
     Object.values(o.days || {}).forEach(d => (d && Array.isArray(d.e) ? d.e : []).forEach(e => { if (!e || typeof e.s != 'number' || seen.has(e.id)) return; seen.add(e.id); if ((e.e == null ? now : e.e) > since && e.s <= now) list.push(e); }));
     list.sort((a, b) => a.s - b.s);
-    const s = { ...START, wall: START.wall, power: 1, done: 0, day: 1, today: { wall: 0, crates: 0, posts: 0, beds: 0, people: 0, n: 0 }, last: null, run: null, idle: 0, slept: 0, dawn: 0 }, tk = dkey(now), kept = new Set();
+    const s = { ...START, wall: START.wall, power: 1, done: 0, day: 1, today: { wall: 0, crates: 0, posts: 0, beds: 0, people: 0, n: 0 }, last: null, run: null, idle: 0, slept: 0, dawn: 0 }, tk = dkey(now), kept = new Set(), days = new Set();
     let at = since; // 上一段结束的时刻
     const fade = m => { s.power = Math.max(0, s.power - Math.max(0, m - GRACE) / FADE); };
     list.forEach(e => {
@@ -33,6 +33,7 @@ const ShelterLive = (() => {
       if (job != 'rest') s.power = Math.min(1, s.power + min / WARM);
       if (live) { s.run = { job, min }; if (job == 'wall') s.wall = Math.min(MAX.wall, s.wall + min * WALL); return; }
       if (min < 1) return; // 误触不算
+      days.add(dkey(e.s));
       if (job == 'rest') { s.last = { job, t: z, text: '歇好了，外面没动静。' }; return; }
       const b = { wall: s.wall, crates: s.crates, posts: s.posts, beds: s.beds, people: s.people }, day = dkey(e.s); let t;
       s.done++; if (day < tk) kept.add(day);
@@ -45,7 +46,9 @@ const ShelterLive = (() => {
       s.last = { job, t: z, text: t };
     });
     if (!s.run) { s.idle = Math.max(0, (now - at) / M); fade(s.idle); }
-    s.day = 1 + kept.size; return s;
+    s.day = 1 + kept.size;
+    let run = 0, prev = 0; s.best = 0; [...days].sort().forEach(d => { const t = Date.parse(d) / 864e5; run = t == prev + 1 ? run + 1 : 1; prev = t; s.best = Math.max(s.best, run); }); // 最长连着几天有记录，断了也不往回退
+    s.away = list.length && !s.run ? (now - at) / M : 0; return s;
   }
   function line(s, now) {
     const out = lampsOut(s), r = s.run;
@@ -67,9 +70,14 @@ const ShelterLive = (() => {
     const t = s.today, out = lampsOut(s), a = t.wall ? `今天围墙修了 ${t.wall} 段` : t.crates ? `今天带回 ${t.crates} 箱` : t.people ? `今天来了 ${t.people} 个人` : t.posts ? '今天多了盏灯' : t.beds ? '今天多了畦菜' : t.n ? `今天做完 ${t.n} 件` : s.run ? '' : out ? `灭了 ${out} 盏灯` : '';
     const q = `守到第 ${s.day} 天` + (a && '，' + a); return q.length > 20 ? q.replace(/ /g, '') : q;
   }
+  /* 天气、节日、稀有事的日程（events.js）。n 是一轮里轮到几次 */
+  const dark = c => c.night && !c.quiet, day = c => !c.night && !c.quiet, calm = c => !c.quiet, snowy = c => c.snow > .5 && !c.quiet, xmas = c => c.hol == 'xmas';
+  const EV = WorldEvents('shelter', {
+    rare: [{ k: 'dog', when: calm }, { k: 'fox' }, { k: 'cat', when: c => c.wx != 'rain' }, { k: 'birds', when: c => !c.night }, { k: 'drop', when: c => !c.quiet && c.act != 'rest' }, { k: 'trade', when: calm }, { k: 'flare', when: dark }, { k: 'snowball', when: snowy }, { k: 'patrol', when: dark }, { k: 'skylamp', when: c => dark(c) && c.wx != 'rain' }, { k: 'guitar', when: c => !c.quiet && c.wx != 'rain' }, { k: 'balloon', when: c => day(c) && c.wx != 'rain' }, { k: 'sleigh', when: c => xmas(c) && !c.quiet, n: 5 }, { k: 'carol', when: c => xmas(c) && !c.quiet, n: 2 }, { k: 'fireworks', when: c => (c.hol == 'newyear' || c.hol == 'spring') && dark(c), n: 4 }, { k: 'crackers', when: c => c.hol == 'spring' && !c.quiet, n: 2 }],
+    lucky: [{ k: 'aurora', when: c => c.night }, { k: 'conga', when: calm }, { k: 'stag' }] });
   function look(s, now) {
     const d = new Date(now), h = d.getHours() * 60 + d.getMinutes(), act = s.run ? s.run.job : s.dawn > 0 ? 'dawn' : 'idle';
-    return { power: s.power, wall: s.wall, crates: s.crates, beds: s.beds, posts: s.posts, people: s.people, day: s.day, act, light: act == 'sleep' ? 'sleep' : act == 'dawn' ? 'dawn' : h >= 480 && h < 930 ? 'day' : h >= 930 && h < 1020 || h >= 420 && h < 480 ? 'dusk' : 'night' };
+    return { power: s.power, wall: s.wall, crates: s.crates, beds: s.beds, posts: s.posts, people: s.people, day: s.day, best: s.best, wx: EV.weather(now), snow: EV.snow(now), hol: EV.holiday(now), act, light: act == 'sleep' ? 'sleep' : act == 'dawn' ? 'dawn' : h >= 480 && h < 930 ? 'day' : h >= 930 && h < 1020 || h >= 420 && h < 480 ? 'dusk' : 'night' };
   }
-  return { derive, line, brief, today, look, jobOf, dkey, START };
+  return { EV, derive, line, brief, today, look, jobOf, dkey, START };
 })();

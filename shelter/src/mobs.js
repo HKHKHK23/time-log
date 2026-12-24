@@ -23,12 +23,20 @@ const Mobs = (() => {
     hammer: [['......aab.......', '.....aaabb......', '.....abbbbb.....', '......bbebb.....', '.......eebb.....', '......ee.b......', '.....ee.........', '....ee..........', '...ee...........', '..ee............', '.ee.............', 'ee..............'], { a: 'd8dcdd', b: '8b9397', e: '7a5933' }],
     hoe: [['....abb.........', '...ab..e........', '...b..ee........', '.....ee.........', '....ee..........', '...ee...........', '..ee............', '.ee.............', 'ee..............'], { a: 'd8dcdd', b: '9aa2a5', e: '7a5933' }],
     bowl: [['.dddddd.', 'abccccba', '.abbbba.', '..aaaa..'], { a: '6c4d2b', b: '8a663d', c: 'c8803a', d: 'd99a4a' }],
+    axe: [['.....aa.........', '....aabb........', '...aabbeb.......', '...abbeeb.......', '....b.ee........', '.....ee.........', '....ee..........', '...ee...........', '..ee............', '.ee.............', 'ee..............'], { a: 'e8ecee', b: '9aa2a5', e: '7a5933' }],
+    mug: [['.wwwww..', '.dddddee', '.ddddd.e', '.dddddee', '.ddddd..'], { d: '5f86a8', e: '45647e', w: 'c98a4a' }],
+    can: [['...gg.....', '..g..g....', '.gggggg..b', '.ghhhhg.b.', '.ghhhhgb..', '.ggggggg..'], { g: '6f8f95', h: '87a8ae', b: '55737a' }],
+    lantern: [['..kk..', '.k..k.', '.kkkk.', '.ffff.', '.fyyf.', '.fyyf.', '.kkkk.'], { k: '3b2917', f: 'ffc766', y: 'fff3c4' }],
+    guitar: [['.............ee.', '............ee..', '...........ee...', '..........ee....', '...oooo..ee.....', '..oppppoee......', '..opppeeo.......', '..oppkkpo.......', '.oppskkpo.......', 'oppppsppo.......', 'oppppppo........', 'oppppppo........', '.oppppo.........', '..oooo..........'], { e: '4a331c', o: '8a4f22', p: 'c98340', k: '2a1a0a', s: 'e8d8b0' }],
     arrow: [['a..............f', '.eeeeeeeeeeeeeef', 'a..............f'], { a: 'c9ccca', e: '8a663d', f: 'e8e8e8' }] };
   const { FACE, LIT, FOG, FOGV, FS, uniforms } = World;
   const vert = `attribute vec3 aT,aC; attribute vec4 iL; attribute vec3 iC; attribute float iS; varying vec3 vC; varying vec2 vU; varying float vT; ${FOG} ${LIT}
     void main(){ vT=aT.z+iS; vU=aT.xy; vec3 n=normalize(mat3(instanceMatrix)*normal); float s=n.x*n.x*.6+n.y*n.y*(n.y>0.?1.:.5)+n.z*n.z*.8; vC=lit(iL.x,iL.y)*s*iC*aC; vec4 q=viewMatrix*instanceMatrix*vec4(position,1.); ${FOGV} gl_Position=projectionMatrix*q; }`;
   const mat = new T.ShaderMaterial({ uniforms, vertexShader: vert, fragmentShader: FS(false) }), cutMat = new T.ShaderMaterial({ uniforms, vertexShader: vert, fragmentShader: FS(true), side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
   const blobMat = new T.ShaderMaterial({ uniforms, vertexShader: vert, fragmentShader: FS(true).replace('fogC,vF),1.)', 'fogC,vF),.3*(1.-vF))'), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  const glowMat = new T.ShaderMaterial({ uniforms, vertexShader: vert, fragmentShader: 'varying vec3 vC; varying vec2 vU; void main(){ vec2 p=floor(vU*vec2(6.,4.))/vec2(6.,4.); float x=p.x/16.,d=abs(p.y-7.9)/(2.6+x*5.2),q=max(0.,1.-d*d),a=q*q*pow(1.-x,1.4)*min(1.,x*7.+.25); gl_FragColor=vec4(vC*(floor(a*14.+.5)/14.)*.3,1.); }', transparent: true, depthWrite: false, blending: T.AdditiveBlending });
+  /* 任意大小的盒子：贴图按盒子有几个像素来铺，不拉伸 */
+  const boxMat = new T.ShaderMaterial({ uniforms, fragmentShader: FS(false).replace('clamp(vU,.01,15.99)', 'mod(vU+.01,16.)'), vertexShader: vert.replace('vU=aT.xy;', `vec3 z=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz)); vU=aT.xy*(abs(normal.x)>.5?z.zy:abs(normal.y)>.5?z.xz:z.xy);`) });
   /* 盒子：[x,y,z,w,h,d,面贴图(6 个编号或一个),颜色]，单位像素 */
   function boxes(list) {
     const p = [], n = [], a = [], c = [], idx = [];
@@ -43,19 +51,20 @@ const Mobs = (() => {
     group.add(o); return (mx, l, tint, s = 0) => { if (n >= max) return; mx.toArray(o.instanceMatrix.array, n * 16); L.setXYZW(n, l[0], l[1], 0, 0); C.setXYZ(n, tint[0], tint[1], tint[2]); S.setX(n, s); n++; };
   }
   const group = new T.Group(), six = o => [0, 1, 2, 3, 4, 5].map(i => i + o), W = TEX.id.white;
-  const draw = { head: kind(boxes([[-4, 0, -4, 8, 8, 8, six(0)]]), 60), body: kind(boxes([[-4, 0, -2, 8, 12, 4, six(6)]]), 60), arm: kind(boxes([[-2, -10, -2, 4, 12, 4, six(12)]]), 120), leg: kind(boxes([[-2, -12, -2, 4, 12, 4, six(18)]]), 120), load: kind(boxes([[-6, 0, -5, 12, 11, 11, 0]]), 8), bit: kind(boxes([[-.5, -.5, -.5, 1, 1, 1, W]]), 260), blob: null, crack: null };
+  const draw = { head: kind(boxes([[-4, 0, -4, 8, 8, 8, six(0)]]), 60), body: kind(boxes([[-4, 0, -2, 8, 12, 4, six(6)]]), 60), arm: kind(boxes([[-2, -10, -2, 4, 12, 4, six(12)]]), 120), leg: kind(boxes([[-2, -12, -2, 4, 12, 4, six(18)]]), 120), load: kind(boxes([[-6, 0, -5, 12, 11, 11, 0]]), 8), bit: kind(boxes([[-.5, -.5, -.5, 1, 1, 1, W]]), 420), box: kind(boxes([[-.5, -.5, -.5, 1, 1, 1, TEX.id.grain]]), 640, boxMat), blob: null, crack: null };
   for (const k in ITEM) { const [rows, pal] = ITEM[k], l = []; rows.forEach((row, j) => [...row].forEach((ch, i) => { if (pal[ch]) l.push([i, rows.length - 1 - j, -.5, 1, 1, 1, W, hex(pal[ch]).map(v => v / 255)]); })); draw[k] = kind(boxes(l), k == 'arrow' ? 16 : 10); }
   { const flat = (P4, nrm) => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P4.flat(), 3)); g.setAttribute('normal', new T.Float32BufferAttribute([nrm, nrm, nrm, nrm].flat(), 3)); g.setAttribute('aT', new T.Float32BufferAttribute([0, 0, 0, 16, 0, 0, 16, 16, 0, 0, 16, 0], 3)); g.setAttribute('aC', new T.Float32BufferAttribute(new Array(12).fill(1), 3)); g.setIndex([0, 3, 2, 0, 2, 1]); return g; };
-    draw.blob = kind(flat([[-.5, 0, -.5], [.5, 0, -.5], [.5, 0, .5], [-.5, 0, .5]], [0, 1, 0]), 60, blobMat); draw.crack = kind(flat([[0, 1, 0], [1, 1, 0], [1, 0, 0], [0, 0, 0]], [0, 0, 1]), 24, cutMat); }
+    draw.blob = kind(flat([[-.5, 0, -.5], [.5, 0, -.5], [.5, 0, .5], [-.5, 0, .5]], [0, 1, 0]), 60, blobMat); draw.glow = kind(flat([[-.5, 0, -.5], [.5, 0, -.5], [.5, 0, .5], [-.5, 0, .5]], [0, 1, 0]), 6, glowMat); draw.crack = kind(flat([[0, 1, 0], [1, 1, 0], [1, 0, 0], [0, 0, 0]], [0, 0, 1]), 24, cutMat); }
   const M = () => new T.Matrix4(), e = new T.Euler(), B = M(), J = M(), K = M(), I = M(), ONE = [1, 1, 1], HIT = [1.25, .5, .46];
   const place = (m, x, y, z, rx, ry, rz) => m.makeRotationFromEuler(e.set(rx, ry, rz, 'YXZ')).setPosition(x, y, z);
   /* 关节角：手 aR aL（前后 x、外张 z、内收 y），脚 lR lL，头 hx hy，身子前倾 lean；up 抬高多少像素 */
   const KEYS = ['aR', 'aRz', 'aRy', 'aL', 'aLz', 'aLy', 'lR', 'lL', 'hx', 'hy', 'lean', 'up', 'spread', 'ix'];
+  const CAP = [[0, 8, 0, 9.2, 2, 9.2, [.94, .95, .96]], [0, 10.2, 0, 7.6, 2.6, 7.6, [.72, .17, .15]], [.8, 12.6, -.6, 5, 2.4, 5, [.76, .19, .17]], [2.6, 14, -1.4, 2.6, 2.4, 2.6, [.96, .97, .98]]]; // 圣诞帽
   function show(o) {
     const j = o.j, l = World.at(o.x, Math.max(o.y, o.floor || 0) + 1.1, o.z), t = o.hurt > 0 ? HIT : ONE, s = o.scale || 1, k = o.skin;
     place(B, o.x, o.y, o.z, 0, o.ry, 0); if (o.fall) B.multiply(place(K, 0, 0, 0, 0, 0, o.fall)); if (j.lean) B.multiply(place(K, 0, 0, 0, j.lean, 0, 0)); if (s != 1) B.scale(e2.set(s, s, s)); B.multiply(place(K, 0, j.up * P, 0, 0, 0, 0));
     const part = (d, x, y, rx, ry, rz) => { J.multiplyMatrices(B, place(K, x * P, y * P, 0, rx, ry, rz)); d(J, l, t, k); return J; };
-    part(draw.body, 0, 12, 0, 0, 0); part(draw.head, 0, 24, j.hx, j.hy, 0); part(draw.arm, 6, 22, j.aL, j.aLy, j.aLz); part(draw.leg, -2, 12, j.lR, -j.spread, 0); part(draw.leg, 2, 12, j.lL, j.spread, 0); part(draw.arm, -6, 22, j.aR, j.aRy, -j.aRz);
+    part(draw.body, 0, 12, 0, 0, 0); part(draw.head, 0, 24, j.hx, j.hy, 0); if (o.cap) for (const [x, y, z, w, h, d, c] of CAP) { I.copy(J).multiply(place(K, x * P, y * P, z * P, 0, 0, 0)).scale(e2.set(w, h, d)); draw.box(I, l, c); } part(draw.arm, 6, 22, j.aL, j.aLy, j.aLz); part(draw.leg, -2, 12, j.lR, -j.spread, 0); part(draw.leg, 2, 12, j.lL, j.spread, 0); part(draw.arm, -6, 22, j.aR, j.aRy, -j.aRz);
     if (o.hold && draw[o.hold]) { I.copy(J).multiply(place(K, 0, -9 * P, P, j.ix, -Math.PI / 2, 0)); if (o.hold == 'bow') I.multiply(place(K, 0, 0, 0, 0, 0, -.78)).multiply(place(K, -6 * P, -6 * P, 0, 0, 0, 0)); else I.multiply(place(K, -2 * P, -2 * P, 0, 0, 0, 0)); draw[o.hold](I, l, ONE); }
     if (o.load) { I.copy(B).multiply(place(K, 0, 13 * P, 9 * P, 0, 0, 0)); draw.load(I, l, ONE, TEX.id[o.load]); }
     if (o.floor != null && !o.fall) { place(K, o.x, o.floor + .02, o.z, 0, 0, 0); draw.blob(K.scale(e2.set(.85, 1, .85)), l, ONE, TEX.id.blob); }
