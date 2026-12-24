@@ -50,11 +50,11 @@ const ShelterLive = (() => {
   function line(s, now) {
     const out = lampsOut(s), r = s.run;
     if (r && r.job == 'sleep') return s.slept < NIGHT ? '门关好了，塔上有人守夜。' : '一夜平安。';
-    if (r) return { wall: '他们在加固围墙', power: '他们在修发电机', scavenge: '他们出门找物资', house: '他们在收拾菜地', rest: '大家围着火歇会儿' }[r.job] + (r.job == 'rest' ? (out ? '，影子不会过来。' : '，灯不会灭。') : out ? '，灯在一盏盏接回来。' : '。');
-    if (s.dawn > 0) return `天亮了，影子退了。守到第 ${s.day} 天。`;
+    if (r) return { wall: '他们在加固围墙', power: '他们在修发电机', scavenge: '他们出门找物资', house: '他们在收拾菜地', rest: '大家围着火歇会儿' }[r.job] + (r.job == 'rest' ? (out ? '，外面有人盯着。' : '，灯不会灭。') : out ? '，灯在一盏盏接回来。' : '。');
+    if (s.dawn > 0) return `天亮了，丧尸退了。守到第 ${s.day} 天。`;
     if (s.last && s.last.text != 'night' && now - s.last.t < FRESH * M) return s.last.text;
     if (s.idle > 1440) return '避难所还在，墙和物资一样没少。开始一件事，灯就能接回来。';
-    return out == 0 ? '灯都亮着，影子不敢靠近。' : out < 5 ? `灭了 ${out} 盏灯，影子在靠近。` : '只剩火桶还亮着。开始一件事，灯就能接回来。';
+    return out == 0 ? '灯都亮着，墙守得住。' : out < 5 ? `灭了 ${out} 盏灯，来的丧尸多了。` : '只剩火堆还亮着，墙还守着。开始一件事，灯就能接回来。';
   }
   /* 今天的收获，一行 */
   function today(s) {
