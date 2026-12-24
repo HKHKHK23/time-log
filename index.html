@@ -4086,7 +4086,8 @@ function tick(){
 var TANK='tt.tank',TANK_SAVE='cyberAquarium.v3',tk={f:null,t0:0,off:0,timer:0,open:false,begun:null,water:false,bad:0,fail:0,shot:0,redo:0,fr:-1,frAt:0,fed:0,sig:null};
 var BACK_KEY='tt.back',SHELTER='tt.shelter',BACKS=[
   {k:'tank',name:'鱼缸',url:'tank/index.html',pre:TANK,bg:'#3a96c0',feed:'喂鱼'},
-  {k:'shelter',name:'避难所',url:'shelter/index.html',pre:SHELTER,bg:'#12181b',feed:'加餐'}
+  {k:'shelter',name:'避难所',url:'shelter/index.html',pre:SHELTER,bg:'#12181b',feed:'加餐'},
+  {k:'desk',name:'工位',url:'desk/index.html',pre:'tt.desk',bg:'#1b2140',feed:'打招呼'}
 ];
 function backNow(){var k='';try{k=localStorage.getItem(BACK_KEY)||'';}catch(x){}return BACKS.filter(function(b){return b.k===k;})[0]||BACKS[0];}
 function backSet(k){
