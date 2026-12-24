@@ -33,17 +33,19 @@
   }
 }
 *{box-sizing:border-box}
-html,body{height:100%;margin:0}
+/* 3.8.1, HK 12-24: the page itself never moves under a finger; only #main and a sheet scroll. Safari takes the bounce of the page from
+   html, not from body, so on body alone it did nothing */
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
 /* text follows the iPhone's text-size setting: rem is the system body size, 17 px by default */
 html{font-size:17px}
 @supports (font:-apple-system-body){html{font:-apple-system-body}}
-body{background:var(--bg);color:var(--ink);font:1rem/1.4 var(--font);-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+body{background:var(--bg);color:var(--ink);font:1rem/1.4 var(--font);-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none;border:0;background:none;padding:0;text-align:inherit}
 :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 h1,h2,h3{margin:0}
 .app{height:100%;max-width:520px;margin:0 auto}
-main{height:100%;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:calc(env(safe-area-inset-top) + 18px) 20px calc(env(safe-area-inset-bottom) + 92px);display:flex;flex-direction:column;gap:20px}
+main{height:100%;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:calc(env(safe-area-inset-top) + 18px) 20px calc(env(safe-area-inset-bottom) + 92px);display:flex;flex-direction:column;gap:20px}
 /* main scrolls; nothing inside it may shrink to fit, or long lists get cut off */
 main>*{flex-shrink:0}
 main.enter{animation:enter .24s var(--ease)}
@@ -288,8 +290,9 @@ button.row:active{background:var(--fill)}
 .pad{padding:14px 16px;display:flex;flex-direction:column;gap:10px}
 
 /* sheets */
-.scrim{position:fixed;inset:0;z-index:5;background:rgba(0,0,0,.3);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);display:flex;align-items:flex-end;justify-content:center;animation:fade .22s ease}
-.sheet{width:100%;max-width:520px;max-height:94%;overflow-y:auto;background:var(--surface);border-radius:24px 24px 0 0;padding:10px 20px calc(env(safe-area-inset-bottom) + 20px);display:flex;flex-direction:column;gap:14px;animation:rise .34s var(--ease)}
+/* absolute, not fixed: for a dimming layer that is fixed iOS paints the strip behind the clock solid black */
+.scrim{position:absolute;inset:0;z-index:5;background:rgba(0,0,0,.3);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);display:flex;align-items:flex-end;justify-content:center;animation:fade .22s ease}
+.sheet{width:100%;max-width:520px;max-height:94%;overflow-y:auto;overscroll-behavior:contain;background:var(--surface);border-radius:24px 24px 0 0;padding:10px 20px calc(env(safe-area-inset-bottom) + 20px);display:flex;flex-direction:column;gap:14px;animation:rise .34s var(--ease)}
 .scrim.still,.scrim.still .sheet{animation:none}
 .scrim.out{animation:fade .18s ease reverse forwards}
 .scrim.out .sheet{animation:drop .18s ease-in forwards}
@@ -440,14 +443,13 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 #tankfull{position:fixed;inset:0;z-index:5;background:#0b1a23;color:#eaf6fa;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
 #tankfull .bar{display:flex;align-items:center;justify-content:space-between;flex:none;min-height:52px;padding:0 8px 0 20px;font-weight:700}
 #tankfull .bar button{min-height:44px;padding:0 14px;font-weight:600}
-#tank{touch-action:pan-y}
 #tankfull .pick{display:flex;gap:18px;margin-right:auto}
 #tankfull .bar .pick button{position:relative;padding:0;color:#a9bcc4}
 #tankfull .pick button[aria-pressed="true"]{color:inherit;font-weight:700}
 #tankfull .pick button[aria-pressed="true"]::after{content:"";position:absolute;left:0;right:0;bottom:7px;height:2px;border-radius:1px;background:currentColor}
 #tankfull iframe{flex:1;min-height:0;width:100%;border:0}
-/* ---- 3.4 the front page: the picture above, below it the day as a line from top to bottom: done, now, next. Nothing on it is dragged
-   up or down: a stroke down at the lower edge is the iPhone's own Reachability. 回顾 and 设置 (.rev) wear the same dark, and #top keeps
+/* ---- 3.4 the front page: the picture above, below it the day as a line from top to bottom: done, now, next. Only the line itself can
+   be drawn up and down (3.8.1). 回顾 and 设置 (.rev) wear the same dark, and #top keeps
    its button in one place: the way in is the way out */
 .app.stage,.app.rev{position:relative;overflow:hidden;background:#000;color:var(--ink);color-scheme:dark;
   --bg:#000;--surface:#1c1c1e;--ink:#fff;--mute:#a6b0b6;--hair:rgba(84,84,88,.62);--fill:rgba(118,118,128,.3);--warn:#ff6b63;--act:#fff;--on-act:#07131d;--raise:#2a2a2e;--seg:#3a3a3c;--tint:22%;--sign:100%;--sign-ink:#c4c5ca;--bar:rgba(20,20,22,.92);}
@@ -464,12 +466,13 @@ html.night body{background:#000}
 /* with two buttons the whole row, for those seconds; the words never push it down over the picture */
 .app.stage~.toast.act.two{right:14px}
 .app.stage .tabs,.app.rev .tabs{display:none}
-.app.stage #tank{position:absolute;left:0;right:0;top:0;height:60%;touch-action:pan-y;background:#000}
+.app.stage{touch-action:none}
+.app.stage #tank{position:absolute;left:0;right:0;top:0;height:60%;background:#000}
 .app.stage #tank::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:38%;background:linear-gradient(transparent,#000)}
 .app.stage #tank .tcap{display:none}
 #top{display:none}
 .app.stage #top,.app.rev #top{display:flex;align-items:center;gap:6px;padding:calc(env(safe-area-inset-top) + 10px) 16px 10px 24px}
-.app.stage #top{position:absolute;left:0;right:0;top:0;z-index:1;padding-bottom:30px;background:linear-gradient(#000,transparent);pointer-events:none}
+.app.stage #top{position:absolute;left:0;right:0;top:0;z-index:1;padding-bottom:30px;background:linear-gradient(rgba(0,0,0,.5),rgba(0,0,0,.36) 62%,transparent);pointer-events:none}
 .app.stage:not(.tank) #top{background:none}
 #top button{pointer-events:auto}
 #top .day{flex:1;min-width:0;font-weight:600}
@@ -541,6 +544,9 @@ html.night body{background:#000}
 .fill .say{margin:14px 0 2px}
 .fill .or{color:var(--mute);font-size:.8824rem;margin:14px 0 0}
 .ln.day{min-height:44px}.ln.day .what{color:var(--ink)}
+/* it scrolls by itself; without anything earlier there is nothing to scroll */
+.fk{overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:none}
+.fk::-webkit-scrollbar{display:none}
 /* 3.8: from 现在 the line goes two ways, side by side: what is set for today, and anything else */
 .pr{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:36px;align-items:center;width:100%;min-height:44px;padding:0 14px;color:var(--mute)}
 .pr::before,.lp::before{content:"";position:absolute;left:50%;margin-left:-1px;top:0;bottom:0;width:2px;background:#5a636b}
@@ -553,7 +559,8 @@ html.night body{background:#000}
 .pr .l{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pr .act{color:var(--ink);font-weight:500;font-size:.9412rem;white-space:nowrap}
 .pr .r span+.act{margin-left:10px}
-.pr.nw{min-height:30px;pointer-events:none}
+.pr.nw{min-height:30px}
+.pr.nw:enabled::after{content:"";position:absolute;left:0;right:0;top:0;height:44px}
 .pr.nw .dot{width:20px;height:20px;margin:-10px 0 0 -10px;border:3px solid var(--dot,#8b98a3);background:#000}
 .pr.nw .r{font-weight:600;color:var(--dot,var(--mute))}
 .fs{display:block;width:100%;height:36px;fill:none;stroke:#8b98a3;stroke-width:2.5;overflow:visible}
@@ -574,7 +581,6 @@ html.night body{background:#000}
 .col .fb.main{background:var(--g,#ececee);color:#0b1016}
 .col .fb.wide{min-width:118px}
 .col .xt{display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;min-height:46px;margin-top:6px;color:var(--ink);overflow-wrap:anywhere;line-height:1.25}
-.col .sw{min-height:44px;margin-top:2px;padding:0 12px;color:var(--mute)}
 .col .xt small{color:var(--mute);font-size:.8235rem}
 .fk .fx{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;width:calc(100% - 28px);min-height:58px;margin:10px 14px 0;padding:7px 16px;border-radius:14px;background:rgba(255,255,255,.08);text-align:left}
 .fk .fx .what{overflow-wrap:anywhere}
@@ -643,7 +649,7 @@ html.night body{background:#000}
 (function(){var r=document.documentElement,f=parseFloat(getComputedStyle(r).fontSize)||17;if(f>24)r.style.fontSize='24px';else if(f<15)r.style.fontSize='15px';})();
 (function(){
 'use strict';
-var APP_VERSION='3.8';
+var APP_VERSION='3.8.1';
 var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=4,PRE2='tt.v1.pre2';
 /* one flat colour per kind of activity, all at a like lightness and a low saturation so that none shouts over the others; dark text (#141416)
    reads on every one but the last. The numbers keep their hue families, so stored colour numbers still mean the same hue */
@@ -922,9 +928,11 @@ function scheduleSync(ms){
   syncTimer=setTimeout(runSync,ms);
 }
 function isoOff(ms){var d=new Date(ms),o=-d.getTimezoneOffset(),sg=o<0?'-':'+';o=Math.abs(o);return ymd(d)+'T'+pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds())+sg+pad(Math.floor(o/60))+':'+pad(o%60);}
+/* the name he knows it by and his own remark: 洗澡；水不热. 3.8.1: a remark no longer pushes the name out, here and in the CSV */
+function noteOf(e){var nm=didName(e),n=e.n||'';return nm===itemOf(e.k).name||n.indexOf(nm)>=0?n:n?nm+'；'+n:nm;}
 function syncRow(e){
   var it=itemOf(e.k),o={id:e.id,item:it.name,group:it.group,start:isoOff(e.s),end:e.e==null?null:isoOff(e.e),min:e.e==null?null:Math.round((e.e-e.s)/60000)};
-  var nm=didName(e);if(e.n)o.note=e.n;else if(nm!==it.name)o.note=nm;                 /* 洗澡, not only its group 杂事 */
+  var nm=didName(e);var nt=noteOf(e);if(nt)o.note=nt;                                       /* 洗澡, not only its group 杂事 */
   if(e.lv)o.lv=e.lv;
   return copyMood(e,o);
 }
@@ -1976,11 +1984,14 @@ function isoLocal(ms){var d=new Date(ms);return ymd(d)+' '+pad(d.getHours())+':'
 function buildCsv(a,b){
   var now=Date.now(),rows=[['date','start','end','minutes','item','group','energy_from','energy_to','energy_change','happy_from','happy_to','happy_change','note','running']];
   function three(e,f){var b=e[f]||'',a=b&&e[f+'0']||'';return [a,b,a?b-a:''];}
-  entries.forEach(function(e){if(a!=null&&(e.s<a||e.s>=b))return;var it=itemOf(e.k),en=endOf(e,now);rows.push([dkey(e.s),isoLocal(e.s),isoLocal(en),Math.round((en-e.s)/60000),it.name,it.group].concat(three(e,'en'),three(e,'hp'),[e.n||'',e.e==null?'yes':'']));});
+  entries.forEach(function(e){if(a!=null&&(e.s<a||e.s>=b))return;var it=itemOf(e.k),en=endOf(e,now);rows.push([dkey(e.s),isoLocal(e.s),isoLocal(en),Math.round((en-e.s)/60000),it.name,it.group].concat(three(e,'en'),three(e,'hp'),[noteOf(e),e.e==null?'yes':'']));});
   return rows.map(function(r){return r.map(csvCell).join(',');}).join('\n')+'\n';
 }
 /* the sync address travels with a backup, so a copy restored on a new home-screen icon syncs again by itself */
-function buildJson(){loadSync();var o={v:DATA_V,exportedAt:new Date().toISOString(),items:items,entries:entries.map(plain)};if(sync.url)o.sync=sync.url;var ts=tankSave();if(ts)o.tank=ts;var sh=shelterSince();if(sh)o.shelter=sh;return JSON.stringify(o,null,1);}
+function ownNames(){var m=readMap(DID_KEY),o={};entries.forEach(function(e){var v=m[e.id];if(v&&v.n&&v.n!==itemOf(e.k).name)o[e.id]=v;});return o;}
+/* what is there already stays */
+function namesRestore(o){if(!o||typeof o!=='object')return;var m=readMap(DID_KEY);Object.keys(o).forEach(function(i){var v=o[i];if(!m[i]&&v&&typeof v.n==='string'&&entryOf(i)){m[i]={n:v.n.slice(0,200),t:Number(v.t)||Date.now()};if(v.fx)m[i].fx=1;if(v.free)m[i].free=1;}});saveMap(DID_KEY,m);}
+function buildJson(){loadSync();var o={v:DATA_V,exportedAt:new Date().toISOString(),items:items,entries:entries.map(plain)};if(sync.url)o.sync=sync.url;var nm=ownNames();if(Object.keys(nm).length)o.names=nm;var ts=tankSave();if(ts)o.tank=ts;var sh=shelterSince();if(sh)o.shelter=sh;return JSON.stringify(o,null,1);}
 function saveFile(name,text,type){
   var blob=new Blob([text],{type:type});
   try{
@@ -2008,7 +2019,7 @@ function readImport(file){
     try{
       var o=JSON.parse(String(fr.result)),old=!(Number(o.v)>=4),list=(o.entries||[]).map(function(x){return cleanEntry(x,old);}).filter(Boolean),it=cleanItems(o.items);
       if(!list.length&&!it){toast('这个文件里没有可用的记录');return;}
-      importData={entries:list,items:it,sync:typeof o.sync==='string'&&/^https:\/\/\S+$/.test(o.sync)?o.sync:'',tank:typeof o.tank==='string'?o.tank:'',shelter:Number(o.shelter)||0};render();
+      importData={entries:list,items:it,sync:typeof o.sync==='string'&&/^https:\/\/\S+$/.test(o.sync)?o.sync:'',tank:typeof o.tank==='string'?o.tank:'',shelter:Number(o.shelter)||0,names:o.names};render();
     }catch(err){toast('读不了这个文件，请选从这里导出的 JSON');}
   };
   fr.onerror=function(){toast('读不了这个文件');};
@@ -2019,7 +2030,7 @@ function applyImport(){
   importData.entries.forEach(function(e){byId[e.id]=e;});
   entries=Object.keys(byId).map(function(k){return byId[k];});fixRunning();srcShot();
   if(importData.items){items=importData.items;distinctColors();familyColors();itemsU=Date.now();}
-  var n=importData.entries.length,url=importData.sync;tankRestore(importData.tank);shelterRestore(importData.shelter);importData=null;
+  var n=importData.entries.length,url=importData.sync;tankRestore(importData.tank);shelterRestore(importData.shelter);namesRestore(importData.names);importData=null;
   loadSync();if(url&&!sync.url){sync.url=url;sync.err='';saveSync();}
   persist();markSync(allDays());render();toast('已导入 '+n+' 条');
 }
@@ -2866,6 +2877,7 @@ function forkLine(now,r,x){
   else if(pa.back)box.appendChild(pr('did saved','line-did',sayEntry(d),'已存：'+pa.marks,'',function(){openMarks(d);},sayEntry(d)+'，已存 '+pa.marks+'，点一下可以改'));
   else if(pa.day)box.appendChild(pr('did day','line-day',pa.day.eve?'今天的时间线':'昨天的时间线','','看',function(){openDay(pa.day.key);}));
   else if(d)box.appendChild(pr('did','line-did',sayEntry(d),hm(d.s)+'–'+hm(d.e),'',function(){openEdit(d);},'刚做完的：'+sayEntry(d)+'，'+hm(d.s)+'–'+hm(d.e)+'，点一下可以改'));
+  var sk=Object.keys(own).concat(mids.map(function(e){return e.id;}),d?d.id:[],just?just.id:[]);box.dataset.not=sk.join(' ');box.dataset.till=String(r?r.s:now);
   /* the first two hours after waking fill themselves in as 杂事 once he starts something; until then he is told, and can say what it was */
   var show=pa.show,mg=!r&&!held&&mornGap(now);if(mg&&!mg.next&&now-mg.s>=6e5&&!show.some(function(g){return g.s===mg.s;}))show=show.concat([{s:mg.s,e:now}]);
   if(show.length){
@@ -2874,16 +2886,17 @@ function forkLine(now,r,x){
   }
   /* which side he is on */
   var left=held||r&&on&&isTask(on),k=held?(r?r.k:held.k):x.t?x.k:null,c=tint(k),lit=r&&k?c:'';
-  box.appendChild(el('div',{class:'pr nw',style:lit?'--dot:'+lit:null},el('span'),dot(),el('span',{class:'r',text:held?hm(held.t)+' 停下':r?x.sub.split('，')[0]:'现在'})));
+  var nw=held?hm(held.t)+' 停下':r?x.sub.split('，')[0]:'现在';
+  box.appendChild(el('button',{class:'pr nw',type:'button',id:'line-begun',disabled:!r||held?true:null,style:lit?'--dot:'+lit:null,'aria-label':r&&!held?nw+'，点一下改时间':null,onclick:function(){openEdit(r);}},el('span'),dot(),el('span',{class:'r',text:nw})));
   box.appendChild(lines('fs','0 0 100 36',[['M50 0 C50 23 25 7 25 36',held?'':left?lit:'',r&&!(left&&!held)||held],['M50 0 C50 23 75 7 75 36',held||!left?lit:'',r&&left&&!held||held&&!r]].sort(function(a,b){return !!b[2]-!!a[2];})));
   function name(n,id){return el('span',{class:'name'+(nameLen(n)>7?' long':''),id:id||null,text:n});}
   function clock(id,ms){var o=el('span',{class:'clock',id:id||null});paintClock(o,ms);return o;}
   function btn(cls,id,word,aria,fn,kk){return el('button',{class:'fb '+cls,type:'button',id:id,style:kk?'--g:'+(isInk(kk)?'#e4eaee':goBg(kk)):null,'aria-label':aria,text:word,onclick:fn});}
   /* the one that has the clock, or the one that waits */
-  function active(cls){
+  function active(cls,pick){
     var nm=held?sayName(held.n,held.k):on&&!isBed(on)?sayRow(on):sayName(x.name,x.k),kk=x.k,est=!held&&on&&!isBed(on)?willTake(on):'';
     return el('div',{class:'col '+cls,style:'--dot:'+tint(kk)},dot(),
-      el('button',{class:'body',type:'button',id:'line-now','aria-label':(held?'暂停中：':'现在在做：')+nm+(x.row?'，看做法':'，改时间'),onclick:function(){if(x.row)openPlan(x.row.id);else openEdit(held?entryOf(held.id):r);}},name(nm,'now-name'),held?clock('',x.ms):clock('clock',now-x.t),est?el('span',{class:'since',text:est}):null),
+      el('button',{class:'body',type:'button',id:pick?'line-more':'line-now','aria-label':(held?'暂停中：':'现在在做：')+nm+(pick?'，点一下换一件':x.row?'，看做法':'，改时间'),onclick:pick?openPick:function(){if(x.row)openPlan(x.row.id);else openEdit(held?entryOf(held.id):r);}},name(nm,'now-name'),held?clock('',x.ms):clock('clock',now-x.t),est?el('span',{class:'since',text:est}):null),
       el('div',{class:'fbs'},btn('main','go-next',x.word,x.word+' '+nm,press(x.run),kk),
         x.pause?btn('','go-pause','暂停','暂停 '+nm+'，没做完，先停下',press(x.pause)):x.stop?btn('','go-stop','结束','结束 '+nm+'，做完了',press(x.stop)):null));
   }
@@ -2910,10 +2923,10 @@ function forkLine(now,r,x){
   if(held){
     var ml=midList(held),mz=ml[ml.length-1],run=mz&&mz.e==null;
     R=el('button',{class:'col'+(run?' on':''),type:'button',id:'line-mid',style:mz?'--dot:'+tint(mz.k):null,'aria-label':mz?'中途：'+sayEntry(mz)+'，点一下可以换':'中途去干什么了？记一下',onclick:openPick},dot(),el('span',{class:'body'},name(mz?sayEntry(mz):'去干什么了？'),
-      run?el('span',{class:'clock',id:'mid-t','data-t':String(mz.s),'data-c':'1'}):el('span',{class:'since',id:'mid-t','data-t':String(mz?mz.s:held.t),text:midTime(mz?mz.s:held.t,now)})),el('span',{class:'fbs'},el('span',{class:'fb'+(mz?'':' main wide'),text:mz?'换一件':'记一下'})));
+      run?el('span',{class:'clock',id:'mid-t','data-t':String(mz.s),'data-c':'1'}):el('span',{class:'since',id:'mid-t','data-t':String(mz?mz.s:held.t),text:midTime(mz?mz.s:held.t,now)})),mz?null:el('span',{class:'fbs'},el('span',{class:'fb main wide',text:'记一下'})));
     if(run)paintClock(R.querySelector('#mid-t'),now-mz.s);
   }
-  else if(r&&!left){R=active('on');R.appendChild(el('button',{class:'xt',type:'button',id:'line-more','aria-label':'换一件别的事',onclick:openPick},'换一件'));R.lastChild.classList.replace('xt','sw');}
+  else if(r&&!left)R=active('on',true);   /* a tap on the name changes it, HK 12-24: 没必要加这个按钮 */
   else if(r)R=el('button',{class:'col dim',type:'button',id:'line-more','aria-label':'别的事，换过去做',onclick:openPick},dot(),el('span',{class:'body'},name('别的事'),el('span',{class:'since',text:'换过去做'})));
   else R=el('div',{class:'col'},dot(),el('div',{class:'body'},name('别的事')),el('div',{class:'fbs'},btn('main wide','line-more','选一件','别的事，选一件',openPick)));
   box.appendChild(el('div',{class:'cols'},L,R));
@@ -2968,6 +2981,18 @@ function stageFit(){
   if(box.classList.contains('fk'))return;
   while(box.offsetHeight>room&&(l=[].filter.call(box.querySelectorAll('.next'),function(x){return !x.classList.contains('fix')&&!x.classList.contains('bed');})).length>(j||box.querySelector('.fix')?0:1)){l[l.length-1].remove();if(more)more.dataset.n=String(+more.dataset.n+1);}
   moreText(box);
+}
+/* 3.8.1, HK 12-24: 只会拖下面的这个时间轴. The fork keeps its place and height; what he did earlier today lies above it, and a finger drawn down over the
+   line brings it in view. Read once and left, it is back at 现在 with the next drawing */
+var pulled=null;
+function stagePast(now){
+  var box=document.querySelector('.app.stage .fk');if(!box||!box.dataset.till)return;
+  var a=dayStart(dkey(now)),till=+box.dataset.till,skip=box.dataset.not.split(' '),h=box.offsetHeight,first=box.firstChild,rid=(running()||{}).id||'';
+  var old=entries.filter(function(e){return e.e!=null&&e.e>a&&e.s<till&&skip.indexOf(e.id)<0;}).sort(function(x,y){return x.s-y.s;});if(!old.length)return;
+  old.forEach(function(e){var n=sayEntry(e),t=hm(e.s)+'–'+hm(e.e);box.insertBefore(el('button',{class:'pr did old',type:'button','aria-label':n+'，'+t+'，点一下可以改',onclick:function(){openEdit(e);}},el('span',{class:'l',text:n}),el('span',{class:'dot','aria-hidden':'true'}),el('span',{class:'r'},el('span',{text:t}))),first);});
+  box.style.height=h+'px';var rest=box.scrollHeight-h;
+  box.scrollTop=pulled&&pulled.id===rid&&now-pulled.t<2e4?rest-pulled.d:rest;
+  box.addEventListener('scroll',function(){var d=rest-box.scrollTop;pulled=d>1?{d:d,t:Date.now(),id:rid}:null;},{passive:true});
 }
 /* the same button in the same place on every page: into 回顾, and one step back from wherever he is */
 function stageTop(now){
@@ -4020,7 +4045,7 @@ function render(){
   var nodes=view==='now'?viewNow(now):view==='review'?viewReview(now):viewSetup();
   nodes.forEach(function(n){m.appendChild(n);});
   m.appendChild(el('div',{class:'status',id:'status'}));m.classList.toggle('lit',view==='now');
-  renderStatus();renderTabs();stageTop(now);stageFit();
+  renderStatus();renderTabs();stageTop(now);stageFit();stagePast(now);
   if(!sheetShown||(!planOpen&&!editing&&!checkin&&!exporting&&!syncEdit&&!itemEdit&&!snapView&&!swapOpen&&!filling))renderSheet();
   m.scrollTop=changed?0:top;
   if(changed){m.classList.remove('enter');void m.offsetWidth;m.classList.add('enter');lastView=view;}
@@ -4263,6 +4288,8 @@ setInterval(tick,1000);
 setInterval(function(){fetchWake();fetchWorks();fetchPhone();accSend();askGap();askProbe();if(quiet()){dropSlips();autoMorning();render();}if(planOn()&&Date.now()-plan.at>3e5)fetchPlan();if(Date.now()-checkedAt>18e5)checkNew();},60000);
 window.addEventListener('storage',function(ev){if(ev.key!==LS_KEY&&ev.key!==null)return;if(holdingSlider()){slDeferred.storage=true;return;}if(syncFromStorage()){sheetShown=false;render();}});
 document.addEventListener('touchstart',function(){},{passive:true});
+/* iOS moves the page up for the keyboard and can leave it there */
+document.addEventListener('focusout',function(){setTimeout(function(){var f=document.activeElement;if(!(f&&/^(INPUT|SELECT|TEXTAREA)$/.test(f.tagName)))window.scrollTo(0,0);},80);});
 window.addEventListener('online',function(){scheduleSync(500);fetchPlan();setTimeout(askGap,1500);});
 /* 1.33: one-time repair of the night of 12-14 (杂事 left running, then split by hand into three 睡觉).
    Applied only while those records still hold exactly what they held at 11:11 on 12-15 */
@@ -4293,7 +4320,7 @@ function wakeAsk(){
    last night WHOOP has. Kept outside the records: AUTO_KEY {id: {to, was, t}}, HAND_KEY {id: t} */
 var AUTO_KEY='tt.sleepauto',HAND_KEY='tt.sleephand',wakeBusy=false,wakeSeen=0,wakeDone='';
 function readMap(k){try{return JSON.parse(localStorage.getItem(k)||'{}')||{};}catch(x){return {};}}
-function saveMap(k,o){var t=Date.now();Object.keys(o).forEach(function(i){var v=o[i],a=v&&v.t||v;if(t-a>60*864e5)delete o[i];});try{localStorage.setItem(k,JSON.stringify(o));}catch(x){}}
+function saveMap(k,o){var t=Date.now();Object.keys(o).forEach(function(i){var v=o[i],a=v&&v.t||v;if(t-a>60*864e5&&!(k===DID_KEY&&v.n))delete o[i];});try{localStorage.setItem(k,JSON.stringify(o));}catch(x){}}
 function handSleep(id){var h=readMap(HAND_KEY);h[id]=Date.now();saveMap(HAND_KEY,h);var a=readMap(AUTO_KEY);if(a[id]){delete a[id];saveMap(AUTO_KEY,a);}}
 function autoOf(e){if(!isSleep(e.k)||e.e==null)return null;var a=readMap(AUTO_KEY)[e.id];return a&&a.to===e.e?a:null;}
 function autoRow(f){
