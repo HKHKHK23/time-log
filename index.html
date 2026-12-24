@@ -4477,7 +4477,7 @@ function applyWake(ws,we){
   if(!e){e={id:uid(),k:sl};entries.push(e);made=true;}
   if(made||a&&a.mine)rec.mine=1;else{rec.from=from;rec.was=was;}
   e.s=s;e.e=z;src[e.id]='a';
-  if(x&&z>=x.e)entries=entries.filter(function(o){return o!==x;});
+  if(x&&z>=x.e){entries=entries.filter(function(o){return o!==x;});mk=readMap(MORN_KEY);delete mk[e.id];saveMap(MORN_KEY,mk);}   /* he slept on: the time after waking is still to come */
   if(fold.length){                                                               /* one night stays one record; what he tapped in it is kept as its note */
     e.n=[e.n].concat(fold.map(function(o){return hm(o.s)+' 醒过，点了'+sayEntry(o);})).filter(Boolean).join('；');
     entries=entries.filter(function(o){return fold.indexOf(o)<0;});
