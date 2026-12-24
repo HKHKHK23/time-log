@@ -7699,6 +7699,7 @@ tile('flower', (P) => { for (let y = 9; y < 16; y++) P(7, y, G[1]); [[7, 5], [5,
 tile('pad', (P) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const dx = x - 7.5, dy = y - 7.5, d = Math.hypot(dx, dy); if (d < 7.6 && !(dy > 0 && Math.abs(dx) < dy * .35)) P(x, y, d > 6.4 ? '#2c5f28' : ((x + y) % 5 === 0 ? '#5a9a3e' : '#3f7d33')); } });
 // 宝箱三个面、木牌、小浮萍
 { const T = ['#a8763f', '#9a6a36', '#b5834a']; [['chestF', 0], ['chestS', 1], ['chestT', 2]].forEach(([n, f]) => tile(n, (P, g, q) => { for (let y = 0; y < 14; y++) for (let x = 0; x < 14; x++) { const e = x === 0 || y === 0 || x === 13 || y === 13; let c = e ? '#4a3220' : (y % 4 === 1 ? '#87592c' : T[(q() * 3) | 0]); if (f !== 2 && y === 5) c = '#4a3220'; if (f === 0 && x > 5 && x < 8 && y > 3 && y < 8) c = y === 4 ? '#f4efe0' : '#c9c4b4'; P(x, y, c); } })); }
+tile('chestIn', (P, g, q) => { for (let y = 0; y < 14; y++) for (let x = 0; x < 14; x++) { const e = x === 0 || y === 0 || x === 13 || y === 13, k = q(); P(x, y, e ? '#4a3220' : k < .16 ? '#ffe27a' : k < .42 ? '#e8b23a' : k < .62 ? '#b97f1f' : k < .68 ? '#7fd6e8' : k < .73 ? '#e2607a' : '#6e4a16'); } });
 tile('duck', (P) => { [[1, 1], [9, 1]].forEach(([ox, oy], fl) => { [[1, 0], [2, 0], [0, 1], [1, 1], [2, 1], [3, 1], [1, 2], [2, 2], [3, 2], [4, 2], [2, 3], [3, 3]].forEach(([x, y]) => P(ox + x, oy + y, (x + y) % 3 ? '#6fae3a' : '#8fd04e')); if (fl) { P(ox + 2, oy + 1, '#ffffff'); P(ox + 1, oy + 1, '#ffffff'); P(ox + 2, oy + 2, '#f7d35c'); } }); });
 tile('leafy', (P) => { [[2, 7, 4], [5, 6, 5], [9, 6, 4], [12, 7, 2]].forEach(([x, y, w]) => { for (let k = 0; k < w; k++) for (let j = 0; j < 3; j++) P(x + k, y + j, j === 1 ? '#e0a23c' : '#b9742a'); }); });
 const COLS = 8, atlas = document.createElement('canvas'); atlas.width = 128; atlas.height = 16 * Math.ceil(order.length / COLS); { const g = atlas.getContext('2d'); order.forEach((n, i) => g.drawImage(TILES[n], i % COLS * 16, (i / COLS | 0) * 16)); }
@@ -7810,15 +7811,15 @@ return { TILES, order, atlas, uvOf, near, rng, G, tex };
 
   /* ---------- 虾、螺：小长方体拼的，颜色取自一条色带 ---------- */
   var CRIT_COL = ['#e2453c', '#f4ece4', '#161616', '#f08a78', '#c9352e', '#ffc83a', '#d9b26a', '#b9742a', '#7d4618', '#e0a24c', '#b9c4c0', '#dfe8e4'], critTex = null;
-  function boxGeo(list) { // [宽,高,厚,颜色号,中心x,y,z,节]
-    var G = entGeo(); list.forEach(function (b) { var x0 = b[4] - b[0] / 2, x1 = b[4] + b[0] / 2, y0 = b[5] - b[1] / 2, y1 = b[5] + b[1] / 2, z0 = b[6] - b[2] / 2, z1 = b[6] + b[2] / 2, u = [(b[3] + .5) / CRIT_COL.length, .5], uv = [u, u, u, u], part = b[7] || 0, sd = b[8] || 0, lo = part ? [1, 1, 0, 0] : null; function q(p, s, w) { G.quad(p, uv, s, part, sd, part ? w : null); }
+  function boxGeo(list, grain) { // [宽,高,厚,颜色号,中心x,y,z,节]；grain：每个面按大小贴出像素颗粒（大一点的动物用）
+    var G = entGeo(); list.forEach(function (b) { var x0 = b[4] - b[0] / 2, x1 = b[4] + b[0] / 2, y0 = b[5] - b[1] / 2, y1 = b[5] + b[1] / 2, z0 = b[6] - b[2] / 2, z1 = b[6] + b[2] / 2, u = [(b[3] + .53) / CRIT_COL.length, .47], uv = [u, u, u, u], part = b[7] || 0, sd = b[8] || 0, lo = part ? [1, 1, 0, 0] : null; function q(p, s, w) { if (grain) { var e = function (i, j) { return Math.min(16, Math.max(1, Math.hypot(p[i][0] - p[j][0], p[i][1] - p[j][1], p[i][2] - p[j][2]))) - .04; }, W1 = (b[3] + (.02 + e(0, 1)) / 16) / CRIT_COL.length, H1 = e(1, 2) / 16, X1 = (b[3] + .002) / CRIT_COL.length; uv = [[X1, .002], [W1, .002], [W1, H1], [X1, H1]]; } G.quad(p, uv, s, part, sd, part ? w : null); }
       q([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], 0.94, lo); q([[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]], 0.94, lo); q([[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]], 1.1, [0, 0, 0, 0]); q([[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]], 0.55, [1, 1, 1, 1]); q([[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]], 0.74, lo); q([[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], 0.7, lo); }); return G.done();
   }
   function buildShrimpGeo(eggs, ghost) {
     var r = ghost ? 10 : 0, w = ghost ? 11 : 1, l = [[3, 3, 3, r, 3, 3, 0], [2, 3, 3, w, .5, 3.4, 0], [2, 3, 2, r, -1.5, 3, 0], [2, 2, 2, w, -3.5, 2.4, 0], [2, 1, 3, r, -5.4, 1.6, 0], [1, 1, 1, 2, 4.2, 4, 1.6], [1, 1, 1, 2, 4.2, 4, -1.6], [4, .5, .5, ghost ? 11 : 3, 6.4, 4.6, 1], [4, .5, .5, ghost ? 11 : 3, 6.2, 5.2, -1]], q; for (q = 0; q < 4; q++) [1, -1].forEach(function (k) { l.push([.6, 2, .6, ghost ? 10 : 4, 2.6 - q * 1.6, .9, k * 1.4, 4, q * 2 + (k > 0 ? 1 : 0)]); }); if (eggs) for (q = 0; q < 5; q++) l.push([1, 1, 1, 5, -.4 - q * .8, 1.5 + (q % 2) * .4, q % 2 ? .6 : -.6]); return boxGeo(l);
   }
   function buildSnailGeo() { return boxGeo([[8, 2, 4, 6, 0, 1, 0], [5, 5, 4, 7, -.6, 4.4, 0], [3, 3, 4.4, 8, -.6, 4.4, 0], [1, 1, 4.8, 9, -.6, 4.4, 0], [1, 2, 1, 6, 3.4, 3, 1], [1, 2, 1, 6, 3.4, 3, -1]]); }
-  function critterMesh(g) { if (!critTex) { var cv = document.createElement('canvas'), c = cv.getContext('2d'); cv.width = CRIT_COL.length; cv.height = 1; CRIT_COL.forEach(function (h, i) { c.fillStyle = h; c.fillRect(i, 0, 1, 1); }); critTex = BT.near(new THREE.CanvasTexture(cv)); } var m = new THREE.Mesh(g, entMat(critTex)); m.frustumCulled = false; m.rotation.order = 'YZX'; m.userData.u = m.material.uniforms; m.userData.kit = 1; return m; }
+  function critterMesh(g) { if (!critTex) { var cv = document.createElement('canvas'), c = cv.getContext('2d'); var r = kRng(31), n = CRIT_COL.length; cv.width = n * 16; cv.height = 16; CRIT_COL.forEach(function (h, i) { c.fillStyle = h; c.fillRect(i * 16, 0, 16, 16); for (var y = 0; y < 16; y++) for (var x = 0; x < 16; x++) { var k = r(); if (k > .52 || x > 6 && x < 10 && y > 6 && y < 10) continue; c.fillStyle = k < .3 ? 'rgba(0,0,0,.13)' : 'rgba(255,255,255,.15)'; c.fillRect(i * 16 + x, y, 1, 1); } }); critTex = BT.near(new THREE.CanvasTexture(cv)); } var m = new THREE.Mesh(g, entMat(critTex)); m.frustumCulled = false; m.rotation.order = 'YZX'; m.userData.u = m.material.uniforms; m.userData.kit = 1; return m; }
 
   /* =====================================================================
      方块世界：布局、网格、光、相机。1 格 = 1 个世界单位；x 向右，y 向上，z 向观众
@@ -7829,9 +7830,9 @@ return { TILES, order, atlas, uvOf, near, rng, G, tex };
   var CAM = { p: [1.916, 5.942, 9.685], t: [-0.1, 4.15, -2.4], f: null, r: null, u: null, S: 1, top: 0.4, hx: 0.4 };
 
   var GU = null; // 所有材质共用的量
-  function makeGlobals() { GU = { uT: { value: 0 }, uSurf: { value: SURF0 }, uSky: { value: new THREE.Vector3(1, 1, 1) }, uBlk: { value: new THREE.Vector3(1.18, 1, 0.7) }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uBgT: { value: new THREE.Vector3() }, uBgB: { value: new THREE.Vector3() }, uFog: { value: new THREE.Vector2(11.5, 28) }, uH2: { value: 1 }, uSway: { value: 1 } }; }
+  function makeGlobals() { GU = { uT: { value: 0 }, uSurf: { value: SURF0 }, uSky: { value: new THREE.Vector3(1, 1, 1) }, uBlk: { value: new THREE.Vector3(1.18, 1, 0.7) }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uBgT: { value: new THREE.Vector3() }, uBgB: { value: new THREE.Vector3() }, uFog: { value: new THREE.Vector2(11.5, 28) }, uH2: { value: 1 }, uSway: { value: 1 }, uGust: { value: 0 } }; }
   // 光和水雾的算式，顶点和像素两边共用。方块、草、鱼都在顶点上算好（shade），像素上只剩「贴图 × 光 + 雾」，手机不发烫
-  var COM = 'uniform float uT, uSurf, uH2, uSway; uniform vec3 uSky, uBlk, uTint, uBgT, uBgB; uniform vec2 uFog;'
+  var COM = 'uniform float uT, uSurf, uH2, uSway, uGust; uniform vec3 uSky, uBlk, uTint, uBgT, uBgB; uniform vec2 uFog;'
     + 'vec3 lum(vec2 l, float s){ vec3 a = l.x * uSky, b = l.y * uBlk; float p = a.g * a.g, q = b.g * b.g; p *= p; q *= q; return (a * p + b * q) / max(1e-6, p + q) * s * uTint; }'
     + 'vec3 bgAt(float y){ return mix(uBgB, uBgT, smoothstep(0.15, 1.0, y)); }';
   var GLSV = COM + 'varying vec3 vC, vF; void shade(vec2 l, float s, vec3 eye, vec4 clip){ float f = smoothstep(uFog.x, uFog.y, length(eye)) * 0.9; vC = lum(l, s) * (1.0 - f); vF = bgAt(clip.y / max(0.1, clip.w) * 0.5 + 0.5) * f; }';
@@ -7911,7 +7912,7 @@ return { TILES, order, atlas, uvOf, near, rng, G, tex };
   /* ---------- 拼网格 ---------- */
   // aL = (天光, 灯光, 面的明暗)；aS = (离根多高, 摇摆的相位, 是不是浮在水面上)
   var BLK_VS = 'attribute vec2 uv2; attribute vec3 aL; centroid varying vec2 vU; void main(){ vU = uv2; vec4 m = viewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * m; shade(aL.xy, aL.z, m.xyz, gl_Position); }';
-  var PLT_VS = 'attribute vec2 uv2; attribute vec3 aL, aS; centroid varying vec2 vU; void main(){ vU = uv2; vec3 p = position; float h = aS.x, a = h * 0.034 * uSway; p.x += a * (sin(uT * 0.9 + aS.y + p.y * 0.55) + 0.4 * sin(uT * 1.7 + aS.y * 2.0 - p.y * 0.8)); p.z += a * 0.6 * cos(uT * 0.75 + aS.y * 1.3 + p.y * 0.5); if (aS.z > 0.5) { p.y += uSurf - 9.0; p.x += 0.10 * sin(uT * 0.35 + aS.y); p.z += 0.07 * cos(uT * 0.28 + aS.y); } vec4 m = viewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * m; shade(aL.xy, aL.z, m.xyz, gl_Position); }';
+  var PLT_VS = 'attribute vec2 uv2; attribute vec3 aL, aS; centroid varying vec2 vU; void main(){ vU = uv2; vec3 p = position; float h = aS.x, a = h * 0.034 * uSway; p.x += a * (sin(uT * 0.9 + aS.y + p.y * 0.55) + 0.4 * sin(uT * 1.7 + aS.y * 2.0 - p.y * 0.8)); p.z += a * 0.6 * cos(uT * 0.75 + aS.y * 1.3 + p.y * 0.5); p.x += h * uGust * (0.13 + 0.03 * sin(uT * 4.0 + aS.y + p.y)); if (aS.z > 0.5) { p.y += uSurf - 9.0; p.x += 0.10 * sin(uT * 0.35 + aS.y); p.z += 0.07 * cos(uT * 0.28 + aS.y); } vec4 m = viewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * m; shade(aL.xy, aL.z, m.xyz, gl_Position); }';
   var BLK_FS = 'centroid varying vec2 vU; varying vec3 vC, vF; uniform sampler2D uMap; void main(){ gl_FragColor = vec4(texture2D(uMap, vU).rgb * vC + vF, 1.0); }';
   var PLT_FS = 'centroid varying vec2 vU; varying vec3 vC, vF; uniform sampler2D uMap; void main(){ vec4 t = texture2D(uMap, vU); if (t.a < 0.5) discard; gl_FragColor = vec4(t.rgb * vC + vF, 1.0); }';
   var FACES = [[[0, 1, 0], 1, [[0, 1, 1], [1, 1, 1], [1, 1, 0], [0, 1, 0]]], [[0, -1, 0], .5, [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]]], [[0, 0, 1], .8, [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]]], [[0, 0, -1], .8, [[1, 0, 0], [0, 0, 0], [0, 1, 0], [1, 1, 0]]], [[1, 0, 0], .6, [[1, 0, 1], [1, 0, 0], [1, 1, 0], [1, 1, 1]]], [[-1, 0, 0], .6, [[0, 0, 0], [0, 0, 1], [0, 1, 1], [0, 1, 0]]]];
@@ -7935,9 +7936,9 @@ return { TILES, order, atlas, uvOf, near, rng, G, tex };
     // 沉木的细枝：只有横竖两种方向
     LAY.bars.forEach(function (r) { var t = r[4] / 16, hz = r[0] === 'h', zc = -2.5 + ZS, c = hz ? [r[1] - t / 2, r[3] - t / 2, zc - t / 2] : [r[1] - t / 2, r[2], zc - t / 2], s = hz ? [r[2] - r[1] + t, t, t] : [t, r[3] - r[2], t], l = W3.lightAt(Math.floor(c[0] + s[0] / 2), Math.floor(c[1] + s[1] / 2), Math.floor(zc + .9)), m = W3.lv(l[0], l[1]), ax = hz ? 0 : 1, len = s[ax], n = Math.ceil(len - 1e-6), u = uvOf('bark'), ur = uvOf('ring');
       for (var q = 0; q < n; q++) { var A = c.slice(), S = s.slice(); A[ax] += q; S[ax] = Math.min(len, q + 1) - q; FACES.forEach(function (F) { var nn = F[0], end = nn[ax] !== 0; if (end && !(nn[ax] < 0 ? q === 0 : q === n - 1)) return; var U = end ? ur : u; G.quad(F[2].map(function (k) { return [A[0] + k[0] * S[0], A[1] + k[1] * S[1], A[2] + k[2] * S[2]]; }), F[2].map(function (k) { var al = k[ax] * S[ax], ac = ax === 0 ? (nn[1] ? k[2] * S[2] : k[1] * S[1]) : (nn[0] ? k[2] * S[2] : k[0] * S[0]); if (end) { al = k[1 - ax] * t; ac = k[2] * t; } return [U[0] + (.25 + ac) * U[2], U[1] + al * U[3]]; }), F[2].map(function () { return [m[0], m[1], F[1]]; })); }); } });
-    // 宝箱 14×14×14、纪念木牌的柱子
-    function box(cx, y0, cz, w, h, d, tf, ts, tt, px) { var l = W3.lightAt(Math.floor(cx), Math.floor(y0 + .5), Math.floor(cz + .9)), m = W3.lv(l[0], l[1]); FACES.forEach(function (F, fi) { var U = uvOf(fi === 0 ? tt : fi === 2 ? tf : ts), k = px / 16; G.quad(F[2].map(function (c) { return [cx + (c[0] - .5) * w, y0 + c[1] * h, cz + (c[2] - .5) * d]; }), [[0, 0], [1, 0], [1, 1], [0, 1]].map(function (a) { return [U[0] + a[0] * k * U[2], U[1] + (1 - k + a[1] * k) * U[3]]; }), F[2].map(function (c) { return [m[0], m[1], F[1] * (fi > 1 && !c[1] ? .82 : 1)]; })); }); }
-    var q = LAY.chest; box(q[0], q[1], q[2], 14 / 16, 14 / 16, 14 / 16, 'chestF', 'chestS', 'chestT', 14);
+    // 宝箱（箱身 14×9×14，盖子另做，能掀开）、纪念木牌的柱子
+    function box(cx, y0, cz, w, h, d, tf, ts, tt, px, r) { var l = W3.lightAt(Math.floor(cx), Math.floor(y0 + .5), Math.floor(cz + .9)), m = W3.lv(l[0], l[1]); FACES.forEach(function (F, fi) { var U = uvOf(fi === 0 ? tt : fi === 2 ? tf : ts), k = px / 16, v0 = r && fi ? r[0] / 16 : 0, kv = r && fi ? (r[1] - r[0]) / 16 : k; G.quad(F[2].map(function (c) { return [cx + (c[0] - .5) * w, y0 + c[1] * h, cz + (c[2] - .5) * d]; }), [[0, 0], [1, 0], [1, 1], [0, 1]].map(function (a) { return [U[0] + a[0] * k * U[2], U[1] + (1 - v0 - kv + a[1] * kv) * U[3]]; }), F[2].map(function (c) { return [m[0], m[1], F[1] * (fi > 1 && !c[1] ? .82 : 1)]; })); }); }
+    var q = LAY.chest; box(q[0], q[1], q[2], 14 / 16, 9 / 16, 14 / 16, 'chestF', 'chestS', 'chestIn', 14, [5, 14]);
     if (LAY.stone) box(LAY.stone[0], 0, LAY.stone[2], 2 / 16, 9 / 16, 2 / 16, 'bark', 'bark', 'bark', 2);
     var o = new THREE.Mesh(G.done(), kMat(BLK_VS, BLK_FS, { uMap: { value: BT.tex } })); o.frustumCulled = false; return o;
   }
@@ -8045,6 +8046,7 @@ return { TILES, order, atlas, uvOf, near, rng, G, tex };
   function edgeX(a, z) { return Math.max(0.6, halfWAt(z) - a.L * 0.40); }
   var ZN = 0.3, ZF = -5.4;
 
+  var U0; // 先占着位子、还没有值
   function newActor(key, f, guest) {
     var sp = SPEC[key], w = WAY_OF[key], W2 = WAYS[w], r = Math.random;
     var trait = f ? f.speedTrait : rand(0.88, 1.14);
@@ -8053,7 +8055,7 @@ return { TILES, order, atlas, uvOf, near, rng, G, tex };
       x: 0, y: 3, z: -3, yaw: r() < 0.5 ? rand(-0.5, 0.5) : PI + rand(-0.5, 0.5), pitch: 0, roll: 0, v: 0, vx: 0, vy: 0, vz: 0, wr: 0, lift: 0,
       gx: 0, gy: 3, gz: -3, mode: 'cruise', modeT: rand(1, 6), spd: W2.v, face: null, ph: r() * 6.28, amp: 0.05, hz: 1, bend: 0, pec: r() * 6.28, finT: r() * 50, spread: 1, seed: r() * 9,
       cells: new Float32Array(36), fade: 0, fadeTo: 1, kickT: rand(0, 0.6), kickV: 0, state: 'cruise', asleep: false, sleepK: 0, spot: null, wakeUntil: 0, reactAt: 0, eatCd: 0, wait0: rand(0.4, 3.6),
-      scare: 'none', scareT: 0, sdx: 0, sdy: 0, sdz: 0, gulpCd: rand(40, 130), lookCd: rand(12, 60), dir: null, school: null, off: [r() - 0.5, r() - 0.5, r() - 0.5], stray: 0, strayCd: rand(8, 40), hopCd: rand(20, 70), glow: 0, ampH: 0, sx: 0.5, sy: 0.5, dist: 0, mesh: null };
+      scare: 'none', scareT: 0, sdx: 0, sdy: 0, sdz: 0, gulpCd: rand(40, 130), lookCd: rand(12, 60), dir: null, school: null, off: [r() - 0.5, r() - 0.5, r() - 0.5], stray: 0, strayCd: rand(8, 40), hopCd: rand(20, 70), glow: 0, zn: ZN, zf: ZF, znT: ZN, zfT: ZF, pal: null, quiver: 0, rollX: 0, rollT: 0, tilt: 0, tiltT: 0, flare: 0, flareT: 0, sink: 0, sinkT: 0, vcap: 9, soloAt: 0, soloWas: '', courtUntil: U0, mate: U0, lookUp: U0, leaving: U0, boost: U0, cruiseK: U0, face2: U0, gulp: U0, hop: U0, modeW: U0, scareV: U0, spotMode: U0, svx: U0, svy: U0, tapD: U0, tgt: U0, waitAt: U0, ampH: 0, sx: 0.5, sy: 0.5, dist: 0, mesh: null }; // 用到的格子一次开好，手机上算得快
     a.mesh = makeFishMesh(key); return a;
   }
   function placeActor(a, x, y, z) { a.x = x; a.y = y; a.z = z; a.gx = x; a.gy = y; a.gz = z; }
@@ -8157,9 +8159,11 @@ return { TILES, order, atlas, uvOf, near, rng, G, tex };
 
   function think(a, dt, nowR, st) {
     var f = a.f; a.face2 = null; a.lookUp = false; a.eatCd -= dt; a.modeW = (a.modeW || 0) - dt; a.gulpCd -= dt; a.boost = 1;
+    a.pal = null; a.quiver = a.rollT = a.tiltT = a.flareT = a.sinkT = 0; a.znT = ZN; a.zfT = ZF;
     if (a.leaving) { a.spd = a.W.v * 1.3; a.state = 'cruise'; return; }
     if (a.scare === 'flee') { a.scareT -= dt; a.gx = a.x + a.sdx * 3; a.gy = clamp(a.y + a.sdy * 3, colBot(a, a.x, a.z), colTop(a)); a.gz = clamp(a.z + a.sdz * 3, ZF, ZN); a.spd = a.W.v * a.scareV * (a.scareT > 0.5 ? 1 : 0.7); a.boost = 2.4; a.state = 'burst'; a.asleep = false; a.spot = null; if (a.scareT <= 0) { a.scare = 'regroup'; a.scareT = rand(2.4, 3.8); setMode(a, a.way === 'bottom' ? 'root' : 'cruise', 1); pickGoal(a, 2.5); } return; }
     if (a.scare === 'regroup') { a.scareT -= dt; if (a.scareT <= 0) a.scare = 'none'; }
+    if (a.dir && a.dir.amb && (st.quiet || st.sleep && !a.dir.night || st.food && findPellet(a, nowR))) a.dir = null; // 小动作给吃饭、睡觉让路
     if (a.dir) { if (nowR > a.dir.until || a.dir.run(a, dt, nowR) === false) { a.dir = null; pickGoal(a); setMode(a, 'cruise', 8); a.cruiseK = 1; } else return; }
     if (st.food && a.way) { var p = findPellet(a, nowR); if (p) { a.asleep = false; a.spot = null; a.state = 'feed'; a.gx = p.x; a.gy = clamp(p.y, colBot(a, p.x, p.z), feedTop(a, p.z)); a.gz = p.z; a.spd = a.W.v * (a.sail ? 2.4 : 2.0); a.boost = 1.5; var mx = a.x + Math.cos(a.yaw) * a.L * 0.42, mz = a.z - Math.sin(a.yaw) * a.L * 0.42, md = Math.hypot(p.x - mx, (p.y - a.y) * 0.8, p.z - mz); if (md < 0.30 + a.L * 0.14) { p.on = false; a.eatCd = rand(0.25, 1.1); a.kickV = 0.6; if (p.phase === 0) surfRipple(p.x, p.z, 0.25); } return; } }
     if (st.sleep && nowR > a.wakeUntil) { doRest(a, dt, 'sleep'); return; }
@@ -8182,13 +8186,14 @@ return { TILES, order, atlas, uvOf, near, rng, G, tex };
     var ux = dx / d, uy = dy / d, uz = dz / d, near = clamp(d / (0.45 + L * 0.4), 0, 1);
     if (a.state !== 'burst' && !a.leaving) vmax *= a.school && !a.stray && a.way !== 'bottom' ? clamp(0.35 + d * 0.75, 0.35, 1.45) : lerp(0.25, 1, near);
     vmax *= lerp(1, 0.90, st.quietK) * (0.82 + 0.18 * st.spirit);
-    var ax = 0, ay = 0, az = 0;
+    var ax = 0, ay = 0, az = 0, gh = a.dir && a.dir.ghost || 1, step = dt * 0.9; a.zn = a.znT > a.zn ? a.znT : Math.max(a.znT, a.zn - step); a.zf = a.zfT < a.zf ? a.zfT : Math.min(a.zfT, a.zf + step);
     // 绕石头
-    for (i = 0; i < LAY.solids.length; i++) { var s = LAY.solids[i], r = s[3] + L * 0.42, ry = s[4] + a.hDn, ex = a.x - s[0], ey = a.y - s[1], ez = a.z - s[2], q = Math.sqrt(ex * ex / (r * r) + ey * ey / (ry * ry) + ez * ez / (r * r)); if (q < 1.55) { var k = (1.55 - q) * 2.4, l = Math.hypot(ex, ey, ez) + 1e-4; ax += ex / l * k; ay += Math.max(0.1, ey / l) * k * (a.way === 'bottom' ? 0 : 1); az += (ez / l + (ez >= 0 ? 0.35 : -0.35)) * k; if (q < 0.94) { var pu = (0.94 - q) * 0.5; a.x += ex / l * pu * Math.min(1, dt * 8); a.z += (ez >= 0 ? 1 : -1) * pu * Math.min(1, dt * 8); } } }
+    for (i = 0; i < LAY.solids.length; i++) { var s = LAY.solids[i], r = s[3] + L * 0.42, ry = s[4] + a.hDn, ex = a.x - s[0], ey = a.y - s[1], ez = a.z - s[2], q = Math.sqrt(ex * ex / (r * r) + ey * ey / (ry * ry) + ez * ez / (r * r)); if (q < 1.55) { var k = (1.55 - q) * 2.4 * gh, l = Math.hypot(ex, ey, ez) + 1e-4; ax += ex / l * k; ay += Math.max(0.1, ey / l) * k * (a.way === 'bottom' ? 0 : 1); az += (ez / l + (ez >= 0 ? 0.35 : -0.35)) * k; if (q < 0.94) { var pu = (0.94 - q) * 0.5; a.x += ex / l * pu * Math.min(1, dt * 8); a.z += (ez >= 0 ? 1 : -1) * pu * Math.min(1, dt * 8); } } }
     // 让开别的鱼：优先一个走前面、一个走后面
-    for (i = 0; i < actors.length; i++) { var o = actors[i]; if (o === a || o.fade < 0.2) continue; var ox = a.x - o.x, oy = a.y - o.y, oz = a.z - o.z, R = (a.L + o.L) * (a.sail || o.sail ? 0.62 : 0.50), D = Math.sqrt(ox * ox + oy * oy * 1.4 + oz * oz * 1.5); if (D < R && !(a.courtUntil && o === a.mate)) { var w = (R - D) / R * (o.sail && !a.sail ? 2.6 : (a.sail && !o.sail ? 0.5 : 1.7)); ax += ox / (D + 0.05) * w * 0.7; ay += oy / (D + 0.05) * w * 0.8 * (a.way === 'bottom' ? 0 : 1); az += (oz / (D + 0.05) + (oz >= 0 ? 0.4 : -0.4)) * w * 1.25; if (st.sail0 !== undefined && a.sail && D < R * 0.8 && a.spd < 0.1 && !a.asleep) vmax = Math.max(vmax, 0.12); } }
+    for (i = 0; i < actors.length; i++) { var o = actors[i]; if (o === a || o.fade < 0.2) continue; var ox = a.x - o.x, oy = a.y - o.y, oz = a.z - o.z, R = (a.L + o.L) * (a.sail || o.sail ? 0.62 : 0.50), D = Math.sqrt(ox * ox + oy * oy * 1.4 + oz * oz * 1.5); if (D < R && a.pal !== o && !(a.courtUntil && o === a.mate)) { var w = (R - D) / R * (o.sail && !a.sail ? 2.6 : (a.sail && !o.sail ? 0.5 : 1.7)); ax += ox / (D + 0.05) * w * 0.7; ay += oy / (D + 0.05) * w * 0.8 * (a.way === 'bottom' ? 0 : 1); az += (oz / (D + 0.05) + (oz >= 0 ? 0.4 : -0.4)) * w * 1.25; if (st.sail0 !== undefined && a.sail && D < R * 0.8 && a.spd < 0.1 && !a.asleep) vmax = Math.max(vmax, 0.12); } }
+    if (VIS && VIS.r) { var gx = a.x - VIS.x, gy = a.y - VIS.y, gz = a.z - VIS.z, GR = VIS.r + L * 0.6, GD = Math.sqrt(gx * gx + gy * gy * 1.4 + gz * gz) + 0.05; if (GD < GR) { var gw = (GR - GD) / GR * 3.2; ax += gx / GD * gw; ay += gy / GD * gw; az += (gz / GD - 0.3) * gw; } } // 给来访的小动物让路
     // 缸壁：快到边就拐回来
-    var px = a.x + a.vx * 0.9, pz = a.z + a.vz * 0.9, ex2 = edgeX(a, a.z); if (px > ex2) ax -= (px - ex2) * 2.2; if (px < -ex2) ax += (-ex2 - px) * 2.2; if (pz > ZN) az -= (pz - ZN) * 2.2; if (pz < ZF) az += (ZF - pz) * 2.2;
+    var px = a.x + a.vx * 0.9, pz = a.z + a.vz * 0.9, ex2 = edgeX(a, a.z); if (px > ex2) ax -= (px - ex2) * 2.2; if (px < -ex2) ax += (-ex2 - px) * 2.2; if (pz > a.zn) az -= (pz - a.zn) * 2.2; if (pz < a.zf) az += (a.zf - pz) * 2.2;
     var wx = ux * near + ax, wy = uy * near + ay, wz = uz * near + az, hl = Math.hypot(wx, wz), yawW = a.yaw, moving = vmax > 0.03;
     if (a.face !== null && a.face !== undefined && !a.stray && (a.spd < 0.05)) yawW = a.face + (Math.abs(ax) + Math.abs(az) > 0.4 ? wrapA(Math.atan2(-wz, wx) - a.face) * 0.5 : 0);
     else if (hl > 0.12 && (moving || Math.abs(ax) + Math.abs(az) > 0.3)) yawW = Math.atan2(-wz, wx);
@@ -8199,6 +8204,7 @@ return { TILES, order, atlas, uvOf, near, rng, G, tex };
     // 快慢：转大弯时收一收；小灯鱼一下一下地蹬
     var vt = vmax * lerp(1, 0.30, clamp(Math.abs(err) / 1.9, 0, 1)); if (a.sail && a.spd < 0.05 && Math.abs(ax) + Math.abs(az) > 0.35) vt = Math.max(vt, 0.16 * L);
     if (a.W.kick && !a.asleep && a.spd > 0.2) { a.kickT -= dt; if (a.kickT <= 0) { a.kickT = rand(0.28, 1.0) / clamp(a.spd, 0.6, 2.2); a.kickV = clamp(rand(0.7, 1.5) * (0.6 + vt * 0.9), 0.3, 1.8); } a.kickV *= Math.exp(-dt * 2.6); vt *= 0.42 + a.kickV * 0.95; } else a.kickV *= Math.exp(-dt * 3);
+    if (a.dir && a.dir.amb && vt > a.vcap) vt = a.vcap;
     a.v += (vt - a.v) * (1 - Math.exp(-dt * (a.sail ? (vt > a.v ? 1.6 : 1.1) : (vt > a.v ? 6 : 2.2)) * (a.boost > 1.2 ? 2.5 : 1)));
     // 上下：小角度抬头低头，加一点浮力
     var maxP = a.sail ? (a.state === 'feed' ? 0.62 : 0.30) : (a.state === 'feed' || a.dir ? 0.95 : 0.50), pw = clamp(Math.atan2(wy * d * 0 + wy, Math.max(0.35, hl)), -maxP, maxP) * clamp(a.v / (0.12 + L * 0.2), 0.15, 1); if (a.lookUp) pw = 0.42; if (a.state === 'forage') pw = -0.24 - 0.10 * Math.max(0, Math.sin(a.finT * 5 + a.seed)); if (a.asleep) pw = a.way === 'bottom' ? 0 : -0.06 + 0.03 * Math.sin(a.finT * 0.4);
@@ -8208,12 +8214,12 @@ return { TILES, order, atlas, uvOf, near, rng, G, tex };
     var cp = Math.cos(a.pitch), tx = Math.cos(a.yaw) * cp * a.v, ty = Math.sin(a.pitch) * a.v + a.lift, tz = -Math.sin(a.yaw) * cp * a.v, kk = 1 - Math.exp(-dt * (a.sail ? 3.2 : 7));
     a.vx += (tx - a.vx) * kk; a.vy += (ty - a.vy) * kk; a.vz += (tz - a.vz) * kk;
     var flow = currentStrength * 0.10 * (a.way === 'bottom' ? 0.2 : 1), bob = a.asleep || a.spd < 0.05 ? Math.sin(a.finT * 0.7 + a.seed) * 0.035 : 0;
-    a.x += (a.vx + flow * Math.sin(a.finT * 0.5 + a.y)) * dt; a.y += (a.vy + bob) * dt; a.z += a.vz * dt; a.dist += Math.hypot(a.vx, a.vy, a.vz) * dt;
-    var gb = colBot(a, a.x, a.z), tp = a.dir && a.dir.free ? 99 : (a.state === 'gulp' || a.state === 'feed' ? feedTop(a, a.z) + a.hUp * 0.07 : colTop(a)); if (a.way === 'bottom') gb -= 0.03; if (a.y < gb) { a.y += (gb - a.y) * Math.min(1, dt * 10); if (a.vy < 0) a.vy = 0; } if (a.y > tp) { a.y += (tp - a.y) * Math.min(1, dt * 6); if (a.vy > 0) a.vy *= 0.5; }
-    var ex3 = edgeX(a, a.z) + 0.25 * L; if (!a.leaving) { a.x = clamp(a.x, -ex3, ex3); a.z = clamp(a.z, ZF - 0.5, ZN + 0.25); }
+    a.x += (a.vx + flow * Math.sin(a.finT * 0.5 + a.y) + gustK * 0.22) * dt; a.y += (a.vy + bob) * dt; a.z += a.vz * dt; a.dist += Math.hypot(a.vx, a.vy, a.vz) * dt;
+    var gb = colBot(a, a.x, a.z), tp = a.dir && a.dir.free ? 99 : (a.state === 'gulp' || a.state === 'feed' ? feedTop(a, a.z) + a.hUp * 0.07 : colTop(a)); if (a.way === 'bottom') gb -= 0.03; if (a.y < gb) { a.y += Math.min((gb - a.y) * Math.min(1, dt * 10), a.dir && a.dir.amb ? dt * 4 : 9); if (a.vy < 0) a.vy = 0; } if (a.y > tp) { a.y += (tp - a.y) * Math.min(1, dt * 6); if (a.vy > 0) a.vy *= 0.5; }
+    var ex3 = edgeX(a, a.z) + 0.25 * L; if (!a.leaving) { a.x = clamp(a.x, -ex3, ex3); a.z = clamp(a.z, a.zf - 0.5, a.zn + 0.25); }
     // 身子：摆尾快慢跟着速度，转弯时整条弯过去
     var bl = a.v / L, push = Math.max(0, vt - a.v) / L, hz = a.asleep ? 0.25 : (a.sail ? 0.55 + bl * 1.9 + push * 1.6 : (a.W.kick ? 1.2 + bl * 2.0 + a.kickV * 3.2 : 1.1 + bl * 2.6 + push * 1.5)), am = a.asleep ? 0.012 : (a.sail ? 0.022 + clamp(bl * 0.115 + push * 0.10, 0, 0.14) : (a.W.kick ? 0.018 + clamp(a.kickV * 0.115, 0, 0.18) : 0.026 + clamp(bl * 0.075 + push * 0.06, 0, 0.16)));
-    if (a.state === 'burst') { hz = Math.max(hz, 5.5); am = Math.max(am, 0.15); } hz = Math.min(hz, 8.5);
+    if (a.state === 'burst') { hz = Math.max(hz, 5.5); am = Math.max(am, 0.15); } if (a.quiver > 0) { hz = Math.max(hz, 7.5); am = Math.max(am, 0.075 * a.quiver); } hz = Math.min(hz, 8.5); var e1 = 1 - Math.exp(-dt * 6), e3 = 1 - Math.exp(-dt * 3); a.rollX += (a.rollT - a.rollX) * e1; a.tilt += (a.tiltT - a.tilt) * e1; a.flare += (a.flareT - a.flare) * e1; a.sink += (a.sinkT - a.sink) * e3;
     a.hz += (hz - a.hz) * Math.min(1, dt * 6); a.amp += (am - a.amp) * Math.min(1, dt * 7); a.ph += a.hz * 6.2832 * dt; if (a.ph > 1e4) a.ph -= 6.2832 * 1500;
     a.bend += (clamp(-a.wr * (a.sail ? 0.46 : 0.27), -0.85, 0.85) - a.bend) * (1 - Math.exp(-dt * 7)); a.roll += (clamp(a.wr * 0.10, -0.35, 0.35) - a.roll) * Math.min(1, dt * 5);
     a.finT += dt; a.pec += dt * (a.asleep ? 1.6 : (a.sail ? 5.2 - clamp(bl * 3, 0, 3) : 9)); a.spread += ((a.state === 'burst' || bl > 1.8 ? 0.35 : (a.spd < 0.05 && !a.asleep ? 1 : 0.8)) - a.spread) * Math.min(1, dt * 3);
@@ -8272,7 +8278,7 @@ return { TILES, order, atlas, uvOf, near, rng, G, tex };
     var st = { quiet: quietBlend > 0.5, quietK: quietBlend, spirit: sim.spirit, sleep: false, wait: false, food: false }; st.sleep = !st.quiet && shouldTankSleepNow(sim.gameTime); st.wait = !st.quiet && isWaitingForFood(sim.gameTime);
     for (i = 0; i < pellets.length; i++) if (pellets[i].on) { st.food = true; break; }
     if (st.sleep && !wasTankSleep) armFishSleepTransition(nowR); if (!st.sleep) wasTankSleep = false; if (st.wait && !wasWaitingFood) { waitFeedEnteredRealMs = nowR; } wasWaitingFood = st.wait;
-    updateCourtship(nowR); runMiniScene(nowR, dt);
+    updateCourtship(nowR); runMiniScene(nowR, dt); updatePlay(dt, nowR, st);
     var n = Math.max(1, Math.ceil(dt / 0.034)), h = dt / n; while (n--) { for (i = 0; i < schools.length; i++) updateSchool(schools[i], h); for (i = 0; i < actors.length; i++) { var a = actors[i]; if (a.f) { a.L = a.L0 * a.f.growth; if (a.f.leaving && !a.leaving) dropActor(a); } think(a, h, nowR, st); moveActor(a, h, nowR, st); } }
     for (i = actors.length - 1; i >= 0; i--) if (actors[i].leaving && actors[i].fade <= 0.01) { var g = actors[i].f; removeActor(i); if (g && g.leaving) { var fi = fish.indexOf(g); if (fi >= 0) fish.splice(fi, 1); } regroupSoon = true; }
     for (i = fish.length - 1; i >= 0; i--) if (fish[i].leaving && !actors.some(function (a) { return a.f === fish[i]; })) fish.splice(i, 1);
@@ -8295,8 +8301,8 @@ return { TILES, order, atlas, uvOf, near, rng, G, tex };
   }
   function poseFish(dt) {
     var k = 1 - Math.exp(-(dt || 0.03) * 4); for (var i = 0; i < actors.length; i++) {
-      var a = actors[i], m = a.mesh, u = m.userData.u, sy = surfY(), am = a.amp; m.position.set(a.x, a.y, a.z); m.scale.setScalar(a.L / a.spec.len); m.rotation.set(a.roll, a.yaw, a.pitch * 0.65);
-      u.uRear.value = am * 1.5 * Math.sin(a.ph) + a.bend * 0.45; u.uTail.value = am * 3.2 * Math.sin(a.ph - 1.0) + a.bend * 0.55 + (a.spec.flow || 0) * 0.10 * Math.sin(a.finT * 2.1 + a.seed); u.uPec.value = 0.70 + (a.asleep ? 0.12 : 0.42) * Math.sin(a.pec);
+      var a = actors[i], m = a.mesh, u = m.userData.u, sy = surfY(), am = a.amp, k2; k2 = a.L / a.spec.len; m.position.set(a.x, a.y - a.sink, a.z); m.scale.set(k2, k2 * (1 + 0.16 * a.flare), k2); m.rotation.set(a.roll + a.rollX, a.yaw, a.pitch * 0.65 + a.tilt);
+      u.uRear.value = am * 1.5 * Math.sin(a.ph) + a.bend * 0.45; u.uTail.value = am * 3.2 * Math.sin(a.ph - 1.0) + a.bend * 0.55 + (a.spec.flow || 0) * 0.10 * Math.sin(a.finT * 2.1 + a.seed); u.uPec.value = 0.70 + 0.35 * a.flare + (a.asleep ? 0.12 : 0.42) * Math.sin(a.pec);
       u.uPale.value = a.sleepK * 0.25; u.uFade.value = a.fade * (a.y > sy ? clamp(1 - (a.y - sy) * 0.8, 0.25, 1) : 1); m.visible = a.fade > 0.01; litAt(u, a.x, a.y, a.z, m.userData.lit ? k : 1); m.userData.lit = 1;
     }
   }
@@ -8345,7 +8351,7 @@ return { TILES, order, atlas, uvOf, near, rng, G, tex };
       var m = s.mesh; litAt(m.userData.u, s.x, s.y + 0.3, s.z, 0.1);
       if (!s.put) { s.put = true; if (s.at === 'sand') { var p = sandSpot(0.2); s.x = p[0]; s.z = p[1]; s.yaw = rand(0, 6); s.t = 0; }  }
       if (s.at === 'sand') { s.t -= dt; if (s.t <= 0) { s.t = rand(8, 22); s.wy = s.yaw + rand(-1.2, 1.2); } if (Math.abs(s.x) > halfWAt(s.z) * 0.85) s.wy = s.x > 0 ? PI : 0; if (s.z > -0.8) s.wy = PI / 2; if (s.z < -5.4) s.wy = -PI / 2; LAY.solids.forEach(function (o) { if (Math.hypot(s.x - o[0], s.z - o[2]) < o[3] + 0.25) s.wy = Math.atan2(-(s.z - o[2]), s.x - o[0]); });
-        s.yaw = wrapA(s.yaw + clamp(wrapA(s.wy - s.yaw), -0.25 * dt, 0.25 * dt)); s.x += Math.cos(s.yaw) * 0.030 * dt; s.z -= Math.sin(s.yaw) * 0.030 * dt; s.y = groundY(s.x, s.z); m.position.set(s.x, s.y, s.z); m.rotation.set(0, s.yaw, 0); }
+        s.yaw = wrapA(s.yaw + clamp(wrapA(s.wy - s.yaw), -(s.rush ? 1 : 0.25) * dt, (s.rush ? 1 : 0.25) * dt)); var cr = 0.030 + (s.rush || 0); s.x += Math.cos(s.yaw) * cr * dt; s.z -= Math.sin(s.yaw) * cr * dt; s.y += (groundY(s.x, s.z) - s.y) * (s.on ? Math.min(1, dt * (s.rush ? 6 : 2.5)) : 1); s.on = true; m.position.set(s.x, s.y, s.z); m.rotation.set(0, s.yaw, 0); }
       else { var P = s.at === 'rock' ? LAY.logPath : LAY.topPath, a = P[0], b = P[1], len = b[0] - a[0], v = s.dir ? 0.12 : 0.022; if (!s.pause) s.u += s.d * dt * v / len; if (s.u > 1) { s.u = 1; s.wd = -1; } if (s.u < 0) { s.u = 0; s.wd = 1; } if (s.wd) { s.turn = (s.turn || 0) + dt * 0.35; if (s.turn >= 1) { s.d = s.wd; s.wd = 0; s.turn = 0; } } var ang = (s.d > 0 ? 0 : PI) + (s.wd ? s.turn * PI : 0); s.x = lerp(a[0], b[0], s.u); s.y = a[1]; s.z = a[2]; m.position.set(s.x, s.y, s.z); m.rotation.set(0, ang, 0); if (s.dir && perfNow() > s.dir.until) s.dir = null; }
     });
   }
@@ -8369,7 +8375,7 @@ return { TILES, order, atlas, uvOf, near, rng, G, tex };
       if (p.phase === 0) { p.y = s - 0.03 + Math.sin(p.ph) * 0.02; p.x += (p.vx + currentStrength * 0.3) * dt; p.z += p.vz * dt; p.vx *= Math.pow(0.3, dt); p.vz *= Math.pow(0.3, dt); p.fl -= dt; if (p.fl <= 0) p.phase = 1; }
       else if (p.phase === 1) { p.x += (Math.sin(p.ph) * 0.22 + currentStrength * 0.3) * dt; p.z += Math.cos(p.ph * 0.8) * 0.12 * dt; p.y -= p.sp * dt; var g = groundY(p.x, p.z) + 0.03; if (p.y <= g) { p.y = g; p.phase = 2; } } }
   }
-  function updateMotes(dt60) { var dt = Math.min(0.05, dt60 / 60); for (var i = 0; i < motes.length; i++) { var m = motes[i]; m.ph += dt; m.x += (m.vx + Math.sin(m.ph * 0.5) * 0.03 + currentStrength * 0.25) * dt; m.y += m.vy * dt; var h = halfWAt(m.z); if (m.x > h) m.x = -h; if (m.x < -h) m.x = h; if (m.y > surfY() - 0.2) m.vy = -Math.abs(m.vy); if (m.y < 1) m.vy = Math.abs(m.vy); } }
+  function updateMotes(dt60) { var dt = Math.min(0.05, dt60 / 60); for (var i = 0; i < motes.length; i++) { var m = motes[i]; m.ph += dt; m.x += (m.vx + Math.sin(m.ph * 0.5) * 0.03 + currentStrength * 0.25 + gustK * 1.5) * dt; m.y += m.vy * dt; var h = halfWAt(m.z); if (m.x > h) m.x = -h; if (m.x < -h) m.x = h; if (m.y > surfY() - 0.2) m.vy = -Math.abs(m.vy); if (m.y < 1) m.vy = Math.abs(m.vy); } }
   function surfRipple(x, z, k) { if (!glw || !glw.water) return; var r = glw.water.rip[ripN++ % 6]; r.set(x, z * 1.25, 0.02 + (1 - Math.min(1, k)) * 0.5); }
   function updateRipples(dt60) { if (!glw || !glw.water) return; var dt = Math.min(0.05, dt60 / 60); glw.water.rip.forEach(function (r) { if (r.z >= 0) { r.z += dt; if (r.z > 3.2) r.z = -1; } }); for (var i = rings.length - 1; i >= 0; i--) { rings[i].t += dt; if (rings[i].t > 0.7) rings.splice(i, 1); } }
   function tapRing(nx, ny) { var p = unproject(nx, ny, -0.3); rings.push({ x: p[0], y: p[1], z: p[2], t: 0 }); if (rings.length > 4) rings.shift(); }
@@ -8403,7 +8409,376 @@ return { TILES, order, atlas, uvOf, near, rng, G, tex };
   var pearl = 0, pearlT = 0, fallLeaf = null;
   function updateSceneProps(dt, nowR) {
     if (nowR < pearl) { pearlT -= dt; if (pearlT <= 0) { pearlT = 0.05; var l = Math.random() < 0.6 ? LAY.stem : LAY.red.length ? LAY.red : LAY.stem, v = l[Math.floor(Math.random() * l.length)]; if (v) freeBubble(v.p[0] + rand(-0.2, 0.2), v.p[1] + v.h * rand(0.4, 1), v.p[2] + 0.2, rand(0.012, 0.024)); } }
-    if (fallLeaf) { var f = fallLeaf, g = groundY(f.x, f.z) + 0.05; f.t += dt; if (f.y > g) { f.y -= dt * (0.42 + 0.25 * Math.sin(f.t * 2.2)); f.x += Math.cos(f.t * 1.1) * dt * 0.75; f.a += dt * 0.9; } else f.y = g; if (nowR > f.until) fallLeaf = null; }
+    if (fallLeaf) { var f = fallLeaf, g = groundY(f.x, f.z) + 0.05; f.t += dt; if (f.on) { f.x = f.on.x; f.z = f.on.z; f.y = f.on.y + 0.34 + 0.03 * Math.sin(f.t * 9); f.a = f.on.yaw; } else if (f.y > g) { f.y -= dt * (0.42 + 0.25 * Math.sin(f.t * 2.2)) * (f.k || 1); f.x += Math.cos(f.t * 1.1) * dt * 0.75; f.a += dt * 0.9; } else f.y = g; if (nowR > f.until) fallLeaf = null; }
+  }
+
+  /* =====================================================================
+     平时的小动作和小故事：只管怎么演，不碰存档、打卡、水质和天数
+     - 小动作（SOLO）：一条鱼自己做，每种鱼有自己的习惯，见 HABIT
+     - 小故事（STORY）：几条鱼、虾或宝箱一起演，洗牌轮着来，一轮里不重样
+     - 来访的小动物（GUEST）：偶尔从画外进来，走了就收掉
+     喂食、受惊、睡觉、水质差时都让路。网址加 ?act=名字 可以只看一种
+     ===================================================================== */
+  var play = { gap: 2.4, solo: 1.4, deck: [], guests: [], n: 0, now: null, last: '' };
+  var VIS = null, worm = null, crumb = null, puffs = [], gustK = 0, gustTo = 0, lidK = 0, lidTo = 0, lidV = 0, glowT = 0;
+
+  /* ---------- 小工具 ---------- */
+  function pickOf(list) { return list[Math.floor(Math.random() * list.length)]; }
+  function shuffled(list) { var l = list.slice(), i, j, t; for (i = l.length - 1; i > 0; i--) { j = Math.floor(Math.random() * (i + 1)); t = l[i]; l[i] = l[j]; l[j] = t; } return l; }
+  function act(a, sec, run, o) { // 让一条鱼去演：到时间或 run 返回 false 就回到平时
+    var nowR = perfNow(); a.asleep = false; a.spot = null; a.stray = 0; a.dir = { until: nowR + sec * 1000, run: run, t: 0, k: 0, amb: true };
+    for (var k in o || {}) a.dir[k] = o[k]; if (a.dir.night) a.wakeUntil = nowR + sec * 1000;
+  }
+  function speedTo(a, u) { a.vcap = u * 1.45; a.spd = u / a.trait / (a.way === 'bottom' ? a.L : a.sail ? Math.pow(a.L, 0.6) * 1.25 : Math.pow(a.L, 0.75)) * (a.W.kick ? 1.25 : 1); } // u：每秒几格
+  function swim(a, x, y, z, u) { // 往某处游，返回还差多远
+    a.gz = clamp(z, a.zf, a.zn); a.gx = clamp(x, -edgeX(a, a.gz), edgeX(a, a.gz)); a.gy = clamp(y, colBot(a, a.gx, a.gz), colTop(a, a.gz)); speedTo(a, u); a.face = null; a.state = 'cruise'; a.boost = u > 1.8 ? 2 : 1;
+    return Math.hypot(a.gx - a.x, a.gy - a.y, a.gz - a.z);
+  }
+  function stay(a, face) { a.gx = a.x; a.gy = a.y; a.gz = a.z; a.spd = 0; a.face = face; a.state = 'hover'; }
+  function mouthX(a) { return a.x + Math.cos(a.yaw) * a.L * 0.5; }
+  function mouthZ(a) { return a.z - Math.sin(a.yaw) * a.L * 0.5; }
+  function spit(a, n) { while (n--) freeBubble(mouthX(a) + rand(-0.05, 0.05), a.y + 0.08, mouthZ(a) + 0.05, rand(0.03, 0.055)); }
+  // 扬起的沙、碎叶：c 12 沙 13 碎叶 14 红 15 荧光
+  function puff(x, y, z, c, n, k) { while (n-- && puffs.length < 70) puffs.push({ x: x + rand(-0.12, 0.12), y: y + rand(0, 0.08), z: z + rand(-0.12, 0.12), vx: rand(-0.5, 0.5) * k, vy: rand(0.25, 0.8) * k, vz: rand(-0.4, 0.4) * k, t: 0, life: rand(0.8, 1.7), c: c }); }
+  function inFrame(a) { return a.sx > 0.06 && a.sx < 0.94 && a.sy > 0.14 && a.sy < 0.86; }
+  function idle(a) { return !a.leaving && !a.dir && a.scare === 'none' && a.fade > 0.9 && !a.asleep && a.state !== 'feed' && a.state !== 'gulp' && !a.courtUntil; }
+  function free(f) { return actors.filter(function (a) { return idle(a) && (!f || f(a)); }); }
+  function nearest(x, y, z, n, f) { return free(f).sort(function (p, q) { return Math.hypot(p.x - x, p.y - y, p.z - z) - Math.hypot(q.x - x, q.y - y, q.z - z); }).slice(0, n); }
+  function flock(min) { var l = schools.filter(function (s) { return s.m[0].way !== 'bottom' && s.m.filter(idle).length >= min; }); return l.length ? pickOf(l) : null; }
+  function twins(f) { var l = free(f), out = [], i, j; for (i = 0; i < l.length; i++) for (j = i + 1; j < l.length; j++) if (l[i].key === l[j].key) out.push([l[i], l[j]]); return out.length ? pickOf(out) : null; }
+  function dartOff(a, x, y, z, v) { var d = Math.hypot(a.x - x, a.y - y, a.z - z) + 0.05; a.dir = null; a.scare = 'flee'; a.scareT = rand(0.35, 0.6); a.scareV = v; a.sdx = (a.x - x) / d; a.sdy = (a.y - y) / d * 0.8; a.sdz = (a.z - z) / d; }
+
+  /* ---------- 一条鱼的小动作 ---------- */
+  var SOLO = {
+    shiver: function (a) { // 停下来抖一抖，吐两个泡
+      var f = a.yaw; act(a, 2.0, function (a, dt) { var D = a.dir; D.t += dt; stay(a, f); a.quiver = D.t > 0.3 && D.t < 1.4 ? 1 : 0; a.flareT = 0.6; if (!D.k && D.t > 1.3) { D.k = 1; spit(a, 2); } });
+    },
+    glass: function (a) { // 好奇，游到最跟前看你，左右打量
+      var z = 1.95 - a.L * 0.25, x = clamp(a.x * 0.6 + rand(-1, 1), -1, 1) * edgeX(a, z) * 0.55, y = rand(3.4, 6.2);
+      act(a, 15, function (a, dt) {
+        var D = a.dir; D.t += dt; a.znT = 2.2; if (D.k === 0) { if (swim(a, x, y, z, a.sail ? 1.15 : 1.6) < 0.35 || D.t > 7) { D.k = 1; D.t = 0; } return; }
+        stay(a, -PI / 2 + 0.85 * Math.sin(D.t * 1.1 + a.seed)); a.rollT = 0.22 * Math.sin(D.t * 1.6); if (D.k === 1 && D.t > 1.6) { D.k = 2; spit(a, 3); } if (D.t > 4.6) return false;
+      });
+    },
+    loop: function (a) { // 原地飞快绕两圈
+      var r = 0.75 + a.L * 0.35, s = Math.random() < 0.5 ? 1 : -1, x = clamp(a.x, -edgeX(a, a.z) + r, edgeX(a, a.z) - r), z = clamp(a.z, ZF + r, ZN - r * 0.6), y = a.y, w0 = Math.atan2(a.z - z, a.x - x);
+      act(a, 4.6, function (a, dt) { var D = a.dir; D.t += dt; var w = w0 + s * (D.t * 2.7 + 0.7); swim(a, x + Math.cos(w) * r, y + 0.35 * Math.sin(w), z + Math.sin(w) * r * 0.8, 2.3); a.rollT = 0.45 * s; });
+    },
+    flash: function (a) { // 冲到沙面侧身蹭一下痒
+      var p = sandSpot(0.7), s = Math.random() < 0.5 ? 1 : -1; p[0] = clamp(p[0], a.x - 2.5, a.x + 2.5); if (inSolid(a, p[0], colBot(a, p[0], p[1]), p[1], 0.5)) return SOLO.shiver(a);
+      act(a, 7, function (a, dt) {
+        var D = a.dir, b = colBot(a, a.x, a.z); D.t += dt; if (D.k === 0) { if (swim(a, p[0], colBot(a, p[0], p[1]), p[1], 1.9) < 0.4 || D.t > 4) { D.k = 1; D.t = 0; D.dx = Math.cos(a.yaw) >= 0 ? 1 : -1; } return; }
+        if (D.k === 1) { swim(a, a.x + D.dx * 1.4, b, a.z, 2.0); a.rollT = 1.15 * s; if (a.y < b + 0.25 && Math.random() < dt * 16) puff(a.x, groundY(a.x, a.z) + 0.05, a.z, 12, 1, 1); if (D.t > 1.1) { D.k = 2; D.t = 0; D.y = a.y + rand(1.4, 2.6); } return; }
+        if (swim(a, a.x + D.dx, D.y, a.z, 1.5) < 0.6 || D.t > 1.6) return false;
+      });
+    },
+    nip: function (a) { // 啄青苔或草叶，啄下几点碎屑
+      var spots = [[-1.5, 4, -4.5], [-0.5, 3, -3.5]].concat(LAY.leaf.filter(function (l) { return l.p[2] < 0.3 && Math.abs(l.p[0]) < edgeX(a, l.p[2]) - 0.4; }).map(function (l) { return [l.p[0], l.p[1] + 0.7, l.p[2]]; })).sort(function (p, q) { return Math.hypot(p[0] - a.x, p[1] - a.y, p[2] - a.z) - Math.hypot(q[0] - a.x, q[1] - a.y, q[2] - a.z); }), p = spots[Math.floor(Math.random() * Math.min(3, spots.length))], s = a.x > p[0] ? 1 : -1;
+      act(a, 11, function (a, dt) {
+        var D = a.dir; D.t += dt; if (D.k === 0) { if (swim(a, p[0] + s * a.L * 0.52, p[1] + a.hDn * 0.6 + 0.12, p[2] + 0.12, 1.2) < 0.3 || D.t > 6) { D.k = 1; D.t = 0; } return; }
+        stay(a, s > 0 ? PI : 0); var b = Math.sin(D.t * 7.5); a.tiltT = -0.28 - 0.22 * Math.max(0, b); if (b > 0.9 && !D.b) { D.b = 1; puff(p[0], p[1] + 0.12, p[2] + 0.1, 13, 1, 0.7); } if (b < 0) D.b = 0; if (D.t > 4) return false;
+      }, { ghost: 0.35 });
+    },
+    sift: function (a) { // 头朝下翻沙，一口一口扬起来
+      var p = sandSpot(0.6); if (a.way === 'bottom') { p[0] = clamp(p[0], a.x - 2, a.x + 2); p[1] = clamp(p[1], a.z - 1.5, a.z + 1.5); } if (inSolid(a, p[0], colBot(a, p[0], p[1]), p[1], 0.4)) return SOLO.shiver(a);
+      act(a, 11, function (a, dt) {
+        var D = a.dir; D.t += dt; if (D.k === 0) { D.f = a.yaw; if (swim(a, p[0], colBot(a, p[0], p[1]) + a.L * 0.12, p[1], 1.4) < 0.3 || D.t > 5) { D.k = 1; D.t = 0; } return; }
+        stay(a, D.f + 0.7 * Math.sin(D.t * 0.9)); a.tiltT = -0.62; a.quiver = Math.sin(D.t * 4) > 0.2 ? 0.7 : 0; D.b = (D.b || 0) - dt; if (D.b <= 0) { D.b = 0.42; puff(mouthX(a), groundY(mouthX(a), mouthZ(a)) + 0.06, mouthZ(a), 12, 3, 1); } if (D.t > 4.4) return false;
+      });
+    },
+    bury: function (a) { // 泥鳅钻进沙里，只露个头，过一会儿扭出来
+      var p = null, i; for (i = 0; i < 12 && !p; i++) { var q = sandSpot(1.0); if (q[1] > -3 && groundY(q[0], q[1]) < 0.1 && Math.abs(q[0]) < edgeX(a, q[1]) * 0.85) p = q; } if (!p) return SOLO.sift(a);
+      act(a, 16, function (a, dt) {
+        var D = a.dir; D.t += dt; if (D.k === 0) { D.f = a.yaw; if (swim(a, p[0], colBot(a, p[0], p[1]), p[1], 1.6) < 0.25 || D.t > 6) { D.k = 1; D.t = 0; } return; }
+        stay(a, D.f); if (D.t < 7) { a.sinkT = 0.26; a.tiltT = 0.20; } if (D.t < 1.4 || D.t > 7 && D.t < 7.8) { a.quiver = 1; if (Math.random() < dt * 14) puff(a.x + rand(-0.5, 0.5) * a.L * Math.cos(a.yaw), groundY(a.x, a.z) + 0.05, a.z, 12, 1, 0.9); } if (D.t > 8.2) return false;
+      });
+    },
+    perch: function (a) { // 趴在灯上、箱子上或石头台上歇一会儿
+      var p = pickOf([[-3.5, 1, -3.5], [2.5, 1.9, -3.5], [-2.4, 1, -3.4]].filter(function (p) { return lidK < 0.05 || p[0] !== 2.5; })), f = Math.random() < 0.5 ? rand(-0.5, 0.2) : PI + rand(-0.2, 0.5);
+      act(a, 17, function (a, dt) { var D = a.dir, y = p[1] + a.hDn + 0.04; D.t += dt; if (D.k < 2) { if (swim(a, p[0], D.k ? y : y + 0.9, p[2], D.k ? 0.7 : 1.3) < 0.28 || D.t > 6) { D.k++; D.t = 0; } return; } stay(a, f); a.rollT = 0.12; if (D.t > 6.5) return false; }, { ghost: 0.12 });
+    },
+    flare: function (a) { // 侧过身，把鳍全张开给你看，转一面再来一次
+      var s = Math.random() < 0.5 ? 1 : -1; act(a, 7, function (a, dt) { var D = a.dir; D.t += dt; stay(a, (Math.floor(D.t / 3.2) % 2 ? s : -s) > 0 ? 0.12 : PI - 0.12); var on = D.t % 3.2; a.flareT = on > 0.8 && on < 3 ? 1 : 0; a.quiver = on > 1.1 && on < 2.6 ? 0.55 : 0; if (D.t > 6.4) return false; });
+    },
+    peek: function (a) { // 躲到石头后面，探出头看两眼
+      var y = rand(2.2, 2.9), x0 = -1.2, side = Math.random() < 0.5; if (a.L > 1.2) return SOLO.shiver(a);
+      act(a, 18, function (a, dt) {
+        var D = a.dir; D.t += dt; a.zfT = -5.9; if (D.k === 0) { var by = a.z > -5.1; if (swim(a, by ? -2.6 : x0, by ? y + 1.9 : y, -5.75, 2.0) < 0.4 && !by) { D.k = 1; D.t = 0; } return D.t < 9; }
+        var out = D.t % 3.4 > 1.5; if (D.t > 7.4) return false; if (side) swim(a, out ? -2.35 : x0, y, -5.7, 1.5); else swim(a, -1.5, out ? 4.35 + a.hDn : y, -5.7, 1.5); if (Math.hypot(a.gx - a.x, a.gy - a.y) < 0.3) { a.spd = 0; a.face = side ? PI * 0.86 : -PI / 2 + 0.6; }
+      }, { ghost: 0.15 });
+    }
+  };
+  // 每种鱼的习惯，后面的数字是多爱做
+  var HABIT = {
+    neon: { shiver: 2, loop: 1, glass: 2, peek: 2 }, cardinal: { shiver: 2, loop: 2, glass: 1, peek: 2 }, ember: { nip: 2, peek: 2, glass: 2, shiver: 1 }, rummy: { loop: 2, shiver: 2, glass: 1 }, celestial: { peek: 3, nip: 2, flare: 1, shiver: 1 },
+    rasbora: { loop: 2, nip: 2, glass: 1, flash: 1 }, cherry: { flare: 2, nip: 2, flash: 2, loop: 1 }, tigerbarb: { flash: 3, nip: 2, loop: 2, glass: 1 }, zebra: { loop: 4, glass: 1, shiver: 1, flash: 1 }, guppy: { glass: 4, nip: 2, flare: 1, loop: 1 }, guppyblue: { glass: 3, nip: 2, flare: 2, loop: 1 },
+    rainbow: { loop: 3, flash: 2, glass: 2, flare: 1 }, angel: { nip: 3, flare: 2, glass: 2, shiver: 1 }, angelblack: { flare: 3, nip: 2, glass: 2, shiver: 1 }, angelgold: { glass: 3, nip: 2, flare: 2, shiver: 1 }, discus: { glass: 3, shiver: 2, nip: 1, flare: 1 }, discusred: { flare: 2, glass: 3, shiver: 1, flash: 1 }, discusblue: { nip: 2, glass: 3, shiver: 1, flare: 1 },
+    gourami: { glass: 2, nip: 3, flare: 1, shiver: 1 }, pearl: { nip: 3, glass: 2, flare: 2 }, dwarfg: { peek: 2, flare: 2, nip: 2, glass: 1 }, bettablue: { flare: 4, perch: 2, glass: 3 }, bettared: { flare: 4, glass: 3, perch: 2 }, bettawhite: { perch: 3, flare: 3, glass: 3 },
+    ram: { sift: 4, flare: 2, perch: 1, peek: 2 }, panda: { sift: 4, perch: 2, shiver: 1 }, sterbai: { sift: 4, perch: 2, glass: 1 }, loach: { bury: 4, sift: 2, perch: 2 }
+  };
+  function doSolo() {
+    if (free().length < 1 || actors.filter(function (a) { return a.dir && a.dir.solo; }).length > 2) return; var l = free(inFrame); if (!l.length) return;
+    l.sort(function (p, q) { return (p.soloAt || 0) - (q.soloAt || 0); }); var a = pickOf(l.slice(0, Math.max(3, Math.ceil(l.length / 2)))), H2 = HABIT[a.key], k, s = 0, busy = actors.some(function (o) { return o.dir && o.dir.solo === 'glass'; });
+    for (k in H2) if (k !== a.soloWas && !(k === 'glass' && busy)) s += H2[k]; s *= Math.random(); for (k in H2) { if (k === a.soloWas || k === 'glass' && busy) continue; s -= H2[k]; if (s <= 0) break; }
+    a.soloAt = perfNow(); a.soloWas = k; SOLO[k](a); if (a.dir) a.dir.solo = k;
+  }
+
+  /* ---------- 几个一起演的小故事：返回要演几秒，演不了返回 0 ---------- */
+  var FAST = { barb: 1, slim: 1, guppy: 1, rain: 1, ram: 1, school: 1 };
+  function roam(a, D, u) { if (!D.g || Math.hypot(D.g[0] - a.x, D.g[1] - a.y, D.g[2] - a.z) < 0.8) for (var i = 0; i < 12; i++) { var z = rand(-3.4, ZN - 0.3), x = rand(-0.9, 0.9) * edgeX(a, z), y = bandY(a, x, z, rand(0.15, 0.85)); if (!inSolid(a, x, y, z, 0.4) && Math.hypot(x - a.x, z - a.z) > 1.8) { D.g = [x, y, z]; break; } } if (!D.g) D.g = [0, 5, -1.5]; return swim(a, D.g[0], D.g[1], D.g[2], u); }
+  function crowd(list, sec, at, r, u) { // 几条鱼围着一个会动的东西看，高低错开
+    var q = Math.random(); list.forEach(function (a, i) { var w = i / list.length * 6.28 + rand(-0.4, 0.4), h = -0.8 + 2.1 * ((q + i * 0.618) % 1), wait = rand(0, 0.9); act(a, sec + rand(-0.6, 0.8), function (a, dt) { var p = at(), D = a.dir; D.t += dt; if (!p) return false; var R = r + a.L * 0.5, d = swim(a, p[0] + Math.cos(w + D.t * 0.16) * R, p[1] + h, Math.max(p[2] + 0.1, p[2] + Math.sin(w + D.t * 0.16) * R * 0.7), D.t < wait ? 0.3 : u); if (d < 0.45) { a.spd = 0; a.face = Math.atan2(-(p[2] - a.z), p[0] - a.x); a.state = 'hover'; } }); });
+  }
+  var STORY = {
+    chase: function () { // 你追我赶，追到一半换对方追
+      var p = twins(function (a) { return FAST[a.way] && inFrame(a); }) || free(function (a) { return FAST[a.way] && a.way !== 'school'; }).slice(0, 2); if (p.length < 2) return 0;
+      p.forEach(function (a, i) { var o = p[1 - i]; act(a, 11, function (a, dt) { var D = a.dir; D.t += dt; a.pal = o; if (!o.dir || o.dir.run === undefined) return false; var lead = (D.t < 5.5) === (i === 0); if (lead) { roam(a, D, 2.5); a.flareT = 0; } else { D.g = null; swim(a, o.x - Math.cos(o.yaw) * o.L * 0.8, o.y, o.z + Math.sin(o.yaw) * o.L * 0.8, 2.75); a.flareT = 0.7; } }); }); return 11;
+    },
+    ring: function () { // 一群小鱼转成一个大圈，圈是斜的，正面看不会成一条线
+      var S2 = flock(5); if (!S2) return 0; var m = S2.m.filter(idle), n = m.length, R = clamp(n * m[0].L * 0.21, 1.05, 1.65), x = rand(-1, 1), y = rand(4.8, 5.5), z = -1.75, s = Math.random() < 0.5 ? 1 : -1;
+      m.sort(function (p, q) { return Math.atan2(p.z - z, p.x - x) - Math.atan2(q.z - z, q.x - x); }); m.forEach(function (a, i) { act(a, 12, function (a, dt) { var D = a.dir; D.t += dt; var w = i / n * 2 * PI + s * D.t * 1.15 + s * 0.5, r = R * (1 + 0.16 * Math.sin(D.t * 0.8)); swim(a, x + Math.cos(w) * r, y + (0.80 + 0.22 * Math.sin(D.t * 0.5)) * Math.sin(w + 0.6), z + Math.sin(w) * r * 0.85, D.t < 2 ? 2.2 : 1.9); a.rollT = 0.25 * s; }); }); return 12;
+    },
+    spiral: function () { // 一群小鱼绕着木桩盘旋着往上，像螺旋楼梯一条比一条高
+      var S2 = flock(5); if (!S2) return 0; var m = S2.m.filter(idle), n = m.length, s = Math.random() < 0.5 ? 1 : -1; m.forEach(function (a, i) { act(a, 13, function (a, dt) { var D = a.dir; D.t += dt; a.zfT = -5.9; var e = i / n, w = s * (D.t * 1.25 - e * 4.2); if (D.t > 9 + e * 5) return false; var h = 3.7 + i / Math.max(1, n - 1) * 2.2 + D.t * 0.07; swim(a, 0.7 + Math.cos(w) * 1.55, h, -4.35 + Math.sin(w) * 1.45, 2.2); }); }); return 13;
+    },
+    part: function () { // 大鱼慢慢穿过去，鱼群哗地分开，过后又合上
+      var S2 = flock(5), big = free(function (a) { return a.sail && a.L > 1; })[0]; if (!S2 || !big) return 0; var m = S2.m.filter(idle), hit = {}, s = big.x > S2.x ? -1 : 1;
+      act(big, 13, function (a, dt) { var D = a.dir; D.t += dt; if (D.k === 0) { if (swim(a, S2.x + s * 0.3, S2.y, S2.z, 1.5) < 0.7 || D.t > 7) { D.k = 1; D.t = 0; } } else if (swim(a, S2.x + s * 3.2, S2.y + 0.3, clamp(S2.z, -3, 0), 1.2) < 0.5 || D.t > 4) return false; m.forEach(function (o) { if (!hit[o.seed] && Math.hypot(o.x - a.x, o.y - a.y, o.z - a.z) < a.L * 0.5 + 0.95 && o.scare === 'none') { hit[o.seed] = 1; dartOff(o, a.x, a.y, a.z, 2.6); } }); }); return 11;
+    },
+    shadow: function () { // 几条小鱼当跟班，簇拥着大鱼散步
+      var big = free(function (a) { return a.sail; })[0], S2 = flock(4); if (!big || !S2) return 0; var m = S2.m.filter(idle).slice(0, 6); act(big, 15, function (a) { roam(a, a.dir, 1.05); });
+      m.forEach(function (a, i) { var o = [-0.5 - 0.35 * (i % 3), rand(-0.6, 0.6), (i % 2 ? 1 : -1) * rand(0.4, 0.8)]; act(a, 14.5, function (a, dt) { if (!big.dir) return false; a.dir.t += dt; a.pal = big; var c = Math.cos(big.yaw), s = Math.sin(big.yaw), L = big.L, bx = o[0] * L, bz = o[2] * (0.5 + L * 0.4); swim(a, big.x + c * bx + s * bz, big.y + o[1] + 0.15 * Math.sin(a.dir.t * 1.3 + i), big.z - s * bx + c * bz, 1.7); }); }); return 15;
+    },
+    dance: function () { // 两条鱼头对着尾转圈，张着鳍抖
+      var p = twins(function (a) { return a.way !== 'bottom'; }), l = free(function (a) { return a.sail && inFrame(a); }); if (l.length > 1 && (!p || Math.random() < 0.6)) p = l.slice(0, 2); if (!p) return 0; var x = clamp((p[0].x + p[1].x) / 2, -1.6, 1.6), y = clamp((p[0].y + p[1].y) / 2, 4.6, 6.2), z = -1.6, R = 0.30 * (p[0].L + p[1].L) + 0.25;
+      p.forEach(function (a, i) { act(a, 12, function (a, dt) { var D = a.dir; D.t += dt; if (!p[1 - i].dir) return false; a.pal = p[1 - i]; var w = i * PI + D.t * 0.95 / Math.max(0.7, R) + 0.5; swim(a, x + Math.cos(w) * R * 1.15, y + 0.3 * Math.sin(D.t * 0.9 + i * PI), z + Math.sin(w) * R, D.t < 2.5 ? 1.7 : 1.15); if (D.t > 2) { a.flareT = 1; a.quiver = Math.sin(D.t * 2.2) > 0.3 ? 0.5 : 0; } }); }); return 12;
+    },
+    race: function () { // 三条鱼赛跑，跑过去再折回来
+      var l = free(function (a) { return FAST[a.way]; }); if (l.length < 3) return 0; var one = shuffled(l).slice(0, 3), s = one[0].x > 0 ? 1 : -1, ys = shuffled([3.4, 4.9, 6.3]);
+      one.forEach(function (a, i) { var z = -0.5 - i * 0.55, v = rand(2.4, 3.0); act(a, 12, function (a, dt) { var D = a.dir, e = edgeX(a, z) * 0.86; D.t += dt; if (D.k === 0) { swim(a, s * e, ys[i], z, 1.9); if (D.t > 3) { D.k = 1; D.t = 0; } return; } if (D.t < 0.5) { stay(a, s > 0 ? PI : 0); a.quiver = 0.8; return; } if (swim(a, (D.k === 1 ? -s : s) * e, ys[i] + 0.4 * Math.sin(D.t * 2 + i), z, v) < 0.6 && D.t > 1) { if (++D.k > 2) return false; } }); }); return 10;
+    },
+    hideout: function () { // 一整群忽地钻进草丛，再一条一条探出来
+      var S2 = flock(4); if (!S2) return 0; S2.m.filter(idle).forEach(function (a, i) { var x = rand(-4.4, -3.3), y = rand(2.4, 6.4), z = rand(-4.7, -3.9), w = rand(0, 0.35), out = 4.2 + i * 0.75; act(a, out + 2.2, function (a, dt) { var D = a.dir; D.t += dt; if (D.t < w) { a.spd = 0; return; } if (D.t < out) { if (swim(a, x, y, z, D.t < 2.6 ? 3.0 : 0.5) < 0.4) { a.spd = 0; a.face = 0.2; } } else if (swim(a, x + 2.4, y, -2.2, 1.0) < 0.4) return false; }, { ghost: 0.5 }); }); return 11;
+    },
+    troop: function () { // 贴底的鱼结伴沿着沙面一停一走
+      var l = free(function (a) { return a.way === 'bottom'; }); if (l.length < 2) return 0; l = l.slice(0, 5); var s = l[0].x > 0 ? -1 : 1; l.forEach(function (a, i) { var z = -0.35 - i * 0.42, lag = i * 0.55 + rand(0, 0.3); act(a, 15, function (a, dt) { var D = a.dir; D.t += dt; if (D.k === 0) { if (swim(a, -s * (edgeX(a, z) * 0.75) - s * lag * 0.4, 0, z, 2.0) < 0.3 || D.t > 4) { D.k = 1; D.t = 0; D.x = a.x; } return; } var on = (D.t + 0.12 * i) % 2.3 < 1.5; if (on) D.x += s * dt * 0.85; if (swim(a, D.x, on ? 0.35 : 0, z + 0.2 * Math.sin(D.t + i), on ? 1.5 : 0.5) < 0.2 && !on) { a.spd = 0; a.tiltT = -0.4; a.state = 'forage'; if (Math.random() < dt * 5) puff(mouthX(a), groundY(a.x, a.z) + 0.05, mouthZ(a), 12, 1, 0.8); } }); }); return 14;
+    },
+    chest: function (E) { // 宝箱先抖两下，掀开盖喷一大串泡，看热闹的围过来，盖子啪地合上吓跑它们
+      var c = LAY.chest, l = nearest(c[0], c[1] + 1.4, c[2] + 1.2, 4, function (a) { return a.way !== 'bottom' && !(a.sail && a.L > 1.5); }); crowd(l, 9.0, function () { return [c[0] - 0.2, c[1] + 1.7, c[2] + 1.2]; }, 0.85, 1.7);
+      E.run = function (dt) { var t = E.t; lidTo = t < 0.5 ? 0.10 : t < 0.8 ? 0 : t < 1.2 ? 0.16 : t < 1.5 ? 0.02 : t < 8.6 ? 1 : 0; if (t > 1.6 && t < 8.4) { E.b = (E.b || 0) - dt; if (E.b <= 0) { E.b = t < 4.2 ? 0.05 : 0.22; freeBubble(c[0] + rand(-0.28, 0.28), c[1] + 0.62, c[2] + rand(-0.1, 0.3), rand(0.025, 0.07), 0.03); } } if (t > 8.65 && !E.c) { E.c = 1; puff(c[0], c[1] + 0.6, c[2] + 0.45, 12, 5, 0.8); l.forEach(function (a) { if (a.dir && a.dir.amb) dartOff(a, c[0], c[1] + 1, c[2], 2.4); }); } }; E.end = function () { lidTo = 0; }; return 10;
+    },
+    spring: function (E) { // 沙里冒出一柱气泡，鱼钻进去顺着往上漂
+      var x = rand(-1.8, 1.8), z = rand(-1.6, -0.9), l = nearest(x, 4, z, 3, function (a) { return a.way !== 'bottom'; }); if (l.length < 2) return 0;
+      E.run = function (dt) { E.b = (E.b || 0) - dt; if (E.t < 0.2) puff(x, groundY(x, z) + 0.05, z, 12, 3, 1.2); if (E.b <= 0 && E.t < 10.5) { E.b = 0.055; freeBubble(x + rand(-0.2, 0.2), groundY(x, z) + 0.1, z + rand(-0.15, 0.15), rand(0.02, 0.075), 0.04); } if (Math.random() < dt * 3) puff(x, groundY(x, z) + 0.05, z, 12, 1, 0.9); };
+      l.forEach(function (a, i) { act(a, 12, function (a, dt) { var D = a.dir; D.t += dt; if (D.t < i * 1.1) { swim(a, x + 1.3 * (i % 2 ? 1 : -1), 4, z, 0.8); return; } if (D.k % 2 === 0) { if (swim(a, x + 0.9 * (i % 2 ? 1 : -1), 2.0, z, 1.9) < 0.5) D.k++; } else { if (swim(a, x + 0.12 * Math.sin(D.t * 5), 7.2, z, 1.6) < 0.7) D.k++; a.quiver = 0.6; a.rollT = 0.3 * Math.sin(D.t * 4); } }); }); return 12;
+    },
+    leaf: function (E) { // 飘下来一片叶子，小鱼一路顶着玩，落地以后虾把它扛走
+      var x = rand(-1.6, 1.6), l = nearest(x, 6.5, -1.4, 3, function (a) { return !a.sail && a.way !== 'bottom'; }); if (fallLeaf) return 0; fallLeaf = { x: x, y: 7.6, z: -1.3, a: rand(0, 6), t: 0, k: 1.7, until: perfNow() + 26000 }; var f = fallLeaf;
+      crowd(l, 9, function () { return fallLeaf === f && f.y > 0.9 ? [f.x, f.y, f.z] : null; }, 0.35, 1.9);
+      E.run = function (dt) {
+        if (fallLeaf !== f) return false; l.forEach(function (a) { if (a.dir && Math.hypot(a.x - f.x, a.y - f.y, a.z - f.z) < 0.7 && Math.random() < dt * 1.6) { f.y += 0.10; f.vx = (f.x > a.x ? 1 : -1) * 0.9; a.quiver = 1; } }); f.x += (f.vx || 0) * dt; f.vx = (f.vx || 0) * Math.exp(-dt * 1.5); f.x = clamp(f.x, -2.6, 2.6);
+        if (!E.s && f.y <= groundY(f.x, f.z) + 0.08) { var s = shrimps.filter(function (s) { return s.mesh && !s.dir; }).sort(function (p, q) { return Math.hypot(p.x - f.x, p.z - f.z) - Math.hypot(q.x - f.x, q.z - f.z); })[0]; if (!s) return false; E.s = s; var e = f.x > 0 ? 1 : -1; s.dir = { until: perfNow() + 13000, k: 0, run: function (s, dt) { var D = s.dir; if (D.k === 0) { if (crawl(s, f.x, f.z, 1.5, dt) < 0.18) { D.k = 1; f.on = s; f.until = perfNow() + 9000; } } else if (crawl(s, e * (halfWAt(f.z) + 0.6), f.z + 0.3, 0.75, dt) < 0.3) { fallLeaf = null; return false; } } }; }
+      }; return 24;
+    },
+    crumb: function (E) { // 一只虾捡到好吃的，举着跑，别的虾在后面追
+      var l = shrimps.filter(function (s) { return s.mesh && !s.dir; }).slice(0, 4); if (l.length < 3) return 0; var g = null, a = l[0]; crumb = a;
+      l.forEach(function (s, i) { s.dir = { until: perfNow() + 11000, run: function (s, dt) { if (i === 0) { if (!g || crawl(s, g[0], g[1], 1.15, dt) < 0.25) { for (var k = 0; k < 9; k++) { g = sandSpot(0.4); g[1] = clamp(g[1], -2.6, -0.5); if (Math.hypot(g[0] - s.x, g[1] - s.z) > 1.5) break; } } } else crawl(s, a.x - Math.cos(a.yaw) * 0.55 * i, a.z + Math.sin(a.yaw) * 0.55 * i, 1.25 - i * 0.08, dt); } }; }); E.end = function () { crumb = null; }; return 11;
+    },
+    jockey: function (E) { // 一只虾骑着螺兜风
+      var n = snails.filter(function (n) { return n.mesh && n.at === 'sand'; })[0]; if (!n) return 0; if (!inView(n.x, n.y, n.z)) { n.z = rand(-1.7, -1.1); n.x = (Math.random() < 0.5 ? 1 : -1) * (halfWAt(n.z) + 0.3); } var s = shrimps.filter(function (s) { return s.mesh && !s.dir; }).sort(function (p, q) { return Math.hypot(p.x - n.x, p.z - n.z) - Math.hypot(q.x - n.x, q.z - n.z); })[0], to = n.x > 0 ? PI : 0; if (!s) return 0; E.run = function () { n.t = 3; n.wy = to; };
+      s.dir = { until: perfNow() + 15000, k: 0, run: function (s, dt) { var D = s.dir; if (D.k === 0) { if (crawl(s, n.x, n.z, 1.5, dt) < 0.3) D.k = 1; } else { n.rush = 0.34; s.x += (n.x - s.x) * Math.min(1, dt * 7); s.z += (n.z - s.z) * Math.min(1, dt * 7); s.y += (n.y + 0.60 - s.y) * Math.min(1, dt * 7); s.yaw += wrapA(n.yaw - s.yaw) * Math.min(1, dt * 4); s.v = 0.02; } } }; E.end = function () { n.rush = 0; s.vy = 0.9; }; return 15;
+    },
+    worm: function (E) { // 掉下来一条红虫，两条鱼各咬一头拔河，断成两截
+      var x = rand(-1, 1), l = nearest(x, 6, -1.4, 2, function (a) { return a.way !== 'bottom' && a.L < 1.5; }); if (l.length < 2) return 0; if (l[0].x > l[1].x) l.reverse(); worm = { x: x, y: 7.7, z: -1.3, t: 0, len: 0.62, k: 0 }; var w = worm;
+      E.run = function (dt) { w.t += dt; if (!l[0].dir || !l[1].dir) return false; if (w.k === 0) { w.y -= dt * 0.62; w.x += Math.sin(w.t * 3) * dt * 0.25; if (l.every(function (a) { return a.dir.ok; }) || w.y < 2.2) { w.k = 1; w.t = 0; w.x0 = w.x; } } else if (w.k === 1) { w.x = w.x0 + 0.42 * Math.sin(w.t * 2.6) * Math.min(1, w.t); w.len = 0.62 + 0.10 * Math.abs(Math.sin(w.t * 5)); if (w.t > 4.6) { w.k = 2; w.t = 0; puff(w.x, w.y, w.z, 14, 3, 0.8); } } else if (w.t > 1.0) return false; };
+      l.forEach(function (a, i) { var s = i ? 1 : -1; act(a, 18, function (a, dt) { var D = a.dir; D.t += dt; if (worm !== w) return false; a.pal = l[1 - i]; var tx = w.x + s * (w.len / 2 + a.L * 0.5 + (w.k === 0 ? 0.12 : 0)); if (w.k === 2) { swim(a, a.x + s * 2, a.y + 0.3, a.z, 2.2); return; } if (w.k === 0) { D.ok = swim(a, tx, w.y, w.z, 2.0) < 0.32 && Math.abs(a.y - w.y) < 0.28; if (D.ok) stay(a, i ? PI : 0); return; } stay(a, i ? PI : 0); a.x += (tx - a.x) * Math.min(1, dt * 5); a.y += (w.y - a.y) * Math.min(1, dt * 4); a.z += (w.z - a.z) * Math.min(1, dt * 4); a.quiver = 0.8; }); }); E.end = function () { worm = null; }; return 20;
+    },
+    gust: function (E) { // 一股水流扫过，水草全往一边倒，小鱼顶着水游
+      var s = Math.random() < 0.5 ? 1 : -1; E.run = function () { gustTo = E.t < 5.5 ? s * (0.75 + 0.25 * Math.sin(E.t * 2.4)) : 0; }; schools.forEach(function (S2) { if (S2.m[0].way !== 'bottom') S2.m.filter(idle).forEach(function (a) { var y = a.y, x = a.x, z = a.z; act(a, 6, function (a, dt) { a.dir.t += dt; swim(a, x - s * 1.3 + 0.4 * Math.sin(a.dir.t * 1.7 + a.seed), y + 0.2 * Math.sin(a.dir.t * 2 + a.seed), z, 1.7); }); }); }); E.end = function () { gustTo = 0; }; return 8;
+    }
+  };
+  /* 夜里和水质差时：鱼在歇着，只有慢的、安静的 */
+  var CALM = {
+    chest: function (E) { var c = LAY.chest; E.run = function (dt) { lidTo = E.t > 0.6 && E.t < 9 ? 0.75 : 0; E.b = (E.b || 0) - dt; if (E.t > 1 && E.t < 8.8 && E.b <= 0) { E.b = 0.4; freeBubble(c[0] + rand(-0.2, 0.2), c[1] + 0.62, c[2] + 0.1, rand(0.03, 0.06), 0.02); puffs.push({ x: c[0] + rand(-0.3, 0.3), y: c[1] + 0.7, z: c[2] + 0.2, vx: rand(-0.12, 0.12), vy: rand(0.2, 0.4), vz: rand(0, 0.15), t: 0, life: 4, c: 15 }); } }; E.end = function () { lidTo = 0; }; return 10; },
+    glow: function (E) { glowT = 14; E.run = function (dt) { E.b = (E.b || 0) - dt; if (E.b <= 0 && E.t < 11) { E.b = 0.11; var z = rand(-4.2, 0.3); puffs.push({ x: rand(-0.95, 0.95) * halfWAt(z), y: rand(0.4, 7.2), z: z, vx: rand(-0.12, 0.12), vy: rand(0.05, 0.25), vz: 0, t: 0, life: rand(2.6, 4.6), c: 15 }); } }; return 15; }, // 满缸细小的荧光慢慢亮起来又暗下去
+    stroll: function () { var l = actors.filter(function (a) { return a.asleep && a.way !== 'bottom' && !a.dir && !a.leaving; }), a = l.length && pickOf(l); if (!a) return 0; var g = [rand(-1.6, 1.6), rand(3.5, 5.5), -1.4]; act(a, 16, function (a, dt) { a.dir.t += dt; if (a.dir.k === 0) { if (swim(a, g[0], g[1], g[2], 0.6) < 0.4) a.dir.k = 1; } else { stay(a, -PI / 2 + 0.7 * Math.sin(a.dir.t * 0.5)); } }, { night: true }); return 16; }, // 有条鱼睡不着，出来溜达一圈
+    crumb: function (E) { return STORY.crumb(E); }, jockey: function (E) { return STORY.jockey(E); }
+  };
+  function inView(x, y, z) { var p = project(x, y, z); return p[0] > 0.06 && p[0] < 0.94 && p[1] > 0.1 && p[1] < 0.9; }
+  function crawl(s, x, z, u, dt) { // 虾在沙面上快走
+    var dx = x - s.x, dz = z - s.z, d = Math.hypot(dx, dz), e = wrapA(Math.atan2(-dz, dx) - s.yaw); s.yaw = wrapA(s.yaw + clamp(e, -5 * dt, 5 * dt)); s.v += ((Math.abs(e) < 1.2 ? u : 0.1) - s.v) * Math.min(1, dt * 5); s.x += Math.cos(s.yaw) * s.v * dt; s.z = clamp(s.z - Math.sin(s.yaw) * s.v * dt, -5.8, 0.2);
+    LAY.solids.forEach(function (o) { var ox = s.x - o[0], oz = s.z - o[2], R = o[3] * 0.95 + 0.12, D = Math.hypot(ox, oz); if (D < R) { s.x += ox / (D + 0.01) * dt * 1.4; s.z += (oz / (D + 0.01) + 0.3) * dt * 1.4; } }); s.y += (groundY(s.x, s.z) + 0.175 * critScale() * s.scale - s.y) * Math.min(1, dt * 9); s.vy = 0; return d;
+  }
+
+  /* ---------- 来访的小动物：都是真的淡水动物，方块拼的 ---------- */
+  function visitor(id, r, build) { // build 返回几个会动的零件
+    var g = new THREE.Group(), mat = critterMesh(boxGeo([[1, 1, 1, 0, 0, 0, 0]])).material; g.rotation.order = 'YZX'; function part(list, x, y, z, to) { var m = new THREE.Mesh(boxGeo(list, true), mat); m.frustumCulled = false; m.userData.kit = 1; m.position.set((x || 0) * PX, (y || 0) * PX, (z || 0) * PX); (to || g).add(m); return m; }
+    var V2 = { id: id, r: r, g: g, u: mat.uniforms, x: 0, y: 3, z: -1, yaw: 0, pitch: 0, roll: 0, fade: 1, t: 0, p: build(part), geos: [] }; fishScene.add(g); VIS = V2; return V2;
+  }
+  function dropVisitor() { if (!VIS) return; VIS.g.traverse(function (o) { if (o.isMesh) o.geometry.dispose(); }); VIS.u.uFade.value = 1; var m = VIS.g.children[0] && VIS.g.children[0].material; if (m) m.dispose(); if (fishScene) fishScene.remove(VIS.g); VIS = null; }
+  function poseVisitor(dt) { // 往左往右游都把背侧过来一点，看得清是什么
+    if (!VIS) return; var v = VIS; v.g.position.set(v.x, v.y, v.z); v.g.rotation.set(v.roll * Math.cos(v.yaw), v.yaw, v.pitch); v.u.uFade.value = v.fade; litAt(v.u, v.x, v.y, v.z, v.lit ? 1 - Math.exp(-dt * 4) : 1); v.lit = 1; if (v.glow) v.u.uL.value.y = Math.max(v.u.uL.value.y, v.glow); }
+  function follow(n, sec) { crowd(nearest(VIS.x * 0.5, VIS.y, VIS.z, n, function (a) { return a.way !== 'bottom' && a.L < 1.5; }), sec, function () { return VIS ? [VIS.x, VIS.y + 0.2, VIS.z] : null; }, VIS.r + 0.5, 1.7); }
+  var GUEST = {
+    turtle: function (E, sled) { // 小乌龟划着水横穿，半路停下来看看你
+      var C = C0, v = visitor('turtle', 0.9, function (P2) { P2([[18, 3, 16, C.shell, 0, 1.5, 0], [14, 3, 12, C.shell2, 0, 4.5, 0], [4, 1.2, 5, C.shell3, 4, 6.4, 0], [4, 1.6, 5, C.shell3, -1, 6.6, 0], [3, 1.2, 5, C.shell3, -5, 6.4, 0], [3, 1.6, 14.6, C.shell3, 3, 2.4, 0], [3, 1.6, 14.6, C.shell3, -3, 2.4, 0], [15, 2, 13, C.cream, 0, -1, 0], [4, 1, 1, C.skin, -9.5, 0, 0]]);
+        var h = P2([[7, 5, 6, C.skin, 3, 0, 0], [1, 1, 6.4, C.black, 4.5, 1, 0], [6, 1, 6.2, C.stripe, 2.4, -1, 0]], 8, 2, 0), f = [1, -1].map(function (s) { return P2([[6, 1.5, 9, C.skin, 0, 0, s * 4.5], [6.2, .8, 2, C.stripe, 0, .5, s * 4]], 6, 0, s * 6); }), b = [1, -1].map(function (s) { return P2([[5, 1.5, 6, C.skin, 0, 0, s * 3]], -6, 0, s * 6); }); if (sled) { [[5.4, 1.5, 6.6, C.white, 3, 3.2, 0], [4.4, 2.4, 5, C.red, 2.8, 5, 0], [3, 2.4, 3, C.red, 1.8, 7, 0], [2, 2, 2, C.white, .8, 8.6, 0]].forEach(function (q, i, l) { if (!i) P2(l, 0, 0, 0, h); }); } return { h: h, f: f, b: b, s: sled && P2([[12, .7, .7, C.wire, -6, 0, 4], [12, .7, .7, C.wire, -6, 0, -4], [18, 1.6, 12, C.trunk, -21, -2, 0], [20, 1, 1.4, C.gold, -21, -4, 5], [20, 1, 1.4, C.gold, -21, -4, -5], [7, 6, 7, C.red, -17, 1.8, 0], [7.3, 6.2, 1.6, C.gold, -17, 1.8, 0], [6, 5, 8, C.blue, -25, 1.2, 0], [6.2, 5.2, 1.6, C.white, -25, 1.2, 0], [5, 4, 5, C.green, -20, 6.6, 0], [1.4, 4.2, 5.2, C.white, -20, 6.6, 0]], -9, 0, 0) }; });
+      var s = Math.random() < 0.5 ? 1 : -1, z = 0.75, e = halfWAt(z) + (sled ? 2.9 : 1.3), y0 = rand(4.4, 5.4); v.x = -s * e; v.y = y0; v.z = z; v.yaw = s > 0 ? 0 : PI; follow(3, 9);
+      E.run = function (dt) { var t = E.t, look = t > 6.2 && t < 9.4, q = v.p, k = look ? 0.45 : 1; v.ph = (v.ph || 0) + dt * (look ? 1.8 : 3.6); v.s = (v.s === undefined ? 1 : v.s) + ((look ? 0.12 : 1) - (v.s === undefined ? 1 : v.s)) * dt * 2.5; v.x += s * dt * 0.95 * v.s * (0.75 + 0.45 * Math.max(0, Math.sin(v.ph))); v.y = y0 + 0.35 * Math.sin(t * 0.7) + 0.08 * Math.sin(v.ph); v.yaw += wrapA((s > 0 ? 0 : PI) + (look ? -s * 1.05 : -s * 0.22) - v.yaw) * dt * 1.8; v.pitch = 0.10 * Math.sin(t * 0.7 + 1); v.roll = 0.42; q.f.forEach(function (m, i) { var a = i ? -1 : 1; m.rotation.set(a * 0.75 * k * Math.sin(v.ph), a * (0.35 * Math.cos(v.ph) - 0.2), 0); }); q.b.forEach(function (m, i) { var a = i ? -1 : 1; m.rotation.set(a * 0.45 * k * Math.sin(v.ph + 2), a * 0.3 * Math.cos(v.ph + 2), 0); }); if (q.s) q.s.rotation.set(0, 0.14 * Math.sin(t * 1.3), 0.10 * Math.sin(t * 1.7) - v.pitch); q.h.rotation.set(0, look ? -s * 0.35 : 0.12 * Math.sin(t * 1.1), 0.12 * Math.sin(t * 1.4)); if (look && !E.b) { E.b = 1; for (var i = 0; i < 4; i++) freeBubble(v.x + s * 0.7, v.y + 0.2, v.z + 0.4, rand(0.03, 0.06)); } if (t > 5 && Math.abs(v.x) > e && v.x * s > 0) return false; }; return 26;
+    },
+    ray: function (E) { // 珍珠魟贴着沙面扇着边滑过去
+      var C = C0, v = visitor('ray', 0.95, function (P2) { var sp = function (l) { return l.map(function (p) { return [2, .6, 2, C.spot, p[0], 1.6, p[1]]; }); }; P2([[22, 3, 9, C.ray, 0, 0, 0], [6, 2, 5, C.ray2, 5, 2, 0], [1, 1.4, 1.4, C.black, 7, 3.4, 2], [1, 1.4, 1.4, C.black, 7, 3.4, -2], [20, 1, 8, C.cream, 0, -1.6, 0]].concat(sp([[-1, 2], [-5, -2], [-8, 1], [1, -3]])));
+        var w = [1, -1].map(function (s) { var a = P2([[18, 2, 6, C.ray, 0, 0, s * 3], [16, .8, 6, C.cream, 0, -1.2, s * 3]].concat(sp([[-3, s * 3], [3, s * 2], [7, s * 4]])), 0, 0, s * 4.5), b = P2([[11, 1.4, 5, C.ray2, 0, 0, s * 2.5]].concat(sp([[-1, s * 2]])), 0, 0, s * 6, a); return [a, b]; }), t = P2([[10, 1.6, 1.6, C.ray2, -5, 0, 0]], -11, 0, 0), t2 = P2([[10, 1, 1, C.ray2, -5, 0, 0]], -10, 0, 0, t); return { w: w, t: t, t2: t2 }; });
+      var s = Math.random() < 0.5 ? 1 : -1, z = 0.15, e = halfWAt(z) + 1.7; v.x = -s * e; v.z = z; v.yaw = s > 0 ? 0 : PI; follow(2, 7);
+      E.run = function (dt) { var t = E.t, w = t * 3.4; v.x += s * dt * (0.95 + 0.25 * Math.sin(w)); v.z = z - 0.7 * Math.sin(t * 0.45); v.y = 0.85 + 0.6 * (0.5 - 0.5 * Math.cos(t * 0.8)) + 0.05 * Math.sin(w); v.yaw = (s > 0 ? 0 : PI) + s * 0.25 * Math.cos(t * 0.45); v.roll = 0.48 + 0.08 * Math.sin(t * 0.8); v.pitch = 0.12 * Math.sin(t * 0.8); v.p.w.forEach(function (q, i) { var a = i ? 1 : -1; q[0].rotation.x = a * 0.42 * Math.sin(w); q[1].rotation.x = a * 0.62 * Math.sin(w - 0.9); }); v.p.t.rotation.y = 0.22 * Math.sin(t * 1.6); v.p.t2.rotation.y = 0.34 * Math.sin(t * 1.6 - 0.8); if (v.y < 1.1 && Math.random() < dt * 6) puff(v.x - s * 0.5, groundY(v.x, v.z) + 0.05, v.z + rand(-0.6, 0.6), 12, 1, 0.8); if (Math.abs(v.x) > e && v.x * s > 0) return false; }; return 22;
+    },
+    frog: function (E) { // 爪蛙一蹬一蹬游上来，摊开四肢飘一会儿，再蹬走
+      var C = C0, v = visitor('frog', 0.55, function (P2) { P2([[11, 6, 10, C.frog, 0, 0, 0], [6, 5, 8, C.frog, 8, .4, 0], [12, 1.6, 8.6, C.cream, 2, -3, 0], [2, 2.4, 2, C.cream, 8.4, 3.4, 3], [2, 2.4, 2, C.cream, 8.4, 3.4, -3], [1, 1.4, 2.2, C.black, 9, 3.6, 3], [1, 1.4, 2.2, C.black, 9, 3.6, -3], [3, .6, 3, C.frog2, -1, 3.2, 2], [3, .6, 3, C.frog2, -3, 3.2, -2], [2, .6, 2, C.frog2, 3, 3.2, -1], [3, 2, .6, C.frog2, -2, .5, 5], [2, 2, .6, C.frog2, 2, 1, 5]]);
+        return { a: [1, -1].map(function (s) { return P2([[2, 2, 6, C.frog, 0, 0, s * 3], [3, 1, 2, C.cream, .5, 0, s * 6.5]], 5, -1.6, s * 4.4); }), l: [1, -1].map(function (s) { var a = P2([[8, 3.4, 3.4, C.frog, -3.4, 0, 0]], -4, -.8, s * 3.6); return [a, P2([[8, 2.2, 2.2, C.frog2, -4, 0, 0], [5, 1, 5.6, C.frog, -10, 0, 0]], -7, 0, 0, a)]; }) }; });
+      var s = Math.random() < 0.5 ? 1 : -1, z = 0.7, e = halfWAt(z) + 1; v.x = -s * e * 0.98; v.y = 1.6; v.z = z; v.vx = s; v.vy = 0; v.yaw = s > 0 ? 0 : PI; v.k = 0; v.w = 0; follow(2, 8);
+      E.run = function (dt) { var t = E.t, rest = t > 7 && t < 11; v.w -= dt; if (v.w <= 0 && !rest) { v.w = 1.15; v.k = 1; v.vx = s * 1.9; v.vy = t < 7 ? 1.25 : 0.35; } v.k = Math.max(0, v.k - dt * 1.05); v.vx *= Math.exp(-dt * 1.7); v.vy = v.vy * Math.exp(-dt * 1.7) - dt * (rest ? 0.12 : 0.22); v.x += v.vx * dt; v.y = clamp(v.y + v.vy * dt, 0.6, 6.6); v.pitch += (clamp(v.vy * 0.45, -0.2, 0.6) - v.pitch) * dt * 3; v.roll = 0.72; v.yaw += wrapA((s > 0 ? 0 : PI) - s * (rest ? 0.8 : 0.3) - v.yaw) * dt * 1.6; var o = rest ? 0.75 + 0.1 * Math.sin(t * 2) : 1 - Math.min(1, v.k * 1.6); v.p.l.forEach(function (q, i) { var a = i ? -1 : 1; q[0].rotation.y = a * (0.25 + 1.25 * o); q[1].rotation.y = -a * 2.1 * o; }); v.p.a.forEach(function (m, i) { var a = i ? -1 : 1; m.rotation.y = a * (rest ? 0.1 : 0.7 * (1 - o)); m.rotation.x = a * 0.2 * Math.sin(t * 2); }); if (rest && !E.b && t > 8.5) { E.b = 1; for (var i = 0; i < 3; i++) freeBubble(v.x + s * 0.5, v.y + 0.2, v.z + 0.2, rand(0.03, 0.055)); } if (t > 5 && Math.abs(v.x) > e && v.x * s > 0) return false; }; return 24;
+    },
+    crab: function (E) { // 小螃蟹横着走过沙面，中途举起钳子挥两下
+      var C = C0, v = visitor('crab', 0.5, function (P2) { var b = [[11, 5, 8, C.crab, 0, 5, 0], [9, 1, 6, C.crab2, 0, 7.8, 0], [9, 1.4, 6, C.cream, 0, 2.4, 0], [1, 3, 1, C.crab, 2, 9, 3], [1, 3, 1, C.crab, -2, 9, 3], [1.6, 1.6, 1.6, C.black, 2, 11, 3], [1.6, 1.6, 1.6, C.black, -2, 11, 3]]; [0, 1, 2].forEach(function (i) { [1, -1].forEach(function (s) { b.push([1.4, 5, 1.4, C.crab2, s * (6 + i * .7), 2.5, 2.4 - i * 2.4, 4, i * 2 + (s > 0 ? 1 : 0)]); }); }); P2(b); return { c: [1, -1].map(function (s) { return P2([[2, 2, 4, C.crab, 0, 0, 2], [4, 4, 3, C.crab, 0, 1, 5], [1.4, 3, 2.4, C.cream, s * 1.2, 4, 5], [1.4, 3, 2.4, C.crab, -s * 1.2, 4, 5]], s * 5, 5, 3); }) }; });
+      var s = Math.random() < 0.5 ? 1 : -1, z = 0.45, e = halfWAt(z) + 0.8; v.x = -s * e; v.z = z; v.yaw = 0;
+      E.run = function (dt) { var t = E.t, wave = t > 5.4 && t < 9.2, go = !wave && t % 2.1 < 1.6; v.v = (v.v || 0) + ((go ? 1.0 : 0) - (v.v || 0)) * dt * 7; v.x += s * v.v * dt; v.u.uLeg.value += dt * v.v * 20; v.y += (groundY(v.x, v.z) + Math.abs(Math.sin(t * 9)) * 0.03 * v.v - v.y) * Math.min(1, dt * 9); if (E.t < 0.1) v.y = groundY(v.x, v.z); v.yaw = 0.15 * Math.sin(t * 0.8); v.p.c.forEach(function (m, i) { var a = i ? -1 : 1; m.rotation.x = wave ? -0.9 + 0.55 * Math.sin(t * 7 + i * PI) : -0.15; m.rotation.y = a * (wave ? 0.5 : 0.25); }); if (go && Math.random() < dt * 3) puff(v.x - s * 0.3, v.y + 0.05, v.z, 12, 1, 0.6); if (Math.abs(v.x) > e && v.x * s > 0) return false; }; return 22;
+    },
+    jelly: function (E) { // 几朵桃花水母一收一放地飘上去，夜里会微微发亮
+      var C = C0, v = visitor('jelly', 0, function (P2) { var o = [], i; for (i = 0; i < 6; i++) { var L2 = [[7, 1.4, 7, C.jel, 0, 3.4, 0], [9, 2.4, 1.2, C.jel, 0, 1.6, 4], [9, 2.4, 1.2, C.jel, 0, 1.6, -4], [1.2, 2.4, 9, C.jel, 4, 1.6, 0], [1.2, 2.4, 9, C.jel, -4, 1.6, 0], [2.4, 2.4, 2.4, C.jel2, 0, 1.6, 0]]; [[-3.4, 4], [0, 4], [3.4, 4], [-4, 0], [4, 0], [-2, -4], [2, -4]].forEach(function (p) { L2.push([.6, 4, .6, C.jel2, p[0], -1.4, p[1]]); }); o.push(P2(L2)); } return { j: o }; }); v.x = 0; v.y = 0; v.z = 0; v.fade = 0; v.glow = 0.75;
+      var js = v.p.j.map(function (m, i) { return { m: m, x: rand(-0.72, 0.72) * halfWAt(-1.2), y: rand(0.8, 2.6) + i * 0.25, z: rand(-2.2, -0.3), ph: rand(0, 6), k: rand(0.75, 1.15), sp: rand(0.38, 0.55) }; });
+      E.run = function (dt) { var t = E.t; v.fade = clamp(Math.min(t / 2.5, (18 - t) / 3), 0, 1) * 0.86; js.forEach(function (j) { j.ph += dt * 2.6; var p = Math.sin(j.ph), q = Math.max(0, Math.cos(j.ph)); j.y += dt * j.sp * (0.35 + 1.3 * q); j.x += dt * 0.10 * Math.sin(j.ph * 0.3); j.m.position.set(j.x, Math.min(j.y, 8), j.z); j.m.scale.set(j.k * (1 - 0.16 * p), j.k * (1 + 0.20 * p), j.k * (1 - 0.16 * p)); j.m.rotation.set(0.12 * Math.sin(j.ph * 0.4), j.ph * 0.08, 0.14 * Math.cos(j.ph * 0.37)); }); }; return 18;
+    }
+  };
+  var C0 = {}; (function () { var c = { shell: '#6a4a28', shell2: '#8f6a38', shell3: '#c79a52', cream: '#f2e3b6', skin: '#7fae58', stripe: '#f2d24e', black: '#15171a', ray: '#6b5236', ray2: '#57422c', spot: '#e8a13c', frog: '#c3bd5a', frog2: '#6d7038', crab: '#d8582c', crab2: '#b23f20', leaf: '#e6b93a', leaf2: '#b9812c', jel: '#ffc4dc', jel2: '#ff6fa6' }; for (var k in c) { C0[k] = CRIT_COL.length; CRIT_COL.push(c[k]); } })();
+
+  /* ---------- 排节目：开场 2 秒多就有一个，中间歇几秒，每隔几个来一位小动物 ---------- */
+  function startStory(id, fn) { var E = { id: id, t: 0, run: null, end: null }, sec = fn(E); if (!sec) return false; E.sec = sec; play.now = E; play.last = id; play.n++; return true; }
+  function stopStory() { var E = play.now; if (E && E.end) E.end(); play.now = null; dropVisitor(); play.gap = rand(5, 11); }
+  function nextStory(calm) {
+    var set = calm ? CALM : STORY, id, i, tag = calm ? 'c' : 's'; if (Q.act) { id = Q.act; if (SOLO[id]) { var l = free(function (a) { return HABIT[a.key][id]; }); if (l.length) SOLO[id](pickOf(l)); play.gap = 6; return; } if (!startStory(id, id === 'greet' ? greet : GUEST[id] || set[id] || STORY[id] || CALM[id] || CHEER[id] || FESTIVE[id] || LUCKY[id])) play.gap = 2; return; }
+    if (!calm && !play.met) { play.met = true; if (EMBED && (play.away || LAST_SEEN && play.wall - LAST_SEEN > 5 * 3600000) && startStory('greet', greet)) return; }
+    var fest = SEASON[festNow()]; if (fest && !calm && play.n % 4 === 3 && startStory(id = fest[play.fest = ((play.fest || 0) + 1) % fest.length], FESTIVE[id])) return;
+    var guest = play.n % 4 === 1; if (guest && !calm && luckyNow()) { id = pickOf(Object.keys(LUCKY)); if (startStory(id, LUCKY[id])) return; } if (guest) { if (!play.guests.length) play.guests = shuffled(Object.keys(GUEST)); id = play.guests.pop(); if (calm && id !== 'jelly' && id !== 'crab') id = 'jelly'; startStory(id, GUEST[id]); return; }
+    if (play.tag !== tag || !play.deck.length) { play.tag = tag; play.deck = shuffled(Object.keys(set)); if (play.deck[play.deck.length - 1] === play.last) play.deck.reverse(); }
+    for (i = play.deck.length - 1; i >= 0; i--) { id = play.deck[i]; if (startStory(id, set[id])) { play.deck.splice(i, 1); return; } } play.deck = []; play.gap = 4;
+  }
+  function updatePlay(dt, nowR, st) {
+    dt = Math.min(dt, 0.05); var id, E = play.now, calm = st.sleep || st.quiet, eating = st.food && nowR - lastFeedRealMs < 10000, busy = activeMiniScene.active || unlockShow.active || wcState.active;
+    var wall = Date.now(); if (play.wall && wall - play.wall > 5 * 3600000) { play.met = false; play.away = true; if (!play.now) play.gap = Math.min(play.gap, 1); } play.wall = wall;
+    if (readRecords(nowR)) play.cheer = nowR + 1200; if (play.cheer && nowR > play.cheer && !busy) { play.cheer = 0; if (!st.sleep) { stopStory(); if (!cheers.length) cheers = shuffled(Object.keys(CHEER)); id = cheers.pop(); if (eating && id !== 'c_chest') id = 'c_fire'; startStory(id, CHEER[id]); E = play.now; } }
+    if (E) { E.t += dt; if (E.t > E.sec && !(VIS && VIS.id !== 'jelly' && E.t < 70) || busy || E.run && E.run(dt) === false) stopStory(); }
+    else if (!busy && !eating) { play.gap -= dt; if (play.gap <= 0) { play.gap = 3; nextStory(calm); } }
+    if (!calm && !eating && !busy && !Q.act) { play.solo -= dt; if (play.solo <= 0) { play.solo = rand(1.8, 4.6); doSolo(); } }
+    poseVisitor(dt); glowT = Math.max(0, glowT - dt); gustK += (gustTo - gustK) * (1 - Math.exp(-dt * 1.6));
+    lidV += ((lidTo - lidK) * 90 - lidV * 11) * dt; lidK += lidV * dt; if (lidK < 0) { lidK = 0; lidV = Math.abs(lidV) * 0.25; }
+    for (var i = puffs.length - 1; i >= 0; i--) { var p = puffs[i]; p.t += dt; if (p.t > p.life) { puffs.splice(i, 1); continue; } var k = Math.exp(-dt * (p.c === 15 ? 0.3 : p.slow ? 1.7 : 2.2)); p.vx *= k; p.vz *= k; p.vy = p.vy * k - (p.c === 15 ? 0 : dt * (p.slow ? 0.22 : 0.35)); p.x += (p.vx + gustK * 0.8) * dt; p.y += p.vy * dt; p.z += p.vz * dt; }
+    updateFest(dt);
+  }
+
+  /* =====================================================================
+     这个世界里的大事：节日的布置、做完一件事时的小庆祝、隔久了回来的迎接、很少见的客人
+     都由日期和时间记录（tt.v1，只读）推出来，不另存东西；不加字和按钮，漏记不罚
+     看某个节日：网址加 ?hol=xmas（newyear、spring、moon）；看某件事：?act=名字
+     ===================================================================== */
+  var LUNAR = { '2027-02-05': 'spring', '2027-02-06': 'spring', '2027-02-07': 'spring', '2027-02-08': 'spring', '2027-02-20': 'spring', '2027-09-15': 'moon', '2028-01-25': 'spring', '2028-01-26': 'spring', '2028-01-27': 'spring', '2028-01-28': 'spring', '2028-02-09': 'spring', '2028-10-03': 'moon' }; // 除夕到初三、元宵、中秋
+  var festAt = 0, festIs = '', snow = [], blinkT = 0, records = { raw: null, at: 0, id: '' }, cheers = [], hatGeo = null;
+  var LAST_SEEN = (function () { try { return JSON.parse(window.localStorage.getItem('cyberAquarium.v3')).sim.gameTime || 0; } catch (e) { return 0; } })();
+  function festNow() { // 今天是什么节，一天从早上 5 点起
+    if (Q.hol) return SEASON[Q.hol] ? Q.hol : ''; var t = Date.now(); if (t - festAt < 60000 && t >= festAt) return festIs; festAt = t;
+    var d = new Date(t - 5 * 3600000), m = pad(d.getMonth() + 1) + '-' + pad(d.getDate()); festIs = LUNAR[d.getFullYear() + '-' + m] || (m >= '12-24' && m <= '12-26' ? 'xmas' : m === '12-31' || m === '01-01' ? 'newyear' : ''); return festIs;
+  }
+  (function () { var c = { pine: '#2f6b3a', pine2: '#3f8547', wire: '#2b2f2a', gold: '#ffd24a', red: '#d8342c', blue: '#3f7fe0', green: '#4fd06a', white: '#f4f8fb', trunk: '#6b4726', lan: '#e23a2a', lan2: '#ff8a4a', dolp: '#f2a3b3', dolp2: '#f9d3da', dolp3: '#d97f95', aro: '#e9b23c', aro2: '#c4842a', aro3: '#f8dc83', arof: '#d9502f' }; for (var k in c) { C0[k] = CRIT_COL.length; CRIT_COL.push(c[k]); } })();
+
+  /* ---------- 节日的布置：贴着石头和沉木摆，鱼不会撞上 ---------- */
+  function buildFest() {
+    var h = festNow(), C = C0, still = [], lamp = [[], []], star = [], n = 0; snow.length = 0; glw.fest = h; if (!h) return;
+    function at(list, w, hh, d, c, x, y, z) { list.push([w, hh, d, c, x * 16, y * 16, z * 16]); }
+    function bulb(x, y, z) { var c = [C.red, C.gold, C.green, C.blue][n % 4]; if (h === 'spring' || h === 'moon') c = n % 2 ? C.gold : C.lan2; at(still, 1, 1.2, 1, C.wire, x, y + 0.10, z); at(lamp[n++ % 2], 2, 2.6, 2, c, x, y, z); }
+    function edge(x0, x1, y, z, k) { for (var i = 0; i < k; i++) { var q = (i + 0.5) / k, x = lerp(x0, x1, q); bulb(x, y - 0.16 - 0.10 * Math.abs(Math.sin(q * k / 3 * PI)), z); } at(still, (x1 - x0) * 16, 0.7, 0.7, C.wire, (x0 + x1) / 2, y - 0.03, z); }
+    // 彩灯：沿着石台、横木的前沿，绕着木桩，再挂在细枝下面
+    edge(-3, 1, 1, -1.95, 9); edge(1, 4, 1, -2.95, 6); [[0.12, 3.7], [0.42, 3.45], [0.72, 3.2], [0.95, 2.95]].forEach(function (p) { bulb(p[0], p[1], -3.94); }); [0.8, 1.2, 1.6].forEach(function (x) { bulb(x, 4.78, -4.5); });
+    if (h === 'xmas') { // 小杉树、礼物、石头顶上一层薄雪、桩顶一颗星
+      var X = 3.44, Y = 1, Z = -3.45, tree = [[13, 3], [10, 6], [12, 9], [8, 12], [10, 15], [6, 18], [8, 21], [4, 24], [5, 27], [2, 30]]; at(still, 3, 4, 3, C.trunk, X, Y + 0.12, Z); tree.forEach(function (q, i) { at(still, q[0], 3, q[0], i % 2 ? C.pine : C.pine2, X, Y + (q[1] + 1.5) / 16, Z); if (i % 2 === 0 && i < 9) at(still, q[0] * 0.6, 0.6, q[0] * 0.6, C.white, X, Y + (q[1] + 3.2) / 16, Z); });
+      [[-5, 5, 6.7], [2, 5, 6.7], [5, 10.5, 6.2], [-3, 10.5, 6.2], [1, 16.5, 5.2], [-4, 16.5, 5.2], [3, 22, 4.2], [-2, 22.5, 4.2], [0, 28, 2.7]].forEach(function (q, i) { at(lamp[i % 2], 1.8, 1.8, 1.8, [C.red, C.gold, C.blue, C.red, C.gold, C.blue, C.red, C.gold, C.red][i], X + q[0] / 16, Y + q[1] / 16, Z + q[2] / 16); }); [[6.4, 2, 1.6], [2, 6.4, 1.6], [4, 4, 1.8]].forEach(function (q) { at(star, q[0], q[1], q[2], C.gold, X, Y + 35.4 / 16, Z); });
+      [[0.5, 2, -3.5, 9, C.red, C.gold], [-1.62, 3, -3.4, 7, C.blue, C.white]].forEach(function (q) { var s = q[3], y = q[1] + s * 0.42 / 16; at(still, s, s * 0.84, s, q[4], q[0], y, q[2]); at(still, s + 0.4, s * 0.86, 1.6, q[5], q[0], y, q[2]); at(still, 1.6, s * 0.86, s + 0.4, q[5], q[0], y, q[2]); at(still, 4, 1.8, 1.6, q[5], q[0], q[1] + (s * 0.84 + 0.8) / 16, q[2]); });
+      [[-1.5, 4, -4.5, 16, 16], [0.5, 4, -4.5, 17, 17], [-0.5, 3, -4.5, 16, 15], [0.5, 2, -3.5, 16, 15], [-1.02, 3, -3.5, 31, 16]].forEach(function (q) { at(still, q[3], 1, q[4], C.white, q[0], q[1] + 0.03, q[2]); });
+      for (var i = 0; i < 64; i++) { var z = rand(-6.5, 0.6); snow.push({ x: rand(-1, 1) * halfWAt(z), y: rand(0.2, 8.4), z: z, v: rand(0.22, 0.45), ph: rand(0, 6) }); }
+    }
+    if (h === 'spring' || h === 'moon') { // 灯笼：两只挂在细枝上，一只挑在石头顶的竿子上
+      var body = h === 'moon' ? C.gold : C.lan, rib = h === 'moon' ? C.lan2 : C.gold; at(still, 1.6, 28, 1.6, C.trunk, -1.93, 4.87, -4.86); at(still, 15, 1.4, 1.4, C.trunk, -2.3, 5.62, -4.86);
+      [[1.2, 4.25, -4.45], [1.85, 4.05, -4.4], [-2.62, 4.85, -4.84]].forEach(function (q, i) { at(star, 8, 8, 8, body, q[0], q[1], q[2]); at(star, 10, 5, 10, body, q[0], q[1], q[2]); [-3, 0, 3].forEach(function (k) { at(star, 0.9, 5.4, 10.5, rib, q[0] + k / 16, q[1], q[2]); }); at(still, 5.4, 1.4, 5.4, C.gold, q[0], q[1] + 0.28, q[2]); at(still, 5.4, 1.4, 5.4, C.gold, q[0], q[1] - 0.28, q[2]); at(still, 0.7, 9, 0.7, C.wire, q[0], q[1] + 0.55, q[2]); at(still, 1.4, 5, 1.4, i ? C.gold : C.lan, q[0], q[1] - 0.48, q[2]); });
+    }
+    function put(list, sky, lit) { var m = critterMesh(boxGeo(list, true)); m.userData.kit = 0; m.userData.fest = 1; m.userData.u.uL.value.set(sky, lit); fishScene.add(m); return m; }
+    glw.deco = put(still, 0.78, 0.45); glw.bulbs = [put(lamp[0], 1, 1), put(lamp[1], 1, 1)]; if (star.length) put(star, 1, 1);
+  }
+  function wearHat(mesh, x, y, z) { // 圣诞那几天，螺和一只虾戴小红帽；和它身上的光一起变
+    hatGeo = hatGeo || boxGeo([[5, 1.4, 5, C0.white, 0, 0, 0], [4, 2, 4, C0.red, 0, 1.6, 0], [2.6, 2, 2.6, C0.red, -0.4, 3.5, 0], [1.7, 1.7, 1.7, C0.white, -0.9, 5, 0]], true);
+    var m = new THREE.Mesh(hatGeo, mesh.material); m.frustumCulled = false; m.userData.kit = 1; m.position.set(x * PX, y * PX, z * PX); mesh.add(m); mesh.userData.hat = m;
+  }
+  function updateFest(dt) {
+    if (!glw) return; var i, on = glw.fest === 'xmas';
+    if (glw.bulbs) { blinkT += dt; for (i = 0; i < 2; i++) { var k = 0.5 + 0.5 * Math.sin(blinkT * 2.2 + i * PI), v = glw.bulbs[i].userData.u.uL.value; v.set(0.55 + 0.45 * k, 0.5 + 0.5 * k); } }
+    if (on) { for (i = 0; i < snow.length; i++) { var s = snow[i]; s.ph += dt; s.y -= s.v * dt; s.x += (0.14 * Math.sin(s.ph * 0.9) + gustK * 0.7) * dt; if (s.y < groundY(s.x, s.z)) { s.y = 8.4; s.x = rand(-1, 1) * halfWAt(s.z); } }
+      for (i = 0; i < snails.length; i++) if (snails[i].mesh && !snails[i].mesh.userData.hat && snails[i].at !== 'sand') wearHat(snails[i].mesh, -0.6, 7.6, 0); if (shrimps[0] && shrimps[0].mesh && !shrimps[0].mesh.userData.hat) wearHat(shrimps[0].mesh, 3.4, 2.4, 0); }
+  }
+
+  /* ---------- 焰火、撒金粉 ---------- */
+  function burst(x, y, z, c, n, v) { for (var i = 0; i < n; i++) { var w = Math.random() * 2 * PI, u = Math.random() * 2 - 1, r = Math.sqrt(1 - u * u), k = v * rand(0.8, 1.1); puffs.push({ x: x, y: y, z: z, vx: Math.cos(w) * r * k, vy: u * k + 0.25, vz: Math.sin(w) * r * k * 0.6, t: 0, life: rand(1.3, 2.4), c: c === 0 ? 16 + i % 4 : c, slow: 1 }); } }
+  function fireworks(E, shots, sec) { // 沙里窜上来一点亮，到高处炸开
+    var q = []; for (var i = 0; i < shots; i++) q.push({ at: 0.2 + i * sec / shots + rand(0, 0.3), x: rand(-0.75, 0.75) * halfWAt(-1.6), y: rand(5.0, 7.2), z: rand(-2.4, -1.0), c: i % 4 === 3 ? 0 : 16 + i % 4, t: -1 });
+    E.run = function (dt) { q.forEach(function (s) { if (E.t < s.at || s.t > 1) return; if (s.t < 0) { s.t = 0; s.y0 = groundY(s.x, s.z) + 0.2; } s.t += dt / 0.8; if (s.t > 1) { burst(s.x, s.y, s.z, s.c, 44, 3); nearest(s.x, s.y, s.z, 4, function (a) { return a.way !== 'bottom' && Math.hypot(a.x - s.x, a.y - s.y) < 2; }).forEach(function (a) { dartOff(a, s.x, s.y, s.z, 1.6); }); } else puffs.push({ x: s.x + 0.05 * Math.sin(s.t * 30), y: lerp(s.y0, s.y, 1 - Math.pow(1 - s.t, 2)), z: s.z, vx: 0, vy: -0.3, vz: 0, t: 0, life: 0.35, c: 16 }); }); }; return sec + 3;
+  }
+  function toGlass(max, sec) { // 鱼都凑到跟前看你，高低错开
+    var l = shuffled(free(function (a) { return a.way !== 'bottom'; })).slice(0, max), n = l.length, q = Math.random(); if (n < 2) return 0;
+    l.sort(function (p, q) { return p.x - q.x; }).forEach(function (a, i) { var z = 1.7 - a.L * 0.25 - rand(0, 0.7), x = ((i + 0.5) / n * 2 - 1) * edgeX(a, z) * 0.85, y = 2.6 + 4 * ((q + i * 0.618) % 1), wait = rand(0, 0.9); act(a, sec, function (a, dt) { var D = a.dir; D.t += dt; a.znT = 2.2; if (D.t < wait) return; if (D.k === 0) { if (swim(a, x, y, z, a.sail ? 1.5 : 2.2) < 0.4 || D.t > 5) { D.k = 1; D.t = wait; } return; } stay(a, -PI / 2 + 0.7 * Math.sin(D.t * 1.3 + a.seed)); a.rollT = 0.18 * Math.sin(D.t * 2); a.quiver = Math.sin(D.t * 2.4 + a.seed) > 0.6 ? 0.8 : 0; if (D.k === 1 && D.t > 1 + wait) { D.k = 2; spit(a, 2); } }); }); return sec;
+  }
+
+  /* ---------- 做完一件事：4 种小庆祝轮着来；隔了 5 小时以上回来：鱼凑过来迎你 ---------- */
+  var CHEER = {
+    c_fire: function (E) { return fireworks(E, 7, 4.5); },
+    c_chest: function (E) { // 宝箱掀开，金粉和泡泡一起喷出来
+      var c = LAY.chest; E.run = function (dt) { lidTo = E.t < 5.4 ? 1 : 0; E.b = (E.b || 0) - dt; if (E.t > 0.4 && E.t < 5 && E.b <= 0) { E.b = 0.035; if (Math.random() < 0.45) freeBubble(c[0] + rand(-0.25, 0.25), c[1] + 0.62, c[2] + rand(-0.1, 0.3), rand(0.03, 0.07), 0.03); puffs.push({ x: c[0] + rand(-0.25, 0.25), y: c[1] + 0.65, z: c[2] + 0.2, vx: rand(-1.7, 1.2), vy: rand(2.4, 5.4), vz: rand(-0.1, 0.8), t: 0, life: rand(1.4, 2.6), c: 16, slow: 1 }); } }; E.end = function () { lidTo = 0; }; crowd(nearest(c[0], c[1] + 2, c[2] + 1.4, 6, function (a) { return a.way !== 'bottom'; }), 6, function () { return [c[0] - 0.3, c[1] + 2.4, c[2] + 1.4]; }, 1.2, 2.2); return 7;
+    },
+    c_ring: function (E) { // 鱼群转圈，圈中间一串大泡泡往上冒
+      var s = STORY.ring(); if (!s) return CHEER.c_fire(E); E.run = function (dt) { E.b = (E.b || 0) - dt; if (E.b <= 0 && E.t < 8) { E.b = 0.10; freeBubble(rand(-0.9, 0.9), groundY(0, -1.6) + 0.1, -1.7 + rand(-0.4, 0.4), rand(0.03, 0.075), 0.03); if (Math.random() < 0.4) burst(rand(-1.2, 1.2), rand(4, 6.4), -1.7, 0, 3, 0.7); } }; return 9;
+    },
+    c_glass: function (E) { var s = toGlass(9, 6.5); if (!s) return CHEER.c_fire(E); E.run = function () { if (E.t > 2.2 && !E.f) { E.f = 1; burst(-1.6, 6.4, -1.6, 0, 26, 2); burst(1.6, 6.6, -1.6, 0, 26, 2); } }; return s + 1; }
+  };
+  var greet = function () { return toGlass(12, 9); };
+  function readRecords(nowR) { // 每 2 秒看一眼时间记录：刚做完一件（1 分钟以上，不算睡觉）就给名字
+    if (!EMBED || nowR - records.at < 2000 && records.raw !== null) return false; records.at = nowR; var raw = ''; try { raw = window.localStorage.getItem('tt.v1') || ''; } catch (e) {} if (raw === records.raw) return false; var first = records.raw === null; records.raw = raw;
+    var o = {}, last = null, now = Date.now(); try { o = JSON.parse(raw) || {}; } catch (e) {} for (var k in o.days || {}) (o.days[k] && Array.isArray(o.days[k].e) ? o.days[k].e : []).forEach(function (e) { if (e && e.k !== 'sleep' && e.e > e.s + 60000 && e.e <= now + 60000 && (!last || e.e > last.e)) last = e; });
+    var id = last ? String(last.id) : '', isNew = id !== records.id && last && now - last.e < (first ? 40000 : 180000); records.id = id; return isNew;
+  }
+
+  /* ---------- 节日里的小故事和很少见的客人 ---------- */
+  var FESTIVE = {
+    gift: function (E) { // 礼物系着气泡慢慢沉下来，鱼围过来，啪地打开
+      var x = rand(-1.3, 1.3), v = visitor('gift', 0, function (P2) { var C = C0; return { a: P2([[11, 9, 11, C.red, 0, 0, 0], [11.4, 9.2, 2, C.gold, 0, 0, 0], [2, 9.2, 11.4, C.gold, 0, 0, 0]]), b: P2([[11.8, 2.4, 11.8, C.red, 0, 0, 0], [12, 2.5, 2, C.gold, 0, 0, 0], [2, 2.5, 12, C.gold, 0, 0, 0], [6, 2, 2, C.gold, 0, 2, 0], [2, 2, 6, C.gold, 0, 2, 0]], 0, 5.4, 0) }; }); v.x = x; v.y = 9.2; v.z = -0.9; v.glow = 0.6; crowd(nearest(x, 6, -0.9, 6, function (a) { return a.way !== 'bottom'; }), 11, function () { return VIS === v ? [v.x, Math.min(v.y, 5.3) + 0.2, v.z] : null; }, 0.85, 1.8);
+      E.run = function (dt) { var t = E.t; if (t < 7) { v.y = Math.max(3.6, v.y - dt * 0.95); v.x = x + 0.25 * Math.sin(t * 1.1); v.yaw = t * 0.5; v.pitch = 0.12 * Math.sin(t * 1.7); if (Math.random() < dt * 9) freeBubble(v.x + rand(-0.3, 0.3), v.y + 0.4, v.z, rand(0.02, 0.05)); } else { if (!E.f) { E.f = 1; for (var i = 0; i < 4; i++) burst(v.x, v.y + 0.3, v.z, 16 + i, 16, 2.4); for (i = 0; i < 16; i++) freeBubble(v.x + rand(-0.3, 0.3), v.y + 0.3, v.z, rand(0.03, 0.07)); } v.p.b.position.y += dt * 1.6; v.p.b.rotation.z += dt * 2.4; v.fade = clamp((10 - t) / 2, 0, 1); } if (t > 10) return false; }; return 11;
+    },
+    sled: function (E) { var n = GUEST.turtle(E, true); VIS.glow = 0.45; return n; }, // 小乌龟戴着红帽拉雪橇
+    firework: function (E) { return fireworks(E, 12, 10); }
+  };
+  var SEASON = { xmas: ['sled', 'gift'], newyear: ['firework'], spring: ['firework'], moon: ['firework'] };
+  var LUCKY = {
+    dolphin: function (E) { // 粉河豚，亚马逊河里真有：游进来，侧个身，吐一圈泡
+      var C = C0, v = visitor('dolphin', 1.25, function (P2) {
+        var b = P2([[18, 10, 10, C.dolp, 0, 0, 0], [16, 2, 8, C.dolp2, 0, -5.4, 0], [10, 1.6, 4, C.dolp3, -3, 5.6, 0], [5, 1.4, 2, C.dolp3, -3, 7, 0]]), h = P2([[9, 9, 9, C.dolp, 4, .4, 0], [6, 4, 7, C.dolp, 6, 5, 0], [10, 1.8, 3, C.dolp, 13, -1.4, 0], [9, 1.6, 2.6, C.dolp2, 12.6, -3, 0], [1.4, 1.6, 9.6, C.black, 6.4, 1.2, 0]], 9, 0, 0), t1 = P2([[10, 7.4, 7.4, C.dolp, -4, 0, 0], [9, 1.4, 5.6, C.dolp2, -4, -4, 0]], -9, 0, 0), t2 = P2([[9, 4.4, 4.4, C.dolp, -4, 0, 0]], -8, 0, 0, t1), t3 = P2([[5, 1.6, 8, C.dolp3, -2, 0, 0], [4, 1.4, 15, C.dolp3, -4.6, 0, 0]], -8, 0, 0, t2);
+        return { h: h, t: [t1, t2, t3], f: [1, -1].map(function (s) { return P2([[6, 1.6, 9, C.dolp3, -1, 0, s * 4.5]], 5, -3, s * 4.6); }), b: b }; });
+      var s = Math.random() < 0.5 ? 1 : -1, z = 0.1, e = halfWAt(z) + 2.2; v.glow = 0.4; v.x = -s * e; v.z = z; v.y = 5.2; v.yaw = s > 0 ? 0 : PI; follow(4, 9);
+      E.run = function (dt) { var t = E.t, w = t * 4.2, roll = clamp((t - 5.2) / 2.4, 0, 1); v.x += s * dt * (1.15 + 0.2 * Math.sin(w)); v.y = 4.9 + 0.75 * Math.sin(t * 0.8); v.pitch = 0.32 * Math.cos(t * 0.8) * 0.75; v.yaw = (s > 0 ? 0 : PI) - s * 0.2; v.roll = 0.22 + 0.5 * Math.sin(PI * roll); v.p.t.forEach(function (m, i) { m.rotation.z = 0.24 * Math.sin(w - 0.8 * i - 0.6); }); v.p.h.rotation.z = 0.10 * Math.sin(w + 1); v.p.f.forEach(function (m, i) { m.rotation.x = (i ? -1 : 1) * (0.45 + 0.25 * Math.sin(t * 2)); }); if (t > 7 && !E.b) { E.b = 1; for (var i = 0; i < 18; i++) freeBubble(v.x + s * 1.5 + 0.45 * Math.cos(i * 0.349), v.y + 0.45 * Math.sin(i * 0.349), v.z + 0.2, 0.05); } if (t > 5 && Math.abs(v.x) > e && v.x * s > 0) return false; }; return 26;
+    },
+    arowana: function (E) { // 金龙鱼：长长一条，鳞片发亮，贴着上层慢慢巡过去，尾巴甩出金粉
+      var C = C0, v = visitor('arowana', 1.4, function (P2) { function sc(n, w, h) { var o = []; for (var i = 0; i < n; i++) [2.4, -1.2].forEach(function (y, j) { [1, -1].forEach(function (s) { o.push([w * 0.7, 2.2, .5, j ? C.aro3 : C.aro2, -i * w - w * 0.4, y * h / 10, s * 3.1]); }); }); return o; }
+        var a = P2([[16, 11, 6, C.aro, 0, 0, 0], [14, 2, 5, C.aro3, 0, -5.6, 0]].concat(sc(4, 4, 11).map(function (q) { q[4] += 8; return q; }))), h = P2([[8, 9, 5.6, C.aro2, 3.6, 0, 0], [5, 5, 5, C.aro, 9, -.4, 0], [5, 1.6, 4.6, C.aro3, 9.4, -3.4, 0], [1.8, 2, 6, C.white, 6.6, 1.6, 0], [1, 1.2, 6.2, C.black, 6.8, 1.6, 0], [6, .7, .7, C.aro2, 13.4, -3, 1.4], [6, .7, .7, C.aro2, 13.4, -3, -1.4]], 8, 0, 0), t1 = P2([[13, 9.6, 5, C.aro, -6, 0, 0], [13, 4, 1.4, C.arof, -6, -6.4, 0]].concat(sc(3, 4, 9.6).map(function (q) { q[6] *= .86; return q; })), -8, 0, 0), t2 = P2([[11, 7, 4, C.aro2, -5, 0, 0], [10, 4, 1.2, C.arof, -5, 5, 0], [10, 4, 1.2, C.arof, -5, -5, 0]], -12, 0, 0, t1), t3 = P2([[6, 9, 1.4, C.arof, -3, 0, 0], [3, 12, 1.2, C.arof, -6, 0, 0]], -10, 0, 0, t2);
+        return { h: h, t: [t1, t2, t3], f: [1, -1].map(function (s) { return P2([[9, 1.2, 4, C.arof, -4, 0, s * 2]], 6, -4, s * 3); }), a: a }; });
+      var s = Math.random() < 0.5 ? 1 : -1, z = 0, e = halfWAt(z) + 2.6; v.glow = 0.5; v.x = -s * e; v.z = z; v.y = 6; v.yaw = s > 0 ? 0 : PI; follow(3, 9);
+      E.run = function (dt) { var t = E.t, w = t * 3; v.x += s * dt * 1.0; v.y = 5.9 - 0.9 * Math.sin(t * 0.4) + 0.05 * Math.sin(w); v.yaw = (s > 0 ? 0 : PI) - s * 0.12 + 0.10 * Math.sin(w); v.pitch = -0.10 * Math.cos(t * 0.4); v.roll = 0.10; v.p.t.forEach(function (m, i) { m.rotation.y = 0.30 * Math.sin(w - 0.9 * i - 0.7); }); v.p.h.rotation.y = -0.10 * Math.sin(w); v.p.f.forEach(function (m, i) { m.rotation.x = (i ? -1 : 1) * (0.5 + 0.3 * Math.sin(t * 1.7)); m.rotation.y = (i ? 1 : -1) * 0.3; }); if (Math.random() < dt * 7) puffs.push({ x: v.x - s * rand(1.6, 2.8), y: v.y + rand(-0.4, 0.4), z: v.z, vx: 0, vy: 0.05, vz: 0, t: 0, life: rand(1.2, 2.4), c: 16, slow: 1 }); if (t > 5 && Math.abs(v.x) > e && v.x * s > 0) return false; }; return 26;
+    }
+  };
+  function luckyNow() { // 平时 25 次访客里碰上 1 次；每周有一天 3 次里碰上 1 次，哪天由日期算出来
+    var n = Math.floor((Date.now() - 5 * 3600000) / 86400000), wk = Math.floor(n / 7), d = kRng(wk * 131 + 7)() * 7 | 0; return Math.random() < (n % 7 === d ? 0.33 : 0.04);
   }
 
   /* =====================================================================
@@ -8413,14 +8788,16 @@ return { TILES, order, atlas, uvOf, near, rng, G, tex };
   var tV1 = null, tV2 = null, tV3 = null, tM = null;
 
   /* ---------- 小颗粒：都是朝着人的像素小片 ---------- */
-  // 每格 16×16 像素：0-3 气泡（5、4、3、2 像素），4 5 鱼食，6 浮尘，7 水珠，8-10 点缸的一圈，11 注水的水柱
-  var SPR_N = 260, SPR_VS = 'attribute vec4 iP; attribute vec2 iC; varying vec2 vU; varying float vA, vD; uniform vec3 uR, uUp; void main(){ vU = vec2((iC.x + uv.x) / 12.0, uv.y); vA = iC.y; vec4 m = viewMatrix * vec4(iP.xyz + (uR * position.x + uUp * position.y) * iP.w, 1.0); vD = length(m.xyz); gl_Position = projectionMatrix * m; }';
-  var SPR_FS = 'varying vec2 vU; varying float vA, vD; uniform sampler2D uMap; void main(){ vec4 t = texture2D(uMap, vU); if (t.a < 0.1) discard; gl_FragColor = vec4(foggy(t.rgb * lum(vec2(0.95, 0.12), 1.0), vD), t.a * vA); }';
+  // 每格 16×16 像素：0-3 气泡（5、4、3、2 像素），4 5 鱼食，6 浮尘，7 水珠，8-10 点缸的一圈，12 扬起的沙，13 碎叶，14 红虫，15 荧光，11 雪，16-19 金、红、粉、绿的亮点（15 起自己发光）
+  var SPR_N = 460, SPR_VS = 'attribute vec4 iP; attribute vec2 iC; varying vec2 vU; varying float vA, vD; uniform vec3 uR, uUp; void main(){ float c = iC.x, s = abs(c - 9.0) < 1.5 ? 1.0 : c < 0.5 ? 0.375 : c == 3.0 || c == 6.0 || c == 7.0 || c == 11.0 || c > 12.5 ? 0.125 : 0.25; vU = vec2((c + 0.5 + (uv.x - 0.5) * s) / 32.0, 0.5 + (uv.y - 0.5) * s); vA = iC.y; vec4 m = viewMatrix * vec4(iP.xyz + (uR * position.x + uUp * position.y) * iP.w * s, 1.0); vD = length(m.xyz); gl_Position = projectionMatrix * m; }';
+  var SPR_FS = 'varying vec2 vU; varying float vA, vD; uniform sampler2D uMap; void main(){ vec4 t = texture2D(uMap, vU); if (t.a < 0.1) discard; gl_FragColor = vec4(foggy(t.rgb * (vU.x > 0.46875 ? vec3(1.0) : lum(vec2(0.95, 0.12), 1.0)), vD), t.a * vA); }';
+  // 颗粒只画图案占的那一小块（着色器里的 s：图案宽 ÷ 16），空白处不画，省显卡
   function spriteTex() {
-    var cv = document.createElement('canvas'), c = cv.getContext('2d'); cv.width = 192; cv.height = 16; function px(i, x, y, col) { c.fillStyle = col; c.fillRect(i * 16 + x, y, 1, 1); }
+    var cv = document.createElement('canvas'), c = cv.getContext('2d'); cv.width = 512; cv.height = 16; function px(i, x, y, col) { c.fillStyle = col; c.fillRect(i * 16 + x, y, 1, 1); }
     function ring(i, n) { var o = 8 - Math.ceil(n / 2); for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) { var e = x === 0 || y === 0 || x === n - 1 || y === n - 1, k = (x === 0 || x === n - 1) && (y === 0 || y === n - 1); if (n < 3 || e && !(k && n > 3) || n > 3 && x === 1 && y === 1) px(i, o + x, o + y, y === 0 || x === 0 ? '#eafcff' : '#c4eef7'); } }
     ring(0, 5); ring(1, 4); ring(2, 3); ring(3, 2); [['#c0602c', '#8a441c'], ['#e0a040', '#a86a2a']].forEach(function (k, i) { for (var q = 0; q < 9; q++) px(4 + i, 7 + q % 3, 7 + (q / 3 | 0), k[q < 3 || q === 3 ? 0 : 1]); }); px(6, 7, 7, '#d8f0ee'); px(7, 7, 7, '#ffffff'); px(7, 7, 8, '#bfeef8');
-    [3, 5, 7].forEach(function (r, i) { for (var y = 0; y < 16; y++) for (var x = 0; x < 16; x++) { var d = Math.hypot(x - 7.5, y - 7.5); if (Math.abs(d - r) < .55) px(8 + i, x, y, '#e8fbff'); } }); return BT.near(new THREE.CanvasTexture(cv));
+    [3, 5, 7].forEach(function (r, i) { for (var y = 0; y < 16; y++) for (var x = 0; x < 16; x++) { var d = Math.hypot(x - 7.5, y - 7.5); if (Math.abs(d - r) < .55) px(8 + i, x, y, '#e8fbff'); } });
+    [[7, 6, 0], [8, 6, 1], [6, 7, 1], [7, 7, 0], [8, 7, 0], [9, 7, 2], [6, 8, 2], [7, 8, 1], [8, 8, 0], [7, 9, 2]].forEach(function (p) { px(12, p[0], p[1], ['#f3e6bd', '#dfcd98', '#c9b57e'][p[2]]); }); [[7, 7], [8, 7], [8, 8]].forEach(function (p, i) { px(13, p[0], p[1], i ? '#5a9a3e' : '#8fd04e'); }); [[7, 7], [8, 7], [7, 8], [8, 8]].forEach(function (p, i) { px(14, p[0], p[1], i < 2 ? '#f0504a' : '#b3262c'); px(15, p[0], p[1], i < 2 ? '#c8fbff' : '#6fe6f5'); [['#fff3b0', '#ffc93a'], ['#ffb0a0', '#ff4a3a'], ['#ffd6ec', '#ff7ab8'], ['#d6ffd0', '#5fe07a']].forEach(function (c, j) { px(16 + j, p[0], p[1], c[i < 2 ? 0 : 1]); }); px(11, p[0], p[1], i < 3 ? '#ffffff' : '#dcecf6'); }); return BT.near(new THREE.CanvasTexture(cv));
   }
   function buildSprites3() {
     var g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(1, 1); g.setIndex(q.index); g.setAttribute('position', q.attributes.position); g.setAttribute('uv', q.attributes.uv); var a = new THREE.InstancedBufferAttribute(new Float32Array(SPR_N * 4), 4), b = new THREE.InstancedBufferAttribute(new Float32Array(SPR_N * 2), 2); a.setUsage(THREE.DynamicDrawUsage); b.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iP', a); g.setAttribute('iC', b); g.instanceCount = 0;
@@ -8429,11 +8806,15 @@ return { TILES, order, atlas, uvOf, near, rng, G, tex };
   function fillSprites() {
     var S = glw.spr, A = S.a.array, B = S.b.array, n = 0, i; function put(x, y, z, c, a, k) { if (n >= SPR_N) return; A[n * 4] = x; A[n * 4 + 1] = y; A[n * 4 + 2] = z; A[n * 4 + 3] = k || 1; B[n * 2] = c; B[n * 2 + 1] = a; n++; }
     function bub(r, i) { return i % 3 ? 3 : r > 0.036 ? 0 : 1; } // 三个里一个大圈，其余是小点，冒得多时也不糊成一团
-    for (i = 0; i < motes.length; i++) { var m = motes[i]; put(m.x, m.y, m.z, 6, 0.30 * (0.5 + 0.5 * Math.sin(m.ph * 0.9))); }
+    for (i = 0; i < motes.length; i++) { var m = motes[i]; if (glowT > 0) put(m.x, m.y, m.z, 15, Math.min(1, glowT / 3, (14 - glowT) / 3) * Math.pow(0.5 + 0.5 * Math.sin(m.ph * 1.6), 2)); else put(m.x, m.y, m.z, 6, 0.30 * (0.5 + 0.5 * Math.sin(m.ph * 0.9))); }
+    for (i = 0; i < snow.length; i++) { var w = snow[i]; put(w.x, w.y, w.z, 11, 0.9); }
     for (i = 0; i < foam.length; i++) { var f = foam[i]; put(f.x, f.y, f.z, bub(f.r, i), Math.min(1, f.t)); }
     for (i = 0; i < bubbles.length; i++) { var b = bubbles[i]; if (b.on) put(b.x, b.y, b.z, bub(b.r, i), 1); }
     for (i = 0; i < pellets.length; i++) { var p = pellets[i]; if (p.on) put(p.x, p.y, p.z, 4 + (p.c ? 1 : 0), 1); }
     for (i = 0; i < drops.length; i++) { var d = drops[i]; if (d.on) put(d.x, d.y, d.z, 7, 1); }
+    for (i = 0; i < puffs.length; i++) { var u = puffs[i]; put(u.x, u.y, u.z, u.c, Math.min(1, (u.life - u.t) * 2, u.c === 15 ? u.t * 2 : 1)); }
+    if (worm) for (i = 0; i < 9; i++) { var q = (i / 8 - 0.5) * worm.len * (worm.k === 2 ? 1 + worm.t * 5 * (Math.abs(i - 4) / 4) : 1); if (worm.k < 2 || i !== 4) put(worm.x + q, worm.y + (worm.k === 1 ? 0.025 : 0.07) * Math.sin(i * 1.3 + worm.t * 9), worm.z + 0.03, 14, worm.k === 2 ? 1 - worm.t : 1); }
+    if (crumb) put(crumb.x + Math.cos(crumb.yaw) * 0.12, crumb.y + 0.32, crumb.z + 0.05, 5, 1, 1.5);
     for (i = 0; i < rings.length; i++) { var r = rings[i], k = r.t / 0.7; put(r.x, r.y, r.z, 8 + Math.min(2, Math.floor(k * 3)), 1 - k * k, 1.6); }
     S.m.geometry.instanceCount = n; S.a.needsUpdate = true; S.b.needsUpdate = true;
   }
@@ -8461,19 +8842,25 @@ return { TILES, order, atlas, uvOf, near, rng, G, tex };
   var CLK_FS = 'varying vec2 vU; varying float vD; uniform sampler2D uMap; void main(){ vec4 t = texture2D(uMap, vU); if (t.a < 0.5) discard; float l = max(0.42, uSky.g); gl_FragColor = vec4(mix(t.rgb * l, bg(), 0.10), 1.0); }';
 
   /* ---------- 搭起来 ---------- */
-  function disposeWorld() { if (!glw) return; fishScene.traverse(function (o) { if (!o.isMesh || o.userData.kit) return; o.geometry.dispose(); var u = o.material.uniforms; if (u.uMap && u.uMap.value !== BT.tex && u.uMap.value !== clkTex) u.uMap.value.dispose(); o.material.dispose(); }); shrimps.concat(snails).forEach(function (s) { s.mesh = null; }); molt = null; glw = null; fishScene = null; }
+  function disposeWorld() { if (!glw) return; fishScene.traverse(function (o) { if (!o.isMesh || o.userData.kit) return; o.geometry.dispose(); var u = o.material.uniforms; if (u.uMap && u.uMap.value !== BT.tex && u.uMap.value !== clkTex && u.uMap.value !== critTex) u.uMap.value.dispose(); o.material.dispose(); }); dropVisitor(); if (play.now && CHEER[play.now.id]) play.cheer = perfNow() + 400; play.now = null; worm = crumb = null; lidTo = gustTo = 0; shrimps.concat(snails).forEach(function (s) { s.mesh = null; s.dir = null; }); molt = null; glw = null; fishScene = null; }
   // 每个点画 2 倍（和 HK 点头的样张一样；第四版在手机上跑过这么大的画面）；机器慢时先减到 1.5 倍、再减到 1 倍
   function pickDpr() { var d = Math.min(3, window.devicePixelRatio || 1); if (Q.px) return +Q.px; if (EMBED) return Math.min(d, [2, 1.5, 1][Math.min(2, embedSlow)]); return S.perf === 'low' ? Math.min(d, 1.25) : (S.perf === 'high' ? d : Math.min(d, 2)); }
   function sceneOpts() { var un = isMilestoneUnlocked; return { seed: scene.seed, redStem: un('red_stem_plant'), moss: un('hardscape_moss'), fern: un('java_fern'), stone66: un('day66_stone') && !!sim.day66Date, lilies: un('floating_leaves'), wood2: un('year_cardinal'), grow: getPlantGrowK() }; }
+  function buildLid() { // 宝箱盖：绕后沿掀开
+    var G = entGeo(), F = BT.uvOf('chestF'), D = BT.uvOf('chestS'), T = BT.uvOf('chestT'); function uv(U, y0, y1) { return [[0, y1], [14, y1], [14, y0], [0, y0]].map(function (p) { return [U[0] + p[0] / 16 * U[2], U[1] + (1 - p[1] / 16) * U[3]]; }); }
+    G.quad([[-7, 0, 14], [7, 0, 14], [7, 5, 14], [-7, 5, 14]], uv(F, 0, 5), 0.8); G.quad([[7, 0, 14], [7, 0, 0], [7, 5, 0], [7, 5, 14]], uv(D, 0, 5), 0.6); G.quad([[-7, 0, 0], [-7, 0, 14], [-7, 5, 14], [-7, 5, 0]], uv(D, 0, 5), 0.6); G.quad([[-7, 5, 14], [7, 5, 14], [7, 5, 0], [-7, 5, 0]], uv(T, 0, 14), 1); G.quad([[-7, 0, 14], [7, 0, 14], [7, 0, 0], [-7, 0, 0]], uv(T, 0, 14), 0.5);
+    var c = LAY.chest, m = glw.lid = new THREE.Mesh(G.done(), entMat(BT.tex)); m.frustumCulled = false; m.position.set(c[0], c[1] + 9 / 16, c[2] - 7 / 16); fishScene.add(m); litAt(m.material.uniforms, c[0], c[1] + 0.5, c[2] + 0.9, 1);
+  }
   var worldKey = '';
-  function worldSig() { return JSON.stringify(sceneOpts()) + (sim.day66Date || '') + V.w + 'x' + V.h + pickDpr(); }
+  function worldSig() { return JSON.stringify(sceneOpts()) + (sim.day66Date || '') + V.w + 'x' + V.h + pickDpr() + festNow(); }
   function buildWorld() {
     if (!R3) return; var old = actors.slice(), had = !!glw; if (had) old.forEach(function (a) { fishScene.remove(a.mesh); }); disposeWorld();
     setView(W, H, EMBED, pickDpr()); R3.setPixelRatio(1); R3.setSize(V.iw, V.ih, false); glCanvas.style.width = W + 'px'; glCanvas.style.height = H + 'px'; setCamera(cam3); GU.uH2.value = V.ih;
     fishScene = new THREE.Scene(); buildLayout(sceneOpts()); glw = {}; glw.blocks = buildBlocks(); glw.blocks.renderOrder = 1; fishScene.add(glw.blocks); var p = buildPlants(); glw.plants = p.all; glw.plants.renderOrder = 2; fishScene.add(p.all); glw.bloom = p.bloom; if (p.bloom) { p.bloom.renderOrder = 2; fishScene.add(p.bloom); }
     glw.water = buildWater(fishScene); glw.water.surf.renderOrder = 3; glw.spr = buildSprites3(); fishScene.add(glw.spr.m); if (LAY.stone) fishScene.add(signMesh(sim.day66Date.slice(5).replace('-', '.')));
     var pg = new THREE.PlaneGeometry(10 / 16, 2.6); pg.translate(0, -1.3, 0); glw.pour = new THREE.Mesh(pg, kMat(POUR_VS, POUR_FS, { uMap: { value: waterTex() }, uK: { value: 0 } }, { side: THREE.DoubleSide })); glw.pour.frustumCulled = false; glw.pour.visible = false; glw.pour.position.set(LAY.pour[0], SURF0, LAY.pour[1]); fishScene.add(glw.pour);
-    var G = entGeo(); function u(x, y) { return [(BT.order.indexOf('leafy') % 8 * 16 + x) / 128, 1 - ((BT.order.indexOf('leafy') / 8 | 0) * 16 + y) / BT.atlas.height]; } G.quad([[-6, 0, 2], [6, 0, 2], [6, 0, -2], [-6, 0, -2]], [u(2, 9), u(14, 9), u(14, 6), u(2, 6)], 1); glw.leaf = new THREE.Mesh(G.done(), entMat(BT.tex)); glw.leaf.frustumCulled = false; glw.leaf.visible = false; fishScene.add(glw.leaf);
+    glw.leaf = critterMesh(boxGeo([[14, .8, 1, C0.leaf2, 0, .1, 0], [10, .6, 5, C0.leaf, -.5, 0, 0], [6, .6, 7, C0.leaf, -1, 0, 0], [13, .6, 3, C0.leaf, 0, 0, 0], [4, .6, .8, C0.leaf2, -9, 0, 0]], true)); glw.leaf.visible = false; fishScene.add(glw.leaf);
+    buildLid(); buildFest();
     if (!EMBED) { glw.clock = new THREE.Mesh(new THREE.PlaneGeometry(CLK_W / 32, CLK_H / 32), kMat(POUR_VS, CLK_FS, { uMap: { value: clkTex } })); var zc = -12; glw.clock.position.set(-1.3, 7.2, zc); glw.clock.scale.setScalar(1.3); // 正好在左右两丛高草中间的空水里
       glw.clock.quaternion.copy(cam3.quaternion); glw.clock.renderOrder = 4; fishScene.add(glw.clock); }
     glw.duckN = ''; clkSig = ''; clockBox = null; placeCritters(); worldKey = worldSig(); updateScenePublic();
@@ -8506,9 +8893,9 @@ return { TILES, order, atlas, uvOf, near, rng, G, tex };
     if (isFastLowDraw && nowR - vLastFastRenderMs < 400) return; vLastFastRenderMs = nowR;
     glT += Math.min(0.1, dt); GU.uT.value = glT % 5000; GU.uSurf.value = surfY(); GU.uSway.value = 1 + currentStrength * 0.5; applyLight(); updateSceneProps(dt, nowR); drawClock(now);
     if (glw.bloom) glw.bloom.visible = !!sim.activeEvents.plant_bloom || LAY.o.grow > 1.02; syncDuckweed(); var fk = wcState.flowIntensity; glw.pour.visible = fk > 0.02; if (glw.pour.visible) { glw.pour.position.y = surfY() + .02; glw.pour.quaternion.set(0, Math.sin(.08), 0, Math.cos(.08)); glw.pour.material.uniforms.uK.value = Math.min(1, fk); }
-    var fl = fallLeaf; glw.leaf.visible = !!fl; if (fl) { glw.leaf.position.set(fl.x, fl.y, fl.z); glw.leaf.rotation.set(0.35 * Math.sin(fl.t * 2.2), fl.a, 0.30 * Math.cos(fl.t * 1.1)); }
+    var fl = fallLeaf; glw.leaf.visible = !!fl; if (fl) { litAt(glw.leaf.userData.u, fl.x, fl.y, fl.z, 1); glw.leaf.position.set(fl.x, fl.y, fl.z); glw.leaf.rotation.set(0.35 * Math.sin(fl.t * 2.2), fl.a, 0.30 * Math.cos(fl.t * 1.1)); }
     var wt = glw.water; wt.surf.material.uniforms.uRipN.value = wt.rip.some(function (r) { return r.z >= 0; }) ? 1 : 0;
-    poseFish(dt); fillSprites(); R3.render(fishScene, cam3);
+    glw.lid.rotation.x = -1.25 * lidK; GU.uGust.value = gustK; poseFish(dt); fillSprites(); R3.render(fishScene, cam3);
   }
   // 某一点的光：天光、灯光各一份，慢慢跟上，游过灯边会亮起来
   function litAt(o, x, y, z, k) { var l = BW3.lightAt(Math.floor(x), Math.floor(y), Math.floor(z)), m = BW3.lv(l[0], l[1]), v = o.uL.value; if (l[0] === 0 && l[1] === 0) return; v.x += (m[0] - v.x) * k; v.y += (m[1] - v.y) * k; }
