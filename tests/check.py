@@ -114,6 +114,7 @@ with sync_playwright() as p:
     drag(pg,'精力',4,6,'#just')
     pg.click('#just .just-edit'); pg.wait_for_timeout(400); open_more(pg)
     ok(pg.input_value('#f-note')=='先记一笔','note carried into edit'); pg.fill('#f-note','第 7 讲'); pg.click('#overlay .btn.primary'); pg.wait_for_timeout(350)
+    ok('en' not in entries(pg)[0] and pg.inner_text('#just-ok')=='保存','(3.7) a draft until 保存 is tapped',entries(pg)[0]); pg.click('#just-ok'); pg.wait_for_timeout(200)
     e=entries(pg); ok(len(e)==2 and e[0].get('en0')==4 and e[0].get('en')==6 and e[0].get('hp0')==9 and e[0].get('hp')==3 and e[0].get('n')=='第 7 讲','saved span',e)
     ok(raw(pg)['v']==4,'stored as v4')
     # the next item ends this one → just card again, leave empty
@@ -796,7 +797,7 @@ with sync_playwright() as p:
     ok(rv(pg,'起床精力','#just')=='7' and pg.locator('#just .sl .from').count()==0,'(1.44) 起床精力 is one number: a second tap moves it, no start marker',rv(pg,'起床精力','#just'))
     x0,y0=xy(pg,'起床精力',7,'#just'); x1,_=xy(pg,'起床精力',3,'#just'); pg.mouse.move(x0,y0); pg.mouse.down(); pg.mouse.move((x0+x1)/2,y0,steps=4); pg.mouse.move(x1,y0,steps=4); pg.mouse.up(); pg.wait_for_timeout(100)
     ok(rv(pg,'起床精力','#just')=='3','(1.44) dragging moves the one number',rv(pg,'起床精力','#just'))
-    x,y=xy(pg,'起床精力',7,'#just'); pg.mouse.click(x,y); pg.wait_for_timeout(200)
+    x,y=xy(pg,'起床精力',7,'#just'); pg.mouse.click(x,y); pg.wait_for_timeout(200); pg.click('#just-ok'); pg.wait_for_timeout(200)
     ok('en0' not in {e['id']:e for e in entries(pg)}['w1'],'(1.44) no start level saved for 起床精力',entries(pg))
     ok({e['id']:e for e in entries(pg)}['w1'].get('en')==7,'saved as the sleep stretch 精力 (syncs to 精力止)',entries(pg))
     ok('起床精力 7' in pg.locator('#day-head').inner_text(),'the date line shows 起床精力 7',pg.locator('#day-head').inner_text())
@@ -968,7 +969,7 @@ with sync_playwright() as p:
     ctx,pg,rl=wh(11,[('sleep',-0.2,10.4),('misc',10.4,None)],0.8,8.2); rl.sleep['e']=T(8,30); pg.clock.run_for(360000); go(pg); ok(E(pg)[0]==('sleep',-0.2,8.5),'WHOOP corrects itself: followed',E(pg)); bye(ctx,pg,'23 whoop revised')
     # #just 起床精力 is open while WHOOP answers: the time is put right in it, what he has chosen stays
     ctx,pg,rl=at(10.4,OPT(),[('sleep',-0.2,None)]); rl.sleep={'ok':True,'s':T(0,48),'e':T(8,12)}; pg.click('#go-next'); go(pg); ok(pg.locator('#just .sl[aria-label="起床精力"]').count()==1,'结束 睡觉 asks 起床精力 in #just'); x,y=xy(pg,'起床精力',7,'#just'); pg.mouse.click(x,y); pg.clock.run_for(300000); go(pg)
-    ok(pg.locator('#just').count()==0,'(3.7) rated: the card has folded away by itself',tx(pg,'main')); e=entries(pg)[0]; ok(e['e']==T(8,12) and e.get('en')==7,'and saves both',e); bye(ctx,pg,'23 whoop sheet')
+    ok(pg.locator('#just').count()==1 and 'en' not in entries(pg)[0],'(3.7) not saved yet: the card stays, nothing is in the record',tx(pg,'main')); pg.click('#just-ok'); go(pg); ok(pg.locator('#just').count()==0,'(3.7) 保存 folds the card away',tx(pg,'main')); e=entries(pg)[0]; ok(e['e']==T(8,12) and e.get('en')==7,'and saves both',e); bye(ctx,pg,'23 whoop sheet')
 
     # ---------- 24 (2.2/3.0) one thing after another: simplified front page + 换一件 + 整理 ----------
     def seq(i,n,a,lv='必做',plan='',b=None,done=False): return {'id':str(i)*32,'name':n,'plan':plan,'level':lv,'start':I(T(0,round(a*60))),'end':None if b is None else I(T(0,round(b*60))),'done':done,'skip':False}
