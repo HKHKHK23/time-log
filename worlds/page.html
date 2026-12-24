@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>__NAME__</title>
+<!-- 由 worlds/build.py 合成，不要手改 -->
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:__BG__;color:#edf1f0;font:17px/1.45 -apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;overflow:hidden}
+#glCanvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#low{position:fixed;left:0;right:0;bottom:0;padding:70px 20px calc(20px + env(safe-area-inset-bottom));background:linear-gradient(__BG__00,__BG__d9 55%,__BG__);pointer-events:none}
+#low>*{max-width:560px;margin:0 auto;text-wrap:pretty}
+#day{font-size:26px;line-height:1.25;font-weight:700;font-variant-numeric:tabular-nums}#say{margin-top:4px}#got{color:#a9b5b7;font-size:15px;margin-top:2px}#got:empty{display:none}
+.embed #low{display:none}
+</style></head><body>
+<canvas id="glCanvas" aria-label="__NAME__，按住拖动可以转着看"></canvas>
+<div id="low"><div id="day"></div><div id="say" aria-live="polite"></div><div id="got"></div></div>
+<script>__THREE__</script>
+<script>
+__SRC__
+</script>
+<script>{
+/* 和 tank、shelter 用同一套接口：?embed=1 放在首屏（没有字，不接手势），?app=1 是点开的大图；
+   window.__fx = {play, save, water, pause, lost, frames, line, feed, feedLabel, tap}，画布 id 是 glCanvas，首屏从它截静止图 */
+const L = LIVE, $ = q => document.querySelector(q), embed = /[?&]embed=1/.test(location.search), PRE = 'tt.__KEY__', get = k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, keep = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} }, test = (location.search.match(/[?&]event=(\w+)/) || [])[1]; // ?event=名字：测试时直接看某一件
+let sc, cur, at, timer = 0, off = false, lost = false, born = +get(PRE + '.since');
+if (!(born > 0)) { const d = new Date(Date.now() - 18e6); born = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 5).getTime(); keep(PRE + '.since', String(born)); } // 从第一次打开的那天算起
+const put = (e, t) => { if (e.textContent != t) e.textContent = t; }, derive = () => L.derive(get('tt.v1'), born, Date.now());
+function read(first) {
+  const now = Date.now(), s = derive(), look = L.look(s, now); let old = cur; if (first) try { old = JSON.parse(get(PRE + '.seen')); } catch (e) { old = null; }
+  const won = old && typeof old.done == 'number' && s.done > old.done, step = [3, 7, 14, 30].some(n => s.best >= n && old && old.best < n), back = first && !won && old && s.away > 1440;
+  if (!embed) { put($('#day'), L.day(s)); put($('#say'), L.line(s)); put($('#got'), L.today(s)); }
+  if (first) { sc.set(won ? { ...look, done: old.done, people: Math.min(look.people, old.people || look.people) } : look); sc.settle(embed ? 8 : 16); } // 先摆成上次看到的样子，再把新收获演出来
+  const show = () => { sc.set(look); if (look.act == 'sleep') return; if (won) sc.event(step ? 'streak' : 'finish', s.done); else if (back) sc.event('welcome'); };
+  clearTimeout(timer); if (won && first) timer = setTimeout(show, 900); else show();
+  at = look; cur = { done: s.done, best: s.best, people: look.people }; keep(PRE + '.seen', JSON.stringify(cur));
+}
+const fit = () => { const w = innerWidth, h = innerHeight; sc.stage.shift = embed ? [0, h > w ? .04 : 0] : w > h ? [0, .06] : [0, .1]; sc.resize(); };
+document.body.classList.toggle('embed', embed);
+try {
+  sc = __WORLD__($('#glCanvas'), { keep: true }); fit(); read(true); sc.play(); setInterval(() => { if (!document.hidden && !off) read(); }, 15000);
+  /* 每秒看一眼该不该来一件稀有事 */
+  setInterval(() => { if (document.hidden || off || !at) return; const quiet = at.act == 'sleep' || at.act == 'dawn', k = test ? !sc.happening && test : L.EV.tick(Date.now(), { ...at, quiet, night: at.light == 'night' || at.light == 'sleep' }, sc.busy); if (k) sc.event(k); }, 1000);
+  addEventListener('storage', e => { if (e.key == 'tt.v1' && !off) read(); }); addEventListener('resize', fit);
+  document.addEventListener('visibilitychange', () => document.hidden || off ? sc.stop() : (read(), sc.play()));
+  $('#glCanvas').addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; if (!embed) location.reload(); });
+  window.__fx = { play: () => read(), save() {}, water() {}, pause(v) { off = !!v; if (off) sc.stop(); else { read(); sc.play(); } }, lost: () => lost, line: () => L.brief(derive()), feedLabel: L.feed, feed: () => sc.feed(), tap: (x, y) => sc.tap(x, y), frames: () => sc.stage.frames }; window.__shelter = { sc, get seen() { return cur; } };
+} catch (err) { console.warn(err); $('#glCanvas').remove(); put($('#say'), '这台设备开不了三维画面，换手机自带的浏览器打开试试。'); }
+}</script></body></html>
