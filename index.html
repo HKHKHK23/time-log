@@ -455,6 +455,11 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
   --bg:#000;--surface:#1c1c1e;--ink:#fff;--mute:#a6b0b6;--hair:rgba(84,84,88,.62);--fill:rgba(118,118,128,.3);--warn:#ff6b63;--act:#fff;--on-act:#07131d;--raise:#2a2a2e;--seg:#3a3a3c;--tint:22%;--sign:100%;--sign-ink:#c4c5ca;--bar:rgba(20,20,22,.92);}
 html.night{background:#000;color-scheme:dark}
 html.night body{background:#000}
+/* 3.9.1: iOS lays the background COLOUR of the page over the strip with the clock. On 今天 that is the colour at the top of the picture;
+   what is painted stays black, by an image, which iOS does not look at */
+html.night.sky{background:linear-gradient(#000,#000) var(--sky,#000)}
+html.night.sky body{background:transparent}
+html.night.sky:has(#overlay .scrim){background-color:#000}
 .app.rev{--act:#4a4a50;--on-act:#fff}
 .app.stage~#overlay,.app.stage~.toast,.app.rev~#overlay,.app.rev~.toast{color:var(--ink);color-scheme:dark;--bg:#000;--surface:#1c1c1e;--ink:#f2f2f7;--mute:#9d9da4;--hair:rgba(84,84,88,.62);--fill:rgba(118,118,128,.26);--warn:#ff6b63;--act:#4a4a50;--on-act:#fff;--raise:#2a2a2e;--seg:#3a3a3c;--tint:22%;--sign:100%;--sign-ink:#c4c5ca;--bar:rgba(20,20,22,.92);}
 .app.rev~.toast{top:calc(env(safe-area-inset-top) + 62px)}
@@ -649,7 +654,7 @@ html.night body{background:#000}
 (function(){var r=document.documentElement,f=parseFloat(getComputedStyle(r).fontSize)||17;if(f>24)r.style.fontSize='24px';else if(f<15)r.style.fontSize='15px';})();
 (function(){
 'use strict';
-var APP_VERSION='3.9';
+var APP_VERSION='3.9.1';
 var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=4,PRE2='tt.v1.pre2';
 /* one flat colour per kind of activity, all at a like lightness and a low saturation so that none shouts over the others; dark text (#141416)
    reads on every one but the last. The numbers keep their hue families, so stored colour numbers still mean the same hue */
@@ -1872,19 +1877,79 @@ function saveEdit(){
   var touched=old.some(function(o){if(o.id===id)return false;var x=entryOf(o.id);return !x||x.s!==o.s||x.e!==o.e;});
   if(touched)snapshot(true);
   if(moved&&isSleep(k))handSleep(id);
-  persist();closeSheet(function(){toast('已保存',touched?{label:'撤销',fn:function(){entries=JSON.parse(before);persist();render();toast('已撤销');}}:null);});
+  /* 3.9.1: another kind, so the name it had (洗澡) is no longer its name; what he wrote himself stays */
+  var names=localStorage.getItem(DID_KEY),dm=readMap(DID_KEY);if(dm[id]&&!dm[id].free&&old.some(function(o){return o.id===id&&o.k!==k;})){delete dm[id];saveMap(DID_KEY,dm);}
+  persist();var undo=joinDay();closeSheet(function(){toast('已保存',touched||undo?{label:'撤销',fn:function(){if(undo)undo(true);if(names)localStorage.setItem(DID_KEY,names);entries=JSON.parse(before);persist();render();toast('已撤销');}}:null);});
 }
 /* 1.33: two stretches of the same item that touch become one, so a night fixed by hand is one 睡觉, not three.
-   The later one is folded in only when it carries no note or levels of its own */
+   The later one is folded in only when it carries no note or levels of its own. 3.9.1: and only under the same name; today's are joinDay's */
 function joinSame(){
   sortEntries();var out=[];
   entries.forEach(function(o){
     var p=out[out.length-1];
-    if(p&&p.k===o.k&&p.e!=null&&Math.abs(p.e-o.s)<60000&&!o.n&&!o.en&&!o.hp&&!o.lv){p.e=o.e;return;}
+    if(p&&oneThing(p,o,6e4)&&!o.n&&!o.en&&!o.hp&&!o.lv){p.e=o.e;return;}
     out.push(o);
   });
   entries=out;
 }
+/* ---- 3.9.1, HK 12-24 on 娱乐 17:00–18:17 with 娱乐 from 18:17 under it: 这个应该是合并起来的 ----
+   One kind, one name, nothing else in between: that is one record, counted from its first minute. What he has put on hold is a real stop and stays
+   two; so does what he took apart with 撤销 (SEAM_KEY). `ms`: the most that may lie between the two */
+var SEAM_KEY='tt.seam',SEAM_MS=5*6e4;
+function oneThing(p,o,ms){
+  if(p.e==null||p.k!==o.k||o.s-p.e>=ms||p.e-o.s>=6e4||readMap(SEAM_KEY)[o.id]||midOf(p)!==midOf(o))return false;
+  var h=holdGet(),a=didName(p),b=didName(o),w=itemOf(p.k).name;if(h&&h.id===p.id)return false;
+  return a===b||(a===w||b===w)&&a!==MORNING&&b!==MORNING&&sayName(a,p.k)===sayName(b,p.k);
+}
+/* the marks are those of the end, so the later ones count; how it began is what the first says */
+function foldInto(p,o){
+  var m=readMap(DID_KEY),h=holdGet(),mid=readMap(MID_KEY),w=itemOf(p.k).name;
+  if(didName(p)===w&&m[o.id])m[p.id]=m[o.id];saveMap(DID_KEY,m);
+  if(o.e==null||o.e>p.e)p.e=o.e;if(o.n&&o.n!==p.n)p.n=p.n?(p.n+'；'+o.n).slice(0,200):o.n;if(o.lv)p.lv=o.lv;
+  MOOD.forEach(function(f){if(!o[f])return;var v=p[f]?p[f+'0']:o[f+'0'];p[f]=o[f];if(v)p[f+'0']=v;else delete p[f+'0'];});
+  if(h&&(h.id===o.id||h.back===o.id)){if(h.id===o.id)h.id=p.id;else h.back=p.id;holdPut(h);}
+  Object.keys(mid).forEach(function(i){if(mid[i].of===o.id)mid[i].of=p.id;});saveMap(MID_KEY,mid);
+  if(just&&(just.id===o.id||just.id===p.id)){if(p.e==null)clearJust();else{just.id=p.id;just.sw=null;saveJust();}}
+  entries=entries.filter(function(e){return e!==o;});
+}
+/* folds the pairs [first, later]; what comes back takes them apart again, for as long as nothing else was done. `free`: they may join another time */
+function foldAll(l){
+  var was=entries.map(plain),raw={},src={},no;[HOLD_KEY,MID_KEY,DID_KEY,SRC_KEY,BEGUN,BEGUN+'.at'].forEach(function(k){raw[k]=localStorage.getItem(k);});
+  l.forEach(function(x){var p=x[0],o=x[1],now=Date.now();src[p.id]=endOf(o,now)-o.s>p.e-p.s&&srcOf(o)||src[p.id]||srcOf(p);foldInto(p,o);});
+  lastSw=null;no=++stepNo;persist();Object.keys(src).forEach(function(i){if(src[i])srcSet([i],src[i]);});
+  return function(free){
+    if(stepNo!==no)return false;
+    entries=was.map(function(x){return cleanEntry(x);}).filter(Boolean);persist();
+    Object.keys(raw).forEach(function(k){try{if(raw[k]==null)localStorage.removeItem(k);else localStorage.setItem(k,raw[k]);}catch(x){}});
+    if(!free){var m=readMap(SEAM_KEY);l.forEach(function(x){m[x[1].id]={t:Date.now()};});saveMap(SEAM_KEY,m);}
+    return true;
+  };
+}
+/* after a start: he goes on with what he has only just ended. 撤销 gives the two back, and the usual words for the start with theirs */
+function joinRun(){
+  var n=running(),p=null,sw=lastSw,undo;if(!n||isSleep(n.k)||goingBack||checkin)return;
+  entries.forEach(function(e){if(e!==n&&e.e!=null&&(!p||e.e>p.e))p=e;});
+  if(!p||dkey(p.s)!==dkey(n.s)||!oneThing(p,n,SEAM_MS))return;
+  undo=foldAll([[p,n]]);if(begunAt(begunId())>=n.s)setBegun(begunId(),p.s);render();
+  toast('接着记 '+sayEntry(p)+'，从 '+hm(p.s)+' 算起',{label:'撤销',fn:function(){
+    if(!undo())return;if(sw){lastSw=sw;stepNo=sw.no;}render();if(sw)switchToast(sw);}});
+}
+/* the ones of today that already lie side by side. The first time the records are kept as they were, under 自动快照 */
+function joinDay(){
+  var a=dayStart(dkey(Date.now())),p=null,l=[];sortEntries();
+  entries.forEach(function(o){
+    var n=didName(o),w=itemOf(o.k).name;
+    if(p&&p.first.s>=a&&!isSleep(o.k)&&oneThing(p.last,o,6e4)&&(n===w||p.n===w||p.n===n)){l.push([p.first,o]);p.last=o;if(p.n===w)p.n=n;return;}
+    p={n:n,first:o,last:o};
+  });
+  if(!l.length)return null;
+  if(!localStorage.getItem(SEAM_KEY+'.0')){
+    snapshot(true);if(!(readSnaps()[0]||{}).raw||readSnaps()[0].raw!==lastRaw)return null;
+    try{localStorage.setItem(SEAM_KEY+'.0','1');}catch(x){return null;}
+  }
+  return foldAll(l);
+}
+function joinSay(undo){if(undo){render();toast('连着的同一件事接成了一段',{label:'撤销',fn:function(){if(undo())render();}});}}
 function deleteEdit(){
   var id=editing.id,gone=entries.filter(function(o){return o.id===id;})[0];
   entries=entries.filter(function(o){return o.id!==id;});
@@ -2265,7 +2330,7 @@ function swapSheet(){
     var temp=tempItems(r),top4=temp.slice(0,4),rest=temp.slice(4);
     var list=swapMore?top4.concat(rest):top4;
     var grid=el('div',{class:'temp-grid',id:'swap-temp'},list.map(function(it){
-      return el('button',{type:'button',onclick:function(){closeSheet(function(){startItem(it.id);});}},chip(it.id,'s'),el('span',{text:it.name}));
+      return el('button',{type:'button',onclick:function(){closeSheet(function(){startItem(it.id);joinRun();});}},chip(it.id,'s'),el('span',{text:it.name}));
     }));
     if(!swapMore&&rest.length){
       grid.appendChild(el('button',{type:'button',id:'swap-more',onclick:function(){swapMore=true;refreshSheet();}},el('span',{class:'ic s none','aria-hidden':'true'},icon(ICONS.dots)),el('span',{text:'更多'})));
@@ -2753,12 +2818,12 @@ function goTask(o){
   var now=Date.now(),r=running(),nm=r?nowName(r,now):'',it=itemForSlot(o.name)||itemOf('misc');
   startItem(it.id,isTask(o)?'out':true);var n=running();if(!n||r&&n.id===r.id)return;
   if(r)nameDid(r.id,nm);nameDid(n.id,shortName(o));setBegun(o.id);
-  saidSwitch(r,nm,shortName(o));
+  saidSwitch(r,nm,shortName(o));joinRun();
 }
 /* begins one of his kinds. What ran before keeps its name and, when it was a task, its place */
 function goKind(id,again){
-  var r=running(),nm=r?nowName(r,Date.now()):'';startItem(id,again);var n=running();if(n&&(!r||n.id!==r.id))nameDid(n.id,itemOf(id).name);if(!r||!n||n.id===r.id)return;
-  nameDid(r.id,nm);saidSwitch(r,nm,itemOf(id).name);
+  var r=running(),nm=r?nowName(r,Date.now()):'';startItem(id,again);var n=running();if(n&&(!r||n.id!==r.id))nameDid(n.id,itemOf(id).name);if(!n||r&&n.id===r.id)return;
+  if(r){nameDid(r.id,nm);saidSwitch(r,nm,itemOf(id).name);}joinRun();
 }
 /* ended within the minute: the record ends, the thing keeps its place on today's list */
 function slipEnd(id){var r=entryOf(id);if(!r||r.e!=null)return;var nm=nowName(r,Date.now());endNow(id,null,nm);nameDid(id,nm);render();}
@@ -2836,7 +2901,7 @@ function startSaid(t){
   t=saidText(t,60);if(!t)return;var it=saidItem(t),r=running(),nm=r?nowName(r,Date.now()):'';
   startItem(it.id,true);var n=running();if(!n||r&&n.id===r.id)return;
   if(r)nameDid(r.id,nm);n.n=t;if(lastSw)lastSw.said=t;var m=readMap(DID_KEY);m[n.id]={n:t,t:Date.now(),free:1};saveMap(DID_KEY,m);
-  persist();saidSwitch(r,nm,t);
+  persist();saidSwitch(r,nm,t);joinRun();
 }
 function sayBox(word,fn){
   var go=el('button',{class:'btn sm primary',type:'submit',id:'say-go',hidden:true,text:word}),inp=el('input',{type:'text',id:'say',maxlength:'60',placeholder:'或者写一句，也可以用键盘的麦克风说','aria-label':'写一句在做什么',autocomplete:'off',enterkeyhint:'go',oninput:function(){go.hidden=!inp.value.trim();}});
@@ -3011,9 +3076,17 @@ function stageTop(now){
     :el('button',{class:'rv',type:'button',id:'go-back',text:'返回',onclick:v==='review'?go('now',null):sub?go('setup',null):go('review',null)}));
 }
 /* the strip with the time and the battery belongs to the phone; it takes the colour of the page */
+var skyC='';
 function nightBar(on){
-  document.documentElement.classList.toggle('night',on);
-  [].forEach.call(document.querySelectorAll('meta[name="theme-color"]'),function(m){if(!m.dataset.c)m.dataset.c=m.content;m.content=on?'#000000':m.dataset.c;});
+  var h=document.documentElement,sky=on&&!!skyC&&!!document.querySelector('.app.stage.tank');h.classList.toggle('night',on);h.classList.toggle('sky',sky);
+  if(sky)h.style.setProperty('--sky',skyC);
+  [].forEach.call(document.querySelectorAll('meta[name="theme-color"]'),function(m){if(!m.dataset.c)m.dataset.c=m.content;m.content=sky?skyC:on?'#000000':m.dataset.c;});
+}
+/* the colour of the top ninth of the still picture, as dark as #top makes it there */
+function skyOf(im){
+  var c='';try{var s=document.createElement('canvas'),x=s.getContext('2d'),t=[0,0,0],d,i;s.width=16;s.height=4;x.drawImage(im,0,0,im.naturalWidth,im.naturalHeight/9,0,0,16,4);
+    d=x.getImageData(0,0,16,4).data;for(i=0;i<d.length;i++)if(i%4<3)t[i%4]+=d[i];c='rgb('+t.map(function(v){return Math.round(v/128);}).join(', ')+')';}catch(e){}
+  if(c!==skyC){skyC=c;nightBar(stageOn());}
 }
 /* ---------- 3.5: is the record right? ----------
    Three checks. 1 Every record says where it comes from, and time without one stays empty. 2 What the band or the phone says against a
@@ -3251,8 +3324,9 @@ function fillSheet(){
     if(++f.i<n){refreshSheet();return;}
     var ids=f.ids;
     closeSheet(function(){
-      if(!ids.length)return;
+      if(!ids.length)return;var undo=joinDay();if(undo)render();
       toast('补好了 '+ids.length+' 段',{label:'撤销',fn:function(){
+        if(undo)undo(true);
         entries=f.cut?f.was.map(function(x){return cleanEntry(x);}).filter(Boolean):entries.filter(function(e){return ids.indexOf(e.id)<0;});persist();
         [SRC_KEY,DID_KEY].forEach(function(k){var m=readMap(k);ids.forEach(function(i){delete m[i];});saveMap(k,m);});
         var m=readMap(SAID_KEY);Object.keys(f.words).forEach(function(k){m[k]=f.words[k];});saveMap(SAID_KEY,m);
@@ -3324,7 +3398,7 @@ function viewNow(now){
   if(!cu)out.push(justCard(now));
   out.push(dayStrip(a,z,now));
   if(old)out.push(el('div',{class:'pnote',id:'plan-wait',text:navigator.onLine===false?'没有网络，今天的安排还没取到':chain()&&dkey(plan.at)===dkey(now)?'今天的安排还没写好':'正在取今天的安排'}));
-  if(!lead)tileBlocks(r,tot,function(it){startItem(it.id);}).forEach(function(n){out.push(n);});
+  if(!lead)tileBlocks(r,tot,function(it){startItem(it.id);joinRun();}).forEach(function(n){out.push(n);});
   planList(now).forEach(function(n){out.push(n);});
   return out.filter(Boolean);
 }
@@ -4052,7 +4126,7 @@ function render(){
   if(holdingSlider()){slDeferred.render=true;return;}
   if(view==='log'||view==='stats')view='review';
   var now=Date.now(),m=document.getElementById('main'),top=m.scrollTop,changed=view!==lastView;
-  var app=document.querySelector('.app');var deep=stageOn();if(app){app.classList.toggle('notabs',view==='setup');app.classList.toggle('stage',view==='now'&&deep);app.classList.toggle('rev',view!=='now'&&deep);nightBar(deep);}
+  var app=document.querySelector('.app');var deep=stageOn();if(app){app.classList.toggle('notabs',view==='setup');app.classList.toggle('stage',view==='now'&&deep);app.classList.toggle('rev',view!=='now'&&deep);}
   /* a page still on today when the day turns goes along with it */
   var today=dkey(now);if(!statKey||statKey===shownDay)statKey=today;dayKey=statKey;shownDay=today;
   m.textContent='';
@@ -4064,7 +4138,7 @@ function render(){
   m.scrollTop=changed?0:top;
   if(changed){m.classList.remove('enter');void m.offsetWidth;m.classList.add('enter');lastView=view;}
   var r=running();document.title=r?itemOf(r.k).name+' · 时间记录':'时间记录';
-  tankSync(now);
+  tankSync(now);nightBar(deep);
   applyUpdate();
 }
 function tick(){
@@ -4172,8 +4246,8 @@ function tankStill(){
   var b=backNow(),box=document.getElementById('tank'),im=box.querySelector('img'),src='',cap=b.k==='tank'?tankGet('.cap'):null,c=box.querySelector('.tcap');
   try{src=localStorage.getItem(b.pre+'.still')||'';}catch(x){}
   box.style.background=b.bg;box.setAttribute('aria-label',b.name);
-  if(!src&&im){im.remove();im=null;}
-  if(src&&(!im||im.src!==src)){if(!im){im=el('img',{alt:'',onload:function(){this.hidden=this.naturalWidth>this.naturalHeight&&box.clientWidth<box.clientHeight;}});box.insertBefore(im,box.firstChild);}im.src=src;}
+  if(!src){skyC='';if(im){im.remove();im=null;}}
+  if(src&&(!im||im.src!==src)){if(!im){im=el('img',{alt:'',onload:function(){skyOf(this);this.hidden=this.naturalWidth>this.naturalHeight&&box.clientWidth<box.clientHeight;}});box.insertBefore(im,box.firstChild);}im.src=src;}
   var txt=cap&&cap.d===dkey(Date.now())?cap.t:'';
   if(txt&&!c){c=el('span',{class:'tcap'});box.appendChild(c);}
   if(c){if(txt)c.textContent=txt;else c.remove();}
@@ -4586,6 +4660,7 @@ function applyWorks(list){
   if(did.length){persist();render();}
   try{localStorage.setItem(KEY,did.length?did.join(','):'skip');}catch(err){}
 })();
+joinSay(joinDay());
 scheduleSync(2000);
 document.addEventListener('visibilitychange',function(){
   seenMark();
@@ -4594,7 +4669,7 @@ document.addEventListener('visibilitychange',function(){
   if(holdingSlider()){slDeferred.storage=true;slDeferred.render=true;checkNew();return;}
   var changed=syncFromStorage();snapshot();
   nightTidy();
-  if(changed){sheetShown=false;render();}else if(quiet())render();else tankSync(Date.now());
+  if(changed){sheetShown=false;render();}else if(quiet())render();else tankSync(Date.now());if(quiet())joinSay(joinDay());
   applyUpdate();checkNew();
 });
 if('serviceWorker' in navigator){try{

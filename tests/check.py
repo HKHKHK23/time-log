@@ -180,7 +180,7 @@ with sync_playwright() as p:
     # ---------- 3 migrations ----------
     base=int(time.mktime((2026,12,4,10,0,0,0,0,0))*1000)
     v3={'v':3,'items':[{'id':'course','name':'专业课','group':'学习','color':0},{'id':'x1','name':'自定','group':'自定','color':5}],'itemsU':123,'lastBackup':0,'ask':True,
-        'days':{'2026-12-04':{'u':1,'e':[{'id':'a','k':'course','s':base,'e':base+3600000,'en':4,'hp':5,'n':'旧'},{'id':'b','k':'x1','s':base+3600000,'e':base+5400000,'en':1},{'id':'c','k':'x1','s':base+5400000,'e':base+7200000}]}}}
+        'days':{'2026-12-04':{'u':1,'e':[{'id':'a','k':'course','s':base,'e':base+3600000,'en':4,'hp':5,'n':'旧'},{'id':'b','k':'x1','s':base+3600000,'e':base+5400000,'en':1},{'id':'c','k':'x1','s':base+5700000,'e':base+7200000}]}}}
     ctx,pg=fresh(br); pg.clock.install(time=(base+3*3600000)/1000); seed(pg,v3)  # pinned: the record page opens on today
     e=entries(pg); ok(e[0]['en']==8 and e[0]['hp']==10 and 'en0' not in e[0] and e[1]['en']==2 and 'hp' not in e[1] and 'en' not in e[2],'v3 → doubled, end level only',e)
     ok(raw(pg)['v']==4,'v3 rewritten as v4'); ok(json.loads(pg.evaluate("localStorage.getItem('tt.v1.v3')"))['v']==3,'v3 original kept')
@@ -271,7 +271,7 @@ with sync_playwright() as p:
     ctx,pg=fresh(br); pg.clock.install(time=(base+13000000)/1000); seed(pg,v4)
     review(pg); ok(pg.locator('main .btn:not(.gear)').count()==0,'review day page has no extra buttons'); pg.locator('.row.gap').first.click(); pg.wait_for_timeout(450)
     def lt(ms): return time.strftime('%Y-%m-%dT%H:%M',time.localtime(ms/1000))
-    pg.fill('#f-start',lt(base+1800000)); pg.fill('#f-end',lt(base+3600000)); pg.click('#overlay .btn.primary'); pg.wait_for_timeout(350)
+    pg.select_option('#f-item',index=1); pg.fill('#f-start',lt(base+1800000)); pg.fill('#f-end',lt(base+3600000)); pg.click('#overlay .btn.primary'); pg.wait_for_timeout(350)
     ok(pg.locator('#f-err').inner_text().startswith('还没保存。会改短'),'1.46: warning shown before a save cuts another stretch',pg.locator('#f-err').inner_text())
     pg.click('#overlay .btn.primary'); pg.wait_for_timeout(200); ok(pg.locator('#f-err').count()==1 and pg.locator('#f-force').is_visible(),'(2.1) 保存 again does not go through')
     pg.click('#f-force'); pg.wait_for_timeout(350)
