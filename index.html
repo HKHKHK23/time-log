@@ -454,13 +454,13 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
    its button in one place: the way in is the way out */
 .app.stage,.app.rev{position:relative;overflow:hidden;background:#000;color:var(--ink);color-scheme:dark;
   --bg:#000;--surface:#1c1c1e;--ink:#fff;--mute:#a6b0b6;--hair:rgba(84,84,88,.62);--fill:rgba(118,118,128,.3);--warn:#ff6b63;--act:#fff;--on-act:#07131d;--raise:#2a2a2e;--seg:#3a3a3c;--tint:22%;--sign:100%;--sign-ink:#c4c5ca;--bar:rgba(20,20,22,.92);}
-html.night{background:#000;color-scheme:dark}
+html.night{--strip:#000;background:#000;color-scheme:dark}
 html.night body{background:#000}
 /* 3.9.1: iOS lays the background COLOUR of the page over the strip with the clock. On 今天 that is the colour at the top of the picture;
    what is painted stays black, by an image, which iOS does not look at */
-html.night.sky{background:linear-gradient(#000,#000) var(--sky,#000)}
+html.night.sky{--strip:var(--sky,#000);background:linear-gradient(#000,#000) var(--strip)}
 html.night.sky body{background:transparent}
-html.night.sky:has(#overlay .scrim){background-color:#000}
+html.night.sky:has(#overlay .scrim){--strip:#000}
 .app.rev{--act:#4a4a50;--on-act:#fff}
 .app.stage~#overlay,.app.stage~.toast,.app.rev~#overlay,.app.rev~.toast{color:var(--ink);color-scheme:dark;--bg:#000;--surface:#1c1c1e;--ink:#f2f2f7;--mute:#9d9da4;--hair:rgba(84,84,88,.62);--fill:rgba(118,118,128,.26);--warn:#ff6b63;--act:#4a4a50;--on-act:#fff;--raise:#2a2a2e;--seg:#3a3a3c;--tint:22%;--sign:100%;--sign-ink:#c4c5ca;--bar:rgba(20,20,22,.92);}
 .app.rev~.toast{top:calc(env(safe-area-inset-top) + 62px)}
@@ -480,6 +480,11 @@ html.night.sky:has(#overlay .scrim){background-color:#000}
 .app.stage #top,.app.rev #top{display:flex;align-items:center;gap:6px;padding:calc(env(safe-area-inset-top) + 10px) 16px 10px 24px}
 .app.stage #top{position:absolute;left:0;right:0;top:0;z-index:1;padding-bottom:30px;background:linear-gradient(rgba(0,0,0,.5),rgba(0,0,0,.36) 62%,transparent);pointer-events:none}
 .app.stage:not(.tank) #top{background:none}
+/* 3.10.1: the phone keeps that strip to itself, and an icon put on the home screen without black-translucent never gets it back (WebKit 316008).
+   So the picture does not run up against it: under the strip and just below it is the strip's own colour, and the picture comes out of that */
+.app.stage.tank #top::before{content:"";position:absolute;left:0;right:0;top:0;height:calc(env(safe-area-inset-top) + 104px);z-index:-1;background:var(--strip,#000);
+  -webkit-mask-image:linear-gradient(#000 calc(env(safe-area-inset-top) + 8px),rgba(0,0,0,.86) calc(env(safe-area-inset-top) + 20px),rgba(0,0,0,.5) calc(env(safe-area-inset-top) + 44px),rgba(0,0,0,.18) calc(env(safe-area-inset-top) + 70px),transparent);
+  mask-image:linear-gradient(#000 calc(env(safe-area-inset-top) + 8px),rgba(0,0,0,.86) calc(env(safe-area-inset-top) + 20px),rgba(0,0,0,.5) calc(env(safe-area-inset-top) + 44px),rgba(0,0,0,.18) calc(env(safe-area-inset-top) + 70px),transparent)}
 #top button{pointer-events:auto}
 #top .day{flex:1;min-width:0;font-weight:600}
 .app.rev #top .day{font-size:1.4118rem;font-weight:600;letter-spacing:-.01em}
@@ -549,7 +554,6 @@ html.night.sky:has(#overlay .scrim){background-color:#000}
 .outs .btn{padding-left:8px;padding-right:8px;white-space:nowrap}
 .fill .say{margin:14px 0 2px}
 .fill .or{color:var(--mute);font-size:.8824rem;margin:14px 0 0}
-.ln.day{min-height:44px}.ln.day .what{color:var(--ink)}
 /* it scrolls by itself; without anything earlier there is nothing to scroll */
 .fk{overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:none}
 .fk::-webkit-scrollbar{display:none}
@@ -658,7 +662,7 @@ html.night.sky:has(#overlay .scrim){background-color:#000}
 (function(){var r=document.documentElement,f=parseFloat(getComputedStyle(r).fontSize)||17;if(f>24)r.style.fontSize='24px';else if(f<15)r.style.fontSize='15px';})();
 (function(){
 'use strict';
-var APP_VERSION='3.10';
+var APP_VERSION='3.10.1';
 var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=4,PRE2='tt.v1.pre2';
 /* one flat colour per kind of activity, all at a like lightness and a low saturation so that none shouts over the others; dark text (#141416)
    reads on every one but the last. The numbers keep their hue families, so stored colour numbers still mean the same hue */
@@ -2915,16 +2919,15 @@ function sayBox(word,fn){
   var go=el('button',{class:'btn sm primary',type:'submit',id:'say-go',hidden:true,text:word}),inp=el('input',{type:'text',id:'say',maxlength:'60',placeholder:'或者写一句，也可以用键盘的麦克风说','aria-label':'写一句在做什么',autocomplete:'off',enterkeyhint:'go',oninput:function(){go.hidden=!inp.value.trim();}});
   return el('form',{class:'say',onsubmit:function(ev){ev.preventDefault();if(inp.value.trim())fn(inp.value);}},inp,go);
 }
-/* what stands above 现在: the last thing done, or what he has just marked, or a look at the day; and the time nothing is known about */
+/* what stands above 现在: the last thing done, or what he has just marked; and the time nothing is known about */
 function pastLine(now,r,x){
   var d=lastDone(now),gaps=dayGaps(now),tk1=tasksOnly(now),near;
-  /* 3.6: the whole day in one list, offered before bed and on the next morning */
-  var hr=new Date(now).getHours(),eve=hr>=21||hr<DAY_HOUR,dk=eve?dkey(now):addDays(dkey(now),-1),tlOn=tk1&&!(r&&isSleep(r.k)&&!eve)&&(eve||hr<12&&!entries.some(function(e){return e.s>=dayStart(dkey(now))&&itemOf(e.k).group==='学习';}))&&entries.some(function(e){return clip(e,dayStart(dk),dayEnd(dk),now)>0;});
+  var hr=new Date(now).getHours();
   var back=!just&&now-justShut.t<3e5&&entryOf(justShut.id),marks=back?(back.en?'精力 '+level(back,'en'):'')+(back.en&&back.hp?'，':'')+(back.hp?'开心 '+level(back,'hp'):''):'';
   /* in the evening, and once he is in bed, also what does not agree. 3.6: the gaps are all there all day; an older plan shows only the one just above */
   var late=hr>=21||hr<DAY_HOUR||r&&isSleep(r.k)&&now-r.s<36e5;near=gaps.filter(function(g){return g.e===(r?r.s:now);})[0];
   var show=withBefore(late?toCheck(now):tk1?gaps:near?[near]:[],now);
-  return {back:marks?back:null,marks:marks,day:tlOn?{key:dk,eve:eve}:null,did:d&&!(just&&just.id===d.id)&&!(x.held&&x.held.id===d.id)?d:null,show:show};
+  return {back:marks?back:null,marks:marks,did:d&&!(just&&just.id===d.id)&&!(x.held&&x.held.id===d.id)?d:null,show:show};
 }
 function openMarks(e){openEdit(e);if(editing){editing.more=true;renderSheet();}}
 function openDay(dk){view='review';statMode='day';statKey=dayKey=dk;shareText=null;render();}
@@ -3002,15 +3005,14 @@ function forkLine(now,r,x){
   /* above: what was done. A thing with something in between is drawn as the loop it was */
   var d=pa.back||pa.did,main=d&&midOf(d)?entryOf(midOf(d)):d,mn=main?didName(main):'',mids=[],own={},drawn=just?[just.id]:[];
   if(d&&!held&&!(r&&nowName(r,now)===mn)){entries.forEach(function(e){if(e.s>=dayStart(dkey(now))&&didName(e)===mn)own[e.id]=1;});mids=entries.filter(function(e){return e.e!=null&&own[midOf(e)];}).sort(function(a,b){return a.s-b.s;});}
-  if(d&&mids.length&&(pa.back||!pa.day)){
+  if(d&&mids.length){
     var kinds=[],mt=0,c1=tint(main.k),c2=tint(mids[0].k);drawn=drawn.concat(Object.keys(own));mids.forEach(function(e){var n=sayEntry(e);drawn.push(e.id);if(kinds.indexOf(n)<0)kinds.push(n);mt+=e.e-e.s;});
     box.appendChild(el('div',{class:'lp'},lines('','0 0 60 72',[['M30 0 C30 14 6 10 6 26 V46 C6 62 30 58 30 72',c1],['M30 0 C30 14 54 10 54 26 V46 C54 62 30 58 30 72',c2]]),
       el('button',{class:'a',type:'button',id:'line-did','aria-label':sayEntry(main)+'，点一下可以改',onclick:function(){if(pa.back)openMarks(pa.back);else openEdit(main);}},el('b',{text:sayEntry(main)}),'共 '+lateText(nameMs(mn,now)),pa.marks?el('span',{class:'mk'},('已存：'+pa.marks).match(/[^，]+，?/g).map(function(t){return el('span',{text:t});})):null),
       el('button',{class:'b',type:'button',id:'line-between','aria-label':'中途：'+kinds.join('、')+'，点一下可以改',onclick:function(){if(mids.length===1)openEdit(mids[0]);else openDay(dkey(now));}},el('b',{text:kinds.length>1?kinds[0]+'等 '+mids.length+' 段':kinds[0]}),'中途，'+lateText(mt))));
   }
   else if(pa.back)box.appendChild(pr('did saved','line-did',sayEntry(d),'已存：'+pa.marks,'',function(){openMarks(d);},sayEntry(d)+'，已存 '+pa.marks+'，点一下可以改'));
-  else if(pa.day)box.appendChild(pr('did day','line-day',pa.day.eve?'今天的时间线':'昨天的时间线','','看',function(){openDay(pa.day.key);}));
-  if(d&&!pa.back&&!(mids.length&&!pa.day)&&(!pa.day||!pa.day.eve&&isSleep(d.k)))box.appendChild(pr('did','line-did',sayEntry(d),hm(d.s)+'–'+hm(d.e),'',function(){if(isSleep(d.k))openMarks(d);else openEdit(d);},'刚做完的：'+sayEntry(d)+'，'+hm(d.s)+'–'+hm(d.e)+'，点一下可以改'));
+  else if(d)box.appendChild(pr('did','line-did',sayEntry(d),hm(d.s)+'–'+hm(d.e),'',function(){if(isSleep(d.k))openMarks(d);else openEdit(d);},'刚做完的：'+sayEntry(d)+'，'+hm(d.s)+'–'+hm(d.e)+'，点一下可以改'));
   if(box.querySelector('#line-did'))drawn.push(d.id);box.dataset.not=drawn.join(' ');box.dataset.till=String(r?r.s:now);
   var nl=nightLine(now);if(nl)box.appendChild(nl.put?pr('gap','line-night','昨晚没手环数据',hm(nl.s)+'–'+hm(nl.e),'记上',nl.put,'昨晚没手环数据，按平时记上 '+hm(nl.s)+' 到 '+hm(nl.e)):el('div',{class:'pr did',id:'line-night'},el('span',{class:'l',text:'昨晚睡觉'}),dot(),el('span',{class:'r',text:'等手环数据'})));
   /* 3.9: the first two hours after waking fill themselves in as 杂事 once he starts something, nothing is said about them until then */
@@ -3081,7 +3083,6 @@ function stageLine(now,r){
   var pa=pastLine(now,r,x),d=pa.did,b=tk1?null:chainBuckets(now,r,false),rest=(tk1?openTasks(now):b.order.concat(b.ex)).filter(function(o){return o!==x.row;}),box=el('section',{class:'line',id:'hero'}),len=nameLen(x.name),c=null,say=tk1?sayRow:shortName;
   function dot(){return el('span',{class:'dot','aria-hidden':'true'});}
   if(pa.back)box.appendChild(el('button',{class:'ln did saved',type:'button',id:'line-did','aria-label':sayEntry(pa.back)+'，已存 '+pa.marks+'，点一下可以改',onclick:function(){openMarks(pa.back);}},dot(),el('span',{class:'what',text:sayEntry(pa.back)}),el('span',{class:'val',text:'已存：'+pa.marks})));
-  else if(pa.day)box.appendChild(el('button',{class:'ln did day',type:'button',id:'line-day',onclick:function(){openDay(pa.day.key);}},dot(),el('span',{class:'what',text:pa.day.eve?'今天的时间线':'昨天的时间线'}),el('span',{class:'act',text:'看'})));
   else if(d)box.appendChild(el('button',{class:'ln did',type:'button',id:'line-did','aria-label':'刚做完的：'+sayEntry(d)+'，'+hm(d.s)+'–'+hm(d.e)+'，点一下可以改',onclick:function(){if(isSleep(d.k))openMarks(d);else openEdit(d);}},dot(),el('span',{class:'what',text:sayEntry(d)}),el('span',{class:'val',text:hm(d.s)+'–'+hm(d.e)})));
   var nl=nightLine(now);if(nl)box.appendChild(nl.put?el('button',{class:'ln gap',type:'button',id:'line-night',onclick:nl.put},el('span',{class:'what',text:'昨晚没手环数据，'+hm(nl.s)+'–'+hm(nl.e)}),el('span',{class:'act',text:'记上'})):el('div',{class:'ln did',id:'line-night'},dot(),el('span',{class:'what',text:'昨晚睡觉'}),el('span',{class:'val',text:'等手环数据'})));
   var show=pa.show,odd=show.some(function(g){return g.clash;});
@@ -3142,7 +3143,7 @@ function stageTop(now){
   function go(to,s){return function(){if(closing)return;view=to;setupSub=s;exportText=null;shareText=null;confirmSnap=-1;if(to==='now')fetchPlan();render();};}
   t.appendChild(el('span',{class:'day',id:'top-day',text:v==='now'?dayLabel(dkey(now)):v==='review'?'回顾':sub==='items'?'项目':sub==='data'?'数据和其他':'设置'}));
   if(v==='review')t.appendChild(el('button',{class:'btn tb gear',type:'button',id:'gear-open','aria-label':'设置',onclick:go('setup',null)},icon(ICONS.gear)));
-  t.appendChild(v==='now'?el('button',{class:'rv',type:'button',id:'go-review',text:'回顾',onclick:go('review',null)})
+  t.appendChild(v==='now'?el('button',{class:'rv',type:'button',id:'go-review',text:'回顾',onclick:function(){if(!closing){setupSub=null;exportText=null;confirmSnap=-1;openDay(dkey(Date.now()));}}})
     :el('button',{class:'rv',type:'button',id:'go-back',text:'返回',onclick:v==='review'?go('now',null):sub?go('setup',null):go('review',null)}));
 }
 /* the strip with the time and the battery belongs to the phone; it takes the colour of the page */
