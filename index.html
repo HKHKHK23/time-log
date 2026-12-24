@@ -427,7 +427,7 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 .toast.act button{flex:none;white-space:nowrap;font-weight:600;padding:8px 14px;min-height:44px;border-radius:999px;background:rgba(127,127,127,.28);color:inherit;position:relative}
 .toast.act button::after{content:"";position:absolute;inset:-6px}
 /* 2.3: the fish tank on top of 今天. 3.2: it lives for as long as it can be seen */
-#tank{display:none;position:relative;flex:none;width:100%;height:clamp(120px,21vh,184px);overflow:hidden;background:#174f68}
+#tank{display:none;position:relative;flex:none;width:100%;height:clamp(120px,21vh,184px);overflow:hidden;background:#3a96c0}
 .app.tank{display:flex;flex-direction:column}
 .app.tank #tank{display:block}
 .app.tank main{height:auto;flex:1;min-height:0;padding-top:20px}
@@ -4038,7 +4038,7 @@ function tick(){
    whatever is shown, so it has missed nothing when it comes back; tankDraw is the picture. The shelter needs no account: it reads tt.v1 */
 var TANK='tt.tank',TANK_SAVE='cyberAquarium.v3',tk={f:null,t0:0,off:0,timer:0,open:false,begun:null,water:false,bad:0,fail:0,shot:0,redo:0,fr:-1,frAt:0,fed:0,sig:null};
 var BACK_KEY='tt.back',SHELTER='tt.shelter',BACKS=[
-  {k:'tank',name:'鱼缸',url:'tank/index.html',pre:TANK,bg:'#174f68',feed:'喂鱼'},
+  {k:'tank',name:'鱼缸',url:'tank/index.html',pre:TANK,bg:'#3a96c0',feed:'喂鱼'},
   {k:'shelter',name:'避难所',url:'shelter/index.html',pre:SHELTER,bg:'#12181b',feed:'加餐'}
 ];
 function backNow(){var k='';try{k=localStorage.getItem(BACK_KEY)||'';}catch(x){}return BACKS.filter(function(b){return b.k===k;})[0]||BACKS[0];}
