@@ -4431,11 +4431,11 @@ function shelterRestore(t){var c=shelterSince();if(!(t>0)||t>Date.now()||(c&&c<=
 /* a tap touches the picture, holding it brings the small pictures. A stroke changes nothing any more; the first two are told what does */
 var HINT_KEY='tt.back.hint',backOpen=false;
 (function(){
-  var box=document.getElementById('tank'),at=null,timer=0,off=false;
+  var box=document.getElementById('tank'),at=null,timer=0,off=false,held=false;
   function stop(){clearTimeout(timer);timer=0;}
   box.addEventListener('pointerdown',function(ev){
     stop();off=false;at=ev.isPrimary&&!ev.button?{x:ev.clientX,y:ev.clientY}:null;
-    if(at)timer=setTimeout(function(){timer=0;if(!at||closing||sheetShown||view!=='now')return;at=null;off=true;haptic();backOpen=true;renderSheet();},480);
+    if(at)timer=setTimeout(function(){timer=0;if(!at||closing||sheetShown||view!=='now')return;at=null;off=held=true;haptic();backOpen=true;renderSheet();},480);
   });
   box.addEventListener('pointermove',function(ev){if(at&&Math.max(Math.abs(ev.clientX-at.x),Math.abs(ev.clientY-at.y))>10){stop();off=true;}});
   box.addEventListener('pointercancel',function(){stop();at=null;});
@@ -4445,6 +4445,10 @@ var HINT_KEY='tt.back.hint',backOpen=false;
     try{n=+localStorage.getItem(HINT_KEY)||0;if(n<2)localStorage.setItem(HINT_KEY,String(n+1));}catch(x){n=2;}
     if(n<2)toast('按住画面，可以换背景');
   });
+  /* letting go is no tap: the phone sends one all the same, and it would land on what has just come up under the finger */
+  document.addEventListener('pointerdown',function(){held=false;},true);
+  document.addEventListener('click',function(ev){if(held&&ev.isTrusted&&ev.detail){ev.stopPropagation();ev.preventDefault();}},true);
+  box.addEventListener('touchend',function(ev){if(held&&ev.cancelable)ev.preventDefault();},{passive:false});
   box.addEventListener('contextmenu',function(ev){ev.preventDefault();});
   box.addEventListener('click',function(ev){if(!off||!ev.detail)tankTap(ev);off=false;});
 })();
