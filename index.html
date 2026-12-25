@@ -662,7 +662,7 @@ html.night.sky:has(#overlay .scrim){--strip:#000}
 (function(){var r=document.documentElement,f=parseFloat(getComputedStyle(r).fontSize)||17;if(f>24)r.style.fontSize='24px';else if(f<15)r.style.fontSize='15px';})();
 (function(){
 'use strict';
-var APP_VERSION='3.10.1';
+var APP_VERSION='3.10.2';
 var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=4,PRE2='tt.v1.pre2';
 /* one flat colour per kind of activity, all at a like lightness and a low saturation so that none shouts over the others; dark text (#141416)
    reads on every one but the last. The numbers keep their hue families, so stored colour numbers still mean the same hue */
@@ -4232,16 +4232,13 @@ var TANK='tt.tank',TANK_SAVE='cyberAquarium.v3',tk={f:null,t0:0,off:0,timer:0,op
 var BACK_KEY='tt.back',SHELTER='tt.shelter',BACKS=[
   {k:'tank',name:'鱼缸',url:'tank/index.html',pre:TANK,bg:'#3a96c0',feed:'喂鱼'},
   {k:'shelter',name:'避难所',url:'shelter/index.html',pre:SHELTER,bg:'#12181b',feed:'加餐'},
-  {k:'desk',name:'工位',url:'desk/index.html',pre:'tt.desk',bg:'#1b2140',feed:'打招呼'},
   {k:'town',name:'雪山小镇',url:'town/index.html',pre:'tt.town',bg:'#10161f',feed:'热饮'},
-  {k:'ink',name:'手绘工位',url:'ink/index.html',pre:'tt.ink',bg:'#f3ead8',feed:'打招呼'},
-  {k:'anime',name:'日漫工位',url:'anime/index.html',pre:'tt.anime',bg:'#e9dfd2',feed:'打招呼'},
   {k:'harbor',name:'海边渔港',url:'harbor/index.html',pre:'tt.harbor',bg:'#0f1b24',feed:'热汤'},
-  {k:'manga',name:'漫画工位',url:'manga/index.html',pre:'tt.manga',bg:'#f5f4f0',feed:'打招呼'},
-  {k:'shui',name:'水墨工位',url:'shui/index.html',pre:'tt.shui',bg:'#f2ede1',feed:'打招呼'},
-  {k:'market',name:'夜市小街',url:'market/index.html',pre:'tt.market',bg:'#17141c',feed:'宵夜'},
-  {k:'us',name:'美漫工位',url:'us/index.html',pre:'tt.us',bg:'#ffd86a',feed:'打招呼'}
+  {k:'market',name:'夜市小街',url:'market/index.html',pre:'tt.market',bg:'#17141c',feed:'宵夜'}
 ];
+/* 3.10.2: the six desks are not shown any more (HK 12-25); their pages stay in the repository. Whoever stood on one is back at the tank,
+   and the stills they kept are let go */
+(function(){try{['desk','ink','anime','manga','shui','us'].forEach(function(k){if(localStorage.getItem(BACK_KEY)===k)localStorage.removeItem(BACK_KEY);localStorage.removeItem('tt.'+k+'.still');});}catch(x){}})();
 function backNow(){var k='';try{k=localStorage.getItem(BACK_KEY)||'';}catch(x){}return BACKS.filter(function(b){return b.k===k;})[0]||BACKS[0];}
 function backSet(k){
   if(k===backNow().k)return;
