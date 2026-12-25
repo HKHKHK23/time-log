@@ -222,12 +222,14 @@ const Shelter = (canvas, opt = {}) => {
   const zeds = [], war = { on: false, t: 0, next: 9 }; let mend = null;
   /* 门前和墙前的位置，后面一排等着 */
   const GATE = [[-.55, 9.72], [.5, 9.7], [1.55, 9.72], [2.5, 9.75]], WALLS = [[-4.5, 9.7], [-5.6, 9.75], [4.6, 9.7], [5.7, 9.75], [-8.5, 9.75]], BACK = [[0, 10.85], [1.1, 10.9], [2.2, 10.95], [-1, 11], [-5.1, 11], [5.2, 11.1], [.6, 12], [-.6, 12.1], [1.9, 12.1]], SPOT = [...GATE, ...WALLS, ...BACK].map((p, i) => ({ x: p[0], z: p[1], front: i < 9, gate: i < 4, who: null, dmg: 0 }));
-  const zed = i => ({ zed: 1, i, x: 0, y: H, z: 0, ry: 0, t: R() * 20, k: R(), ph: R() * 6, j: joints(), skin: DEAD[i % 5], scale: 1.14 + R() * .14, pose: 'lurk', way: [], up: false, hp: 0, hurt: 0, state: 'roam', wait: 0, cool: 0, greet: 0, floor: H }); for (let i = 0; i < 26; i++) zeds.push(zed(i));
+  const zed = i => ({ zed: 1, i, x: 0, y: H, z: 0, ry: 0, t: R() * 20, k: R(), ph: R() * 6, j: joints(), skin: DEAD[i % 5], scale: 1.14 + R() * .14, pose: 'lurk', way: [], up: false, hp: 0, hurt: 0, state: 'roam', wait: 0, cool: 0, greet: 0, floor: H }); for (let i = 0; i < 36; i++) zeds.push(zed(i));
   const RING = [[-6.4, 11.6], [-3.8, 11.6], [-1.2, 11.6], [1.4, 11.6], [4.0, 11.6], [6.6, 11.6], [-7.0, 13.4], [-4.4, 13.4], [-1.8, 13.4], [0.8, 13.4], [3.4, 13.4], [6.0, 13.4], [8.4, 13.4], [-6.0, 15.3], [-3.4, 15.3], [-0.8, 15.3], [1.8, 15.3], [4.4, 15.3], [7.0, 15.3], [-7.4, 17.2], [-4.8, 17.2], [-2.2, 17.2], [0.4, 17.2], [3.0, 17.2], [5.6, 17.2], [-5.3, 19.4], [-2.3, 19.4], [0.7, 19.4], [3.7, 19.4]];
   /* 看得见的地方不凭空多一只、少一只：从土里爬出来，走的时候钻回去 */
   const seen2 = (x, z) => { cam.updateMatrixWorld(); v3.set(x, H + 1, z).project(cam); return Math.abs(v3.x) < 1.12 && v3.y > -1.3 && v3.y < 1.12; };
   const born = (z, x, zz) => { z.dig = !placing && seen2(x, zz) ? 1.5 : 0; z.sink = 0; z.up = true; z.x = x; z.z = zz; z.y = H; z.fall = 0; z.dead = 0; z.hurt = 0; z.way = []; z.state = 'roam'; z.wait = 0; z.hp = 3; z.kx = z.kz = 0; z.aimed = 0; z.trip = 0; z.spot = null; z.ry = Math.atan2(-x, 4 - zz); };
-  const edge = i => { const q = i == null ? R() : (i % 3 + .5) / 3; return q < .38 ? [rr(-17, -15), rr(13, 18.9)] : q < .76 ? [rr(15, 17), rr(11, 15)] : [rr(-9, 6), rr(24, 27)]; };
+  const edge0 = i => { const q = i == null ? R() : (i % 3 + .5) / 3; return q < .38 ? [rr(-17, -15), rr(13, 18.9)] : q < .76 ? [rr(15, 17), rr(11, 15)] : [rr(-9, 6), rr(24, 27)]; };
+  /* 只从走得进来的地方来：两边有几块被房子围死的空地 */
+  const edge = i => { for (let k = 0; k < 12; k++) { const p = edge0(k < 6 ? i : null), w = path(...p, .4, 13.4, 1), e = w[w.length - 1]; if (e && Math.hypot(e[0] - .4, e[1] - 13.4) < 1.5) return p; } return [rr(-6, 6), rr(24, 26)]; };
   const quiet = () => s.act == 'sleep' || s.act == 'dawn', night = () => s.light == 'night' || s.light == 'sleep';
   const crowd = () => quiet() ? 1 : 20 + Math.round((1 - s.power) * 2);
   function startWave() {
@@ -258,8 +260,8 @@ const Shelter = (canvas, opt = {}) => {
     if (z.way.length) { z.pose = 'shamble'; walk(z, dt, .6 + z.k * .3); return; } z.pose = 'reach'; turn(z, PI + (z.k - .5) * .7, dt * 2); /* 停下来就朝着墙里伸手 */ z.idle = (z.idle || 0) - dt; if (z.idle <= 0) { z.idle = rr(3, 9); const p = pick(RING.filter(q => Math.hypot(q[0] - z.x, q[1] - z.z) < 7 && !zeds.some(o => o != z && o.up && Math.hypot(o.x - q[0], o.z - q[1]) < 1.6))) || pick(RING); z.way = path(z.x, z.z, p[0] + rr(-.4, .4), p[1] + rr(-.4, .4), 1); }
   }
   function war1(dt) {
-    const up = zeds.filter(z => z.up), roam = up.filter(z => z.state == 'roam'), want = war.on ? 0 : crowd();
-    if (!war.on && roam.length < want) { const z = zeds.find(z => !z.up); if (z) { if (placing) { const p = pick(RING.filter(q => !up.some(o => Math.hypot(o.x - q[0], o.z - q[1]) < 1.5)).concat([RING[0]])); born(z, p[0], p[1]); } else born(z, ...edge()); } } else if (!war.on && roam.length > want + 1) leave(roam[0]);
+    const up = zeds.filter(z => z.up), roam = up.filter(z => z.state == 'roam'), want = war.on ? 13 : crowd(); // 打起来的时候外面也还站着一大群
+    if (roam.length < want && (!war.on || R() < dt * 1.5)) { const z = zeds.find(z => !z.up); if (z) { if (placing) { const p = pick(RING.filter(q => !up.some(o => Math.hypot(o.x - q[0], o.z - q[1]) < 1.5)).concat([RING[0]])); born(z, p[0], p[1]); } else born(z, ...edge()); } } else if (!war.on && roam.length > want + 1) leave(roam[0]);
     if (war.on) { war.t += dt; const n = up.filter(z => z.hp > 0 && (z.state == 'come' || z.state == 'hit')).length; if (!n || war.t > 60 || quiet()) endWave(); } else if (!quiet()) { war.next -= dt; if (war.next <= 0) startWave(); }
     if (mend && mend.who >= men.length) mend = null;
     if (!war.on) { SPOT.forEach(p => p.dmg = Math.max(0, p.dmg - dt * .9)); if (!mend && broken.size && men.length > 1) { const i = [...broken][0]; mend = { i, x: COL[i][0] + .5, who: Math.min(men.length - 1, 3) }; } }
@@ -269,7 +271,7 @@ const Shelter = (canvas, opt = {}) => {
 
   /* ---------- 镜头和天色 ---------- */
   const r = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power', preserveDrawingBuffer: !!opt.keep }); r.outputColorSpace = 'srgb-linear'; r.autoClear = false;
-  const scene = new T.Scene(), cam = new T.PerspectiveCamera(36, 1, 1, 170), view = { yaw: PI + .1, pitch: .5, zoom: 1, d: 25, at: [-.6, 9.4, 15.9] }, U = W.uniforms; let dpr = Math.min(window.devicePixelRatio || 1, 2), auto = 0, cw = 0, ch = 0;
+  const scene = new T.Scene(), cam = new T.PerspectiveCamera(36, 1, 1, 170), view = { yaw: PI + .1, pitch: .5, zoom: 1, d: 25.6, at: [-.6, 9.4, 15.6] }, U = W.uniforms; let dpr = Math.min(window.devicePixelRatio || 1, 2), auto = 0, cw = 0, ch = 0;
   const st = { r, scene, cam, frames: 0, shift: [0, 0], get dpr() { return dpr; }, setDpr(v) { dpr = v; st.size(cw, ch); }, size(w, h) { if (!w || !h) return; cw = w; ch = h; r.setPixelRatio(dpr); r.setSize(w, h, false); cam.aspect = w / h; cam.setViewOffset(w, h, -w * st.shift[0], h * st.shift[1], w, h); aim(0); }, draw() { r.clear(); r.render(scene, cam); st.frames++; } };
   function aim(dt) { auto += dt; const a = cam.aspect, back = 0, /* 背后是林子：抬高、拉远一点，不贴进树里 */ d = view.d * (a < .82 ? .82 / a * .97 + .03 : a > 1.2 ? .84 : 1) / Math.min(view.zoom, 2.6 - 1.4 * back), y = view.yaw + (still ? 0 : S(auto * .09) * .06), p = Math.max(view.pitch, .32 + .4 * back); const [ox, oy, oz] = view.at; cam.position.set(ox + S(y) * Math.cos(p) * d, oy + S(p) * d, oz + Math.cos(y) * Math.cos(p) * d); cam.lookAt(ox, oy, oz); far = d; cam.far = d + 110; cam.updateProjectionMatrix(); dome.position.copy(cam.position); }
   let far = 43.5; const c3 = h => Mobs.hex(h).map(v => v / 255), LIGHT = { day: [[.96, .97, .9], .05, c3('a3b09c'), c3('6d858a'), 29, 60], dusk: [[.8, .62, .52], .06, c3('b9825c'), c3('5a4f70'), 29, 64], night: [[.33, .45, .58], .06, c3('182a32'), c3('0b151a'), 29, 62], sleep: [[.17, .24, .43], .05, c3('0b1120'), c3('060a15'), 50, 94], dawn: [[.88, .76, .7], .06, c3('e3b796'), c3('8fb0e0'), 50, 96] }, mood = JSON.parse(JSON.stringify(LIGHT.day)), top = { value: new T.Vector3() };
@@ -301,7 +303,7 @@ const Shelter = (canvas, opt = {}) => {
     Mobs.begin(); const cap = s.hol == 'xmas'; men.forEach(m => { if (!m.hid) { Mobs.show({ ...m, cap: cap && m.i % 3 != 1 && !name(Math.floor(m.x), G + 3, Math.floor(m.z)), y: m.y + m.lift, hold: m.tool, load: m.load }); } }); zeds.forEach(z => z.up && Mobs.show({ ...z, hold: null, cap: cap && z.i == 2 }));
     for (const b of bits) { Mobs.place(BM, b.x, b.y, b.z, 0, 0, 0).scale(v3.set(b.s, b.s, b.s)); Mobs.draw.bit(BM, b.lit ? [15, 15] : W.at(b.x, b.y, b.z).map(v => Math.max(v, b.lo || 5)), b.lit && b.life < .5 ? b.c.map(v => v * (.35 + b.life * 1.3)) : b.c); } hap.paint();
     for (const a of arrows) { const p = q => { const z = a.z; return [a.a[0] + (z.x - a.a[0]) * q, a.a[1] + (z.y + 1.1 - a.a[1]) * q + S(q * PI) * a.d * 1.6, a.a[2] + (z.z - a.a[2]) * q]; }, u = p(a.t), v = p(a.t + .04), d = Math.hypot(v[0] - u[0], v[2] - u[2]); Mobs.place(BM, ...u, -Math.atan2(v[1] - u[1], d), Math.atan2(v[0] - u[0], v[2] - u[2]), 0).multiply(Mobs.place(BM2, 0, 0, 0, 0, -PI / 2, 0)); Mobs.draw.arrow(BM, [15, 9], WHITE); }
-    for (const p of SPOT) if (p.front && p.dmg > 2) { const c = Math.min(2, p.dmg / 5 | 0), x = Math.floor(p.x); for (const y of [H, G + 2]) Mobs.draw.crack(Mobs.place(BM, x, y, p.gate ? 8.255 : 9.005, 0, 0, 0), [15, 15], WHITE, TEX.id['crack' + (y == H ? Math.max(0, c - 1) : c)]); }
+    for (const p of SPOT) if (p.front && p.dmg > 2 && !(p.gate && built.gate)) { const c = Math.min(2, p.dmg / 5 | 0), x = Math.floor(p.x); for (const y of [H, G + 2]) Mobs.draw.crack(Mobs.place(BM, x, y, p.gate ? 8.255 : 9.005, 0, 0, 0), [15, 15], WHITE, TEX.id['crack' + (y == H ? Math.max(0, c - 1) : c)]); }
     Mobs.end();
   }
   const BM2 = Mobs.M();
@@ -317,7 +319,7 @@ const Shelter = (canvas, opt = {}) => {
       if (best) { if (best.zed) { best.hp += war.on && war.t > 38 ? 2 : 1; hurt(best, { x: best.x, z: best.z - 1 }); puff(best.x, best.y + 1.3, best.z, 12, CHIP, .5, 2.2, 1.6); } else { best.greet = 2.6; best.fid = null; } return best.zed ? 'zed' : 'man'; }
       const q = [at(-1, H, 8.6), at(3, H, 8.6), at(3, H + 3.4, 8.6), at(-1, H + 3.4, 8.6)], within = q.every((p, i) => { const o = q[(i + 1) % 4]; return (o[0] - p[0]) * (y - p[1]) - (o[1] - p[1]) * (x - p[0]) <= 0; }); if (within) { gateT = 1.8; puff(1, H + .1, 9, 18, s.snow > .3 ? SMOKE : DUST, 1.6, 1.2, 1.6); return 'gate'; }
       v3.set(x * 2 - 1, 1 - y * 2, .5).unproject(cam).sub(cam.position).normalize(); const d = [v3.x, v3.y, v3.z], o = cam.position; for (let k = 8; k < 110; k += .12) { const X = o.x + d[0] * k, Y = o.y + d[1] * k, Z = o.z + d[2] * k; if (Y < G) break; const n = name(Math.floor(X), Math.floor(Y), Math.floor(Z)); if (!n || n == 'tuft') continue; const e = k - .5; puff(o.x + d[0] * e, o.y + d[1] * e, o.z + d[2] * e, 24, s.snow > .3 ? SNOW : /grass|dirt|leaf/.test(n) ? SOIL : DUST, .5, 3.4, 2); return 'spot'; }
-      return false;
+      puff(o.x + d[0] * 34, o.y + d[1] * 34, o.z + d[2] * 34, 24, SMOKE, .8, 3.4, 2); return 'sky';
     },
     /* 一步到位：打开时直接是进行中的样子，截图也用它 */
     settle(sec = 14) { placing = true; if (time < 1) { war.next = night() ? 24 + sec : 34 + sec; /* 先让小庆祝、稀有事演完，再来攻 */ for (let i = 0; i < 8; i++) war1(.01); } for (let i = 0; i < sec * 10; i++) step(.1); placing = false; lerp(1); U.snow.value = s.snow || 0; W.update(true); }, resize() { st.size(canvas.clientWidth, canvas.clientHeight); }, draw: () => st.draw() };
