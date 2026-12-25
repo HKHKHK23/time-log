@@ -6419,8 +6419,8 @@ void main() {
     return {
       // 撒一把鱼食：只是喂着玩，不算打卡，不动水质和天数
       feed: function () { if (!sim || document.hidden) return false; var nowR = perfNow(); spawnFood(14); foodWaveRemaining = 8; foodWaveTimer = 1.6; assignFeedReactionDelays(nowR); return true; },
-      // 点了画面的哪里（0..1，左上角是 0,0）：附近的鱼窜开，返回吓到几条
-      tap: function (x, y) { return startleAt(clamp(+x || 0, 0, 1), clamp(+y || 0, 0, 1)); },
+      // 点了画面的哪里（0..1，左上角是 0,0）：点到鱼，它甩尾窜开；点到宝箱，开盖冒泡；点别处，鱼食落在那里
+      tap: function (x, y) { return !sim || !LAY || document.hidden ? '' : touchAt(clamp(+x || 0, 0, 1), clamp(+y || 0, 0, 1)); },
       today: castToday,
       line: function () { var n = sim.totalStable || 0; return '水质' + computeWaterQuality().label + (n ? '，已稳定 ' + n + ' 天' : ''); },
       frames: function () { return frames; },
@@ -8270,6 +8270,17 @@ return { TILES, order, atlas, uvOf, near, rng, G, tex };
     actors.forEach(function (a) { if (a.tapD > R || a.leaving) return; n++; var dx = (a.sx - nx) * asp, dy = -(a.sy - ny), l = Math.hypot(dx, dy) + 0.02; a.sdx = dx / l + rand(-0.2, 0.2); a.sdy = dy / l * 0.55 - 0.18; a.sdz = -0.55 + rand(-0.3, 0.3); a.scare = 'flee'; a.scareT = rand(0.7, 1.15) + a.tapD * 0.5; a.scareV = a.sail ? rand(3.2, 4.2) : rand(2.6, 3.4); a.wakeUntil = nowR + rand(18000, 34000); a.asleep = false; a.spot = null; a.dir = null; a.v = Math.max(a.v, a.L * 0.9); });
     return n;
   }
+  // 点哪里哪里有反应。正在抢食的鱼不吓，接着点就接着喂
+  function touchAt(nx, ny) {
+    var nowR = perfNow(), asp = V.w / V.h, c = LAY.chest, p = project(c[0], c[1] + 0.35, c[2] + 0.4), hit = null, hd = 1;
+    if (Math.hypot((p[0] - nx) * asp, p[1] - ny) < 0.055) { tapRing(nx, ny); lidTap = 2.8; lidB = 0; return 'chest'; }
+    actors.forEach(function (a) { if (a.leaving || a.fade < 0.4 || a.state === 'feed' || a.scare === 'flee') return; var k = CAM.p[2] / (CAM.p[2] - a.z), l = a.L * k / V.TW * asp / 2, d = Math.hypot((a.sx - nx) * asp / (l * Math.max(0.4, Math.abs(Math.cos(a.yaw))) + 0.012), (a.sy - ny) / (l * 0.55 + 0.012)); if (d < hd) { hd = d; hit = a; } });
+    if (hit) { startleAt(nx, ny); return 'fish'; }
+    tapRing(nx, ny); foodAt(nx, ny);
+    lastFeedRealMs = nowR; bottomForageUntilMs = nowR + BOTTOM_FORAGE_MS;
+    actors.forEach(function (a) { if (a.state === 'feed') return; a.reactAt = Math.min(a.reactAt > nowR ? a.reactAt : Infinity, nowR + 60 + 700 * Math.hypot((a.sx - nx) * asp, a.sy - ny)); a.asleep = false; a.wakeUntil = 0; });
+    return 'food';
+  }
   function startleFishAt(px, py) { startleAt(clamp(px / (W || 1), 0, 1), clamp(py / (H || 1), 0, 1)); }
 
   function updateFish(dt60, tMs, dt, nowR) {
@@ -8370,6 +8381,16 @@ return { TILES, order, atlas, uvOf, near, rng, G, tex };
     for (i = foam.length - 1; i >= 0; i--) { var f = foam[i]; f.t -= dt; f.y = s - 0.04; if (f.t <= 0) foam.splice(i, 1); }
   }
   function spawnFood(count) { var n = 0, s = surfY(), nowR = perfNow(), cx = rand(-0.25, 0.25) * V.TW; for (var i = 0; i < pellets.length && n < count; i++) { var p = pellets[i]; if (p.on) continue; p.on = true; p.x = clamp(cx + (rand(-1, 1) + rand(-1, 1)) * V.TW * 0.24, -V.TW * 0.44, V.TW * 0.44); p.z = rand(-3.6, -0.8); p.y = s - 0.02; p.vx = rand(-0.25, 0.25); p.vz = rand(-0.2, 0.2); p.sp = rand(0.42, 0.85); p.r = rand(0.030, 0.050); p.phase = 0; p.fl = EMBED ? rand(0.1, 2.0) : rand(0.8, 4.2); p.ph = rand(0, 6); p.life = 100; p.at = nowR; p.who = null; p.c = Math.random() < 0.5 ? 0 : 1; n++; } surfRipple(cx, -2, 1); surfRipple(cx + 0.9, -1.5, 0.6); return n; }
+  // 手指点到的地方落一小撮；点在沙上就落在那块沙上，点到水面以上就浮在水面
+  function foodAt(nx, ny) {
+    var z = -1.7, p = unproject(nx, ny, z), s = surfY(), nowR = perfNow(), i, n, q, top; while (z < 0.1 && p[1] < groundY(p[0], z) + 0.2) { z += 0.15; p = unproject(nx, ny, z); }
+    top = p[1] > s - 0.1; if (top) surfRipple(p[0], z, 0.9); else for (i = 0; i < 4; i++) freeBubble(p[0] + rand(-0.2, 0.2), p[1] + rand(0, 0.25), z + 0.1, rand(0.02, 0.05), 0.02);
+    for (n = 0; n < 7; n++) {
+      q = null; for (i = 0; i < pellets.length; i++) { var o = pellets[i]; if (!o.on) { q = o; break; } if (!q || o.at < q.at) q = o; } // 池子满了，先收走最早的
+      q.on = true; q.z = clamp(z + rand(-0.45, 0.45), -3.6, 0.2); q.x = clamp(p[0] + rand(-0.42, 0.42), -halfWAt(q.z) * 0.94, halfWAt(q.z) * 0.94); q.y = clamp(p[1] + rand(-0.38, 0.38), groundY(q.x, q.z) + 0.06, s - 0.02);
+      q.vx = rand(-0.25, 0.25); q.vz = rand(-0.2, 0.2); q.sp = rand(0.24, 0.5); q.r = rand(0.030, 0.050); q.phase = top ? 0 : 1; q.fl = rand(0.4, 2.2); q.ph = rand(0, 6); q.life = 100; q.at = nowR - 300; q.who = null; q.c = Math.random() < 0.5 ? 0 : 1;
+    }
+  }
   function updatePellets(dt60, dt) {
     var s = surfY(); for (var i = 0; i < pellets.length; i++) { var p = pellets[i]; if (!p.on) continue; p.life -= dt; if (p.life <= 0) { p.on = false; continue; } p.ph += dt * 3;
       if (p.phase === 0) { p.y = s - 0.03 + Math.sin(p.ph) * 0.02; p.x += (p.vx + currentStrength * 0.3) * dt; p.z += p.vz * dt; p.vx *= Math.pow(0.3, dt); p.vz *= Math.pow(0.3, dt); p.fl -= dt; if (p.fl <= 0) p.phase = 1; }
@@ -8420,7 +8441,7 @@ return { TILES, order, atlas, uvOf, near, rng, G, tex };
      喂食、受惊、睡觉、水质差时都让路。网址加 ?act=名字 可以只看一种
      ===================================================================== */
   var play = { gap: 2.4, solo: 1.4, deck: [], guests: [], n: 0, now: null, last: '' };
-  var VIS = null, worm = null, crumb = null, puffs = [], gustK = 0, gustTo = 0, lidK = 0, lidTo = 0, lidV = 0, glowT = 0;
+  var VIS = null, worm = null, crumb = null, puffs = [], gustK = 0, gustTo = 0, lidK = 0, lidTo = 0, lidV = 0, lidTap = 0, lidB = 0, glowT = 0;
 
   /* ---------- 小工具 ---------- */
   function pickOf(list) { return list[Math.floor(Math.random() * list.length)]; }
@@ -8670,6 +8691,7 @@ return { TILES, order, atlas, uvOf, near, rng, G, tex };
     else if (!busy && !eating) { play.gap -= dt; if (play.gap <= 0) { play.gap = 3; nextStory(calm); } }
     if (!calm && !eating && !busy && !Q.act) { play.solo -= dt; if (play.solo <= 0) { play.solo = rand(1.8, 4.6); doSolo(); } }
     poseVisitor(dt); glowT = Math.max(0, glowT - dt); gustK += (gustTo - gustK) * (1 - Math.exp(-dt * 1.6));
+    if (lidTap > 0) { var L0 = LAY.chest; lidTap -= dt; lidTo = lidTap > 0 ? 1 : 0; lidB -= dt; if (lidTap > 0.5 && lidB <= 0) { lidB = 0.06; freeBubble(L0[0] + rand(-0.28, 0.28), L0[1] + 0.62, L0[2] + rand(-0.1, 0.3), rand(0.03, 0.075), 0.03); } } // 手指点开的
     lidV += ((lidTo - lidK) * 90 - lidV * 11) * dt; lidK += lidV * dt; if (lidK < 0) { lidK = 0; lidV = Math.abs(lidV) * 0.25; }
     for (var i = puffs.length - 1; i >= 0; i--) { var p = puffs[i]; p.t += dt; if (p.t > p.life) { puffs.splice(i, 1); continue; } var k = Math.exp(-dt * (p.c === 15 ? 0.3 : p.slow ? 1.7 : 2.2)); p.vx *= k; p.vz *= k; p.vy = p.vy * k - (p.c === 15 ? 0 : dt * (p.slow ? 0.22 : 0.35)); p.x += (p.vx + gustK * 0.8) * dt; p.y += p.vy * dt; p.z += p.vz * dt; }
     updateFest(dt);

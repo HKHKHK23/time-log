@@ -438,6 +438,13 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 #tank img{object-fit:cover}
 #tank iframe{opacity:0;transition:opacity .4s}
 #tank iframe.on{opacity:1}
+#tank{-webkit-touch-callout:none}
+#tank .was+img{animation:fade .5s ease}
+.backs{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.backs button{min-width:0;text-align:center;font-size:.8235rem;color:var(--mute)}
+.backs img{display:block;width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:14px;margin-bottom:8px}
+.backs button[aria-pressed="true"]{color:var(--ink);font-weight:600}
+.backs button[aria-pressed="true"] img{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--ink)}
 #tank .tcap{position:absolute;left:0;bottom:0;padding:5px 10px 6px;background:rgba(6,24,34,.78);color:#fff;font-size:.8235rem;font-weight:600}
 #tank:focus-visible{outline-offset:-3px}
 #tankfull{position:fixed;inset:0;z-index:5;background:#0b1a23;color:#eaf6fa;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
@@ -662,7 +669,7 @@ html.night.sky:has(#overlay .scrim){--strip:#000}
 (function(){var r=document.documentElement,f=parseFloat(getComputedStyle(r).fontSize)||17;if(f>24)r.style.fontSize='24px';else if(f<15)r.style.fontSize='15px';})();
 (function(){
 'use strict';
-var APP_VERSION='3.10.2';
+var APP_VERSION='3.11';
 var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=4,PRE2='tt.v1.pre2';
 /* one flat colour per kind of activity, all at a like lightness and a low saturation so that none shouts over the others; dark text (#141416)
    reads on every one but the last. The numbers keep their hue families, so stored colour numbers still mean the same hue */
@@ -4157,7 +4164,7 @@ function refreshSheet(){
 }
 function renderSheet(){
   if(holdingSlider()){slDeferred.sheet=true;return;}
-  var o=document.getElementById('overlay'),card=editing?editSheet():checkin?checkinSheet():exporting?exportSheet():syncEdit?syncSheet():itemEdit?itemSheet():snapView?snapSheet():planOpen?planSheet():swapOpen?swapSheet():filling?fillSheet():probing?probeSheet():null;
+  var o=document.getElementById('overlay'),card=editing?editSheet():checkin?checkinSheet():exporting?exportSheet():syncEdit?syncSheet():itemEdit?itemSheet():snapView?snapSheet():planOpen?planSheet():swapOpen?swapSheet():filling?fillSheet():probing?probeSheet():backOpen?backSheet():null;
   if(!card){o.textContent='';sheetShown=false;return;}
   var first=!sheetShown;
   var sc=el('div',{class:'scrim'+(sheetShown?' still':''),onclick:function(ev){if(ev.target===sc)dismiss(card);}},card);
@@ -4189,7 +4196,7 @@ function closeSheet(after){
   if(closing)return;
   var sc=document.querySelector('#overlay .scrim');
   var oddDone=checkin&&checkin.odd&&!checkin.undone?checkin:null;
-  function done(){closing=false;openState=null;discardArmed=false;planOpen=null;editing=null;checkin=null;exporting=null;syncEdit=false;itemEdit=null;snapView=false;swapOpen=false;swapTidy=false;swapMore=false;filling=null;probing=null;confirmSnap=-1;confirmDel=false;if(oddDone)openJust(entryOf(oddDone.id),oddDone.next,oddDone.sw,true);render();if(after)after();applyUpdate();}
+  function done(){closing=false;openState=null;discardArmed=false;planOpen=null;editing=null;checkin=null;exporting=null;syncEdit=false;itemEdit=null;snapView=false;swapOpen=false;swapTidy=false;swapMore=false;filling=null;probing=null;backOpen=false;confirmSnap=-1;confirmDel=false;if(oddDone)openJust(entryOf(oddDone.id),oddDone.next,oddDone.sw,true);render();if(after)after();applyUpdate();}
   if(!sc||reduced()){done();return;}
   closing=true;sc.classList.add('out');setTimeout(done,180);
 }
@@ -4230,24 +4237,40 @@ function tick(){
    whatever is shown, so it has missed nothing when it comes back; tankDraw is the picture. The shelter needs no account: it reads tt.v1 */
 var TANK='tt.tank',TANK_SAVE='cyberAquarium.v3',tk={f:null,t0:0,off:0,timer:0,open:false,begun:null,water:false,bad:0,fail:0,shot:0,redo:0,fr:-1,frAt:0,fed:0,sig:null};
 var BACK_KEY='tt.back',SHELTER='tt.shelter',BACKS=[
-  {k:'tank',name:'鱼缸',url:'tank/index.html',pre:TANK,bg:'#3a96c0',feed:'喂鱼'},
-  {k:'shelter',name:'避难所',url:'shelter/index.html',pre:SHELTER,bg:'#12181b',feed:'加餐'},
+  {k:'tank',name:'鱼缸',url:'tank/index.html',pre:TANK,bg:'#3a96c0',feed:'喂鱼',touch:1},
+  {k:'shelter',name:'避难所',url:'shelter/index.html',pre:SHELTER,bg:'#12181b',feed:'加餐',touch:1},
   {k:'town',name:'雪山小镇',url:'town/index.html',pre:'tt.town',bg:'#10161f',feed:'热饮'},
-  {k:'harbor',name:'海边渔港',url:'harbor/index.html',pre:'tt.harbor',bg:'#0f1b24',feed:'热汤'},
-  {k:'market',name:'夜市小街',url:'market/index.html',pre:'tt.market',bg:'#17141c',feed:'宵夜'}
+  {k:'harbor',name:'海边渔港',url:'harbor/index.html',pre:'tt.harbor',bg:'#0f1b24',feed:'热汤'}
 ];
-/* 3.10.2: the six desks are not shown any more (HK 12-25); their pages stay in the repository. Whoever stood on one is back at the tank,
-   and the stills they kept are let go */
-(function(){try{['desk','ink','anime','manga','shui','us'].forEach(function(k){if(localStorage.getItem(BACK_KEY)===k)localStorage.removeItem(BACK_KEY);localStorage.removeItem('tt.'+k+'.still');});}catch(x){}})();
+/* 3.11: the picture goes with what he does (HK 12-25: 换一个行为切换一次). One for each kind, so that it says what is running; weighed against taking turns on
+   ten of his days: 24 of 25 changes of what he does change the picture, and none of the four has more than a third of the time he is awake */
+var BACK_FOR='tt.back.for',BACK_OF={'学习':'shelter','运动':'town','做饭吃饭':'town','娱乐':'harbor','杂事':'tank','睡觉':'tank'};
+/* 3.10.2, 3.11: the six desks and the night market are not shown any more (HK 12-25); their pages stay in the repository. Whoever stood on one is
+   back at the tank, and the stills they kept are let go */
+(function(){try{['desk','ink','anime','manga','shui','us','market'].forEach(function(k){if(localStorage.getItem(BACK_KEY)===k)localStorage.removeItem(BACK_KEY);localStorage.removeItem('tt.'+k+'.still');});}catch(x){}})();
 function backNow(){var k='';try{k=localStorage.getItem(BACK_KEY)||'';}catch(x){}return BACKS.filter(function(b){return b.k===k;})[0]||BACKS[0];}
 function backSet(k){
   if(k===backNow().k)return;
+  var im=document.querySelector('#tank img:not(.was)');[].forEach.call(document.querySelectorAll('#tank .was'),function(x){x.remove();});
+  if(im){im.className='was';im.onload=null;setTimeout(function(){im.remove();},700);}   /* the one before stays under the new one while that comes up */
   tankDrop();tk.bad=tk.fail=tk.redo=tk.off=0;tk.sig=null;tk.water=false;
   try{
     localStorage.setItem(BACK_KEY,k);
     /* the shelter counts from the day it was first chosen */
     if(k==='shelter'&&!shelterSince())localStorage.setItem(SHELTER+'.since',String(dayStart(dkey(Date.now()))));
   }catch(x){}
+}
+/* called before the picture is drawn. A thing is new when another record runs, under another name or on another day; what he does while something is on hold
+   belongs to that thing, and so does going on with it. What he chose by hand stays until then. 撤销 brings back the picture there was */
+function backFollow(){
+  var r=running(),was=null,now,k;if(!r||midOf(r))return;
+  try{was=JSON.parse(localStorage.getItem(BACK_FOR)||'null');}catch(x){}
+  now={id:r.id,k:r.k,n:didName(r),d:dkey(r.s)};k=BACK_OF[itemOf(r.k).group]||'tank';
+  if(was&&was.k===now.k&&(was.id===now.id||goingBack||was.n===now.n&&was.d===now.d)){if(was.id===now.id&&was.n===now.n)return;now.was=was.was;k='';}
+  else if(was&&was.was&&was.was.id===now.id&&was.was.k===now.k)k=was.was.b;
+  else if(was&&was.id!==now.id)now.was={id:was.id,k:was.k,b:backNow().k};
+  try{localStorage.setItem(BACK_FOR,JSON.stringify(now));}catch(x){}
+  if(k)backSet(k);
 }
 function tankGet(k){try{return JSON.parse(localStorage.getItem(TANK+k)||'null');}catch(x){return null;}}
 function tankPut(k,v){try{if(v==null)localStorage.removeItem(TANK+k);else localStorage.setItem(TANK+k,JSON.stringify(v));}catch(x){}}
@@ -4276,6 +4299,7 @@ function tankGone(k,id){
   var e=entryOf(id);return !e||(k!=='sleep'&&e.e==null)||(k==='exercise'?e.k!=='gym':!isSleep(e.k)||(e.e!=null&&e.e-e.s<3*36e5));
 }
 function tankSync(now){
+  if(tankOn())backFollow();
   var on=view==='now'&&tankOn(),bad=tk.bad&&now-tk.bad<36e5,go=on&&tankNote(now);
   document.querySelector('.app').classList.toggle('tank',on&&!bad);
   if(on&&!bad)tankDraw(now,go);
@@ -4319,15 +4343,16 @@ function tankDraw(now,go){
   tankStill();tankPlay();
 }
 function tankStill(){
-  var b=backNow(),box=document.getElementById('tank'),im=box.querySelector('img'),src='',cap=b.k==='tank'?tankGet('.cap'):null,c=box.querySelector('.tcap');
+  var b=backNow(),box=document.getElementById('tank'),im=box.querySelector('img:not(.was)'),src='',cap=b.k==='tank'?tankGet('.cap'):null,c=box.querySelector('.tcap');
   try{src=localStorage.getItem(b.pre+'.still')||'';}catch(x){}
   box.style.background=b.bg;box.setAttribute('aria-label',b.name);
-  if(!src){skyC='';if(im){im.remove();im=null;}}
-  if(src&&(!im||im.src!==src)){if(!im){im=el('img',{alt:'',onload:function(){skyOf(this);this.hidden=this.naturalWidth>this.naturalHeight&&box.clientWidth<box.clientHeight;}});box.insertBefore(im,box.firstChild);}im.src=src;}
+  src=src||new URL(thumbOf(b),location.href).href;   /* never seen on this phone yet: the small picture it is chosen by */
+  if(!im||im.src!==src){if(!im){im=el('img',{alt:'',onerror:function(){skyC='';this.remove();},onload:function(){skyOf(this);this.hidden=this.naturalWidth>this.naturalHeight&&box.clientWidth<box.clientHeight;}});box.insertBefore(im,box.querySelector('.was')?box.querySelector('.was').nextSibling:box.firstChild);}im.src=src;}
   var txt=cap&&cap.d===dkey(Date.now())?cap.t:'';
   if(txt&&!c){c=el('span',{class:'tcap'});box.appendChild(c);}
   if(c){if(txt)c.textContent=txt;else c.remove();}
 }
+function thumbOf(b){return b.url.replace('index.html','thumb.jpg');}
 function tankRest(v){try{tk.f.contentWindow.__fx.pause(v);}catch(err){}tk.rest=v;tk.fr=-1;}
 function tankPlay(){
   if(document.hidden||tk.open)return;
@@ -4340,7 +4365,7 @@ function tankTick(){
   var w=null,x=null,now=Date.now(),b=backNow(),fish=b.k==='tank';if(!tk.f||tk.rest||document.hidden)return;
   try{w=tk.f.contentWindow;x=w.__fx;}catch(err){}
   /* no answer: no network and never opened before, or the page is broken. Without a picture to show the strip goes away for an hour */
-  if(!x){if(now-tk.t0>20000){tankDrop();if(!document.querySelector('#tank img')){tk.bad=now;render();}else{tk.fail=now;tankStill();}}return;}
+  if(!x){if(now-tk.t0>20000){tankDrop();if(!document.querySelector('#tank img:not(.was)')){tk.bad=now;render();}else{tk.fail=now;tankStill();}}return;}
   if(!tk.shot){tk.shot=now+8000;tk.frAt=now;w.requestAnimationFrame(function(){w.requestAnimationFrame(function(){if(tk.f)tk.f.classList.add('on');});});}
   if(fish&&tankGet('.q')){x.play();tk.off=now+13000;tk.shot=Math.max(tk.shot,tk.off);}
   if(fish&&tk.water){tk.water=false;x.water();tk.off=now+13000;tk.shot=Math.max(tk.shot,tk.off);}
@@ -4385,14 +4410,15 @@ function tankOpen(){
   load();document.addEventListener('keydown',esc);document.body.appendChild(box);app.inert=true;b.focus();
 }
 /* ---------- what the picture can do, on 今天 itself ----------
-   3.7: no button and no word stands on it (HK 12-23: 中间为什么突然冒个按钮). A tap feeds, a stroke to the side brings the next picture; both are
-   in 设置 → 背景 as well. A picture may answer __fx.feed() (a treat, only to look at: it ticks nothing) and __fx.tap(x,y) (touched there, both from 0 to 1) */
+   3.7: no button and no word stands on it (HK 12-23: 中间为什么突然冒个按钮). 3.11: a tap is answered where the finger is, as often as he taps; held for
+   half a second the small pictures come up to choose another by, which is in 设置 → 背景 as well. A picture answers __fx.tap(x,y) (touched there, both from 0
+   to 1) and __fx.feed() (a treat, only to look at: it ticks nothing). touch in BACKS: its tap has an answer for every place, so nothing is fed besides */
 function fxOf(){try{return tk.f&&!tk.rest&&tk.f.classList.contains('on')&&tk.f.contentWindow.__fx||null;}catch(x){return null;}}
 function fxFeed(x){var now=Date.now();if(!x||!x.feed||now-tk.fed<6000)return;tk.fed=now;try{x.feed();}catch(err){}haptic();}   /* one handful at a time */
 function tankTap(ev){
-  var r=document.getElementById('tank').getBoundingClientRect(),x=fxOf();
-  if(x&&x.tap&&backNow().k!=='tank'&&ev&&ev.clientX)try{x.tap((ev.clientX-r.left)/r.width,(ev.clientY-r.top)/r.height);}catch(err){}   /* a knock on the glass would drive the fish from the food */
-  fxFeed(x);
+  var r=document.getElementById('tank').getBoundingClientRect(),x=fxOf(),at=ev&&ev.clientX?[(ev.clientX-r.left)/r.width,(ev.clientY-r.top)/r.height]:[.5,.45];
+  if(x&&x.tap)try{x.tap(at[0],at[1]);}catch(err){}
+  if(backNow().touch){if(x)haptic();}else fxFeed(x);
 }
 /* a backup brings its tank along; one that has come further is not replaced */
 function tankRestore(t){
@@ -4402,24 +4428,37 @@ function tankRestore(t){
 function shelterSince(){try{return Number(localStorage.getItem(SHELTER+'.since'))||0;}catch(x){return 0;}}
 /* the shelter has nothing to bring along but the day it began; the earlier one stays */
 function shelterRestore(t){var c=shelterSince();if(!(t>0)||t>Date.now()||(c&&c<=t))return;try{localStorage.setItem(SHELTER+'.since',String(t));}catch(x){}}
-/* a tap touches the picture, a clear stroke to the side brings the next one */
+/* a tap touches the picture, holding it brings the small pictures. A stroke changes nothing any more; the first two are told what does */
+var HINT_KEY='tt.back.hint',backOpen=false;
 (function(){
-  var box=document.getElementById('tank'),at=null,slid=0;
-  box.addEventListener('pointerdown',function(ev){at=ev.isPrimary?{x:ev.clientX,y:ev.clientY}:null;});
-  box.addEventListener('pointercancel',function(){at=null;});
-  box.addEventListener('pointerup',function(ev){
-    if(!at||closing)return;var dx=ev.clientX-at.x,dy=ev.clientY-at.y,n=BACKS.length,i;at=null;
-    if(Math.max(Math.abs(dx),Math.abs(dy))>12)slid=Date.now();
-    if(Math.abs(dx)<60||Math.abs(dx)<2*Math.abs(dy))return;
-    for(i=0;BACKS[i].k!==backNow().k;)i++;
-    backSet(BACKS[(i+(dx<0?1:n-1))%n].k);
-    tankSync(Date.now());
+  var box=document.getElementById('tank'),at=null,timer=0,off=false;
+  function stop(){clearTimeout(timer);timer=0;}
+  box.addEventListener('pointerdown',function(ev){
+    stop();off=false;at=ev.isPrimary&&!ev.button?{x:ev.clientX,y:ev.clientY}:null;
+    if(at)timer=setTimeout(function(){timer=0;if(!at||closing||sheetShown||view!=='now')return;at=null;off=true;haptic();backOpen=true;renderSheet();},480);
   });
-  box.addEventListener('click',function(ev){if(Date.now()-slid>400)tankTap(ev);});
+  box.addEventListener('pointermove',function(ev){if(at&&Math.max(Math.abs(ev.clientX-at.x),Math.abs(ev.clientY-at.y))>10){stop();off=true;}});
+  box.addEventListener('pointercancel',function(){stop();at=null;});
+  box.addEventListener('pointerup',function(ev){
+    stop();if(!at)return;var dx=Math.abs(ev.clientX-at.x),dy=Math.abs(ev.clientY-at.y),n=0;at=null;
+    if(dx<60||dx<2*dy)return;
+    try{n=+localStorage.getItem(HINT_KEY)||0;if(n<2)localStorage.setItem(HINT_KEY,String(n+1));}catch(x){n=2;}
+    if(n<2)toast('按住画面，可以换背景');
+  });
+  box.addEventListener('contextmenu',function(ev){ev.preventDefault();});
+  box.addEventListener('click',function(ev){if(!off||!ev.detail)tankTap(ev);off=false;});
 })();
+function backSheet(){
+  var cur=backNow().k;
+  return el('div',{class:'sheet',id:'backs',role:'dialog','aria-modal':'true','aria-labelledby':'sheet-title'},
+    shead('换背景','只管到你开始下一件事',tbBack('关闭')),
+    el('div',{class:'backs'},BACKS.map(function(b){
+      return el('button',{type:'button',value:b.k,'aria-pressed':b.k===cur?'true':'false',onclick:once(function(){haptic();backSet(b.k);closeSheet();})},el('img',{src:thumbOf(b),alt:''}),el('span',{text:b.name}));
+    })));
+}
 
 /* nothing is redrawn or reloaded under a sheet, the settings page, or a field that is being typed in or picked from */
-function quiet(){var f=document.activeElement;return !holdingSlider()&&!planOpen&&!editing&&!checkin&&!exporting&&!syncEdit&&!itemEdit&&!snapView&&!swapOpen&&!filling&&!probing&&!tk.open&&view!=='setup'&&!(f&&/^(INPUT|SELECT|TEXTAREA)$/.test(f.tagName));}
+function quiet(){var f=document.activeElement;return !holdingSlider()&&!planOpen&&!editing&&!checkin&&!exporting&&!syncEdit&&!itemEdit&&!snapView&&!swapOpen&&!filling&&!probing&&!backOpen&&!tk.open&&view!=='setup'&&!(f&&/^(INPUT|SELECT|TEXTAREA)$/.test(f.tagName));}
 function homeScreen(){try{return navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;}catch(err){return false;}}
 /* a newer copy has been fetched: switch to it at a moment when nothing is being typed or edited */
 var updateReady=null;

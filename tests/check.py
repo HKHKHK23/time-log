@@ -1221,11 +1221,14 @@ with sync_playwright() as p:
         b=pg.locator('#tank').bounding_box(); x,y=b['x']+b['width']/2,b['y']+b['height']*.45; pg.mouse.move(x-dx/2,y-dy/2); pg.mouse.down(); pg.mouse.move(x,y); pg.mouse.move(x+dx/2,y+dy/2); pg.mouse.up(); pg.wait_for_timeout(200)
     nm=lambda pg: pg.get_attribute('#tank','aria-label')
     ctx,pg,rl=at(13.6,ORD((1,)),DAY28,tank=True); tank_until(pg,lambda t:t['wake']); a=LS(pg,'tt.v1'); stroke(pg,20,-160); ok(nm(pg)=='鱼缸' and LS(pg,'tt.back') is None,'up and down: not another picture',nm(pg))
-    stroke(pg,-160); ok(nm(pg)=='避难所' and pg.locator('#tankfull').count()==0 and tx(pg,'#tank')=='','(3.7) to the side: the shelter, no word on the picture, not opened',(nm(pg),tx(pg,'#tank')))
+    stroke(pg,-160); ok(nm(pg)=='鱼缸' and '按住' in tx(pg,'#toast'),'(3.11) to the side: nothing but a word on how it is done',nm(pg))
+    def hold(pg,k):
+        b=pg.locator('#tank').bounding_box(); pg.mouse.move(b['x']+b['width']/2,b['y']+b['height']/2); pg.mouse.down(); pg.clock.run_for(700); pg.wait_for_timeout(100); pg.mouse.up(); pg.wait_for_timeout(200); pg.click('.backs button[value=%s]'%k); go(pg,500)
+    hold(pg,'shelter'); ok(nm(pg)=='避难所' and pg.locator('#tankfull').count()==0 and pg.locator('#backs').count()==0 and tx(pg,'#tank')=='','held: the small pictures, the shelter, no word on the picture',(nm(pg),tx(pg,'#tank')))
     FR="()=>{try{return document.querySelector('#tank iframe').contentWindow.__fx.frames()}catch(e){return -1}}"
     ok(wait_js(pg,SH) and wait_js(pg,"()=>(%s)()>3"%FR),'it moves'); f0=pg.evaluate(FR); pg.wait_for_timeout(1500); ok(pg.evaluate(FR)>f0,'and goes on moving'); ok(LS(pg,'tt.v1')==a,'the records are as they were')
     pg.evaluate("document.querySelector('#tank iframe').contentWindow.document.getElementById('glCanvas').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()"); pg.wait_for_timeout(300); pg.clock.run_for(1000); pg.wait_for_timeout(500); ok(wait_js(pg,"()=>{const f=document.querySelector('#tank iframe');return !!(f&&f.contentWindow.__fx&&!f.contentWindow.__fx.lost())}"),'the drawing surface taken away: made anew')
-    stroke(pg,160); ok(nm(pg)=='鱼缸' and LS(pg,'tt.back')=='tank','back the other way'); bye(ctx,pg,'28 stroke')
+    hold(pg,'tank'); ok(nm(pg)=='鱼缸' and LS(pg,'tt.back')=='tank','and back'); bye(ctx,pg,'28 stroke')
     # the shelter page only reads the records; a page that cannot be loaded leaves the rest as it was
     SHB=";localStorage.setItem('tt.back','shelter');localStorage.setItem('tt.shelter.since','%d');"%T(0,5*60)
     ctx,pg,rl=at(13.6,ORD((1,)),DAY28,tank=True,init=SHB); wait_js(pg,SH); a=LS(pg,'tt.v1'); pg.evaluate("document.querySelector('#tank iframe').contentWindow.__fx.play()"); pg.wait_for_timeout(500); ok(LS(pg,'tt.v1')==a,'the records are not touched'); bye(ctx,pg,'28 read only')

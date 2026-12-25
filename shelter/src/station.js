@@ -102,8 +102,8 @@ const Shelter = (canvas, opt = {}) => {
   const SANTA = Mobs.skin({ skin: 'e0b494', hair: 'eef0f2', top: 'b5302a', leg: '9a2823', beard: 1, sleeve: 10 });
 
   /* ---------- 碎屑和箭 ---------- */
-  const bits = [], arrows = [], DUST = ['b9b4a8', '9a958a', '8a663d'], CHIP = ['7a5933', '5a3f23', '8a663d'], SOIL = ['79553a', '5f8a3a', '8f6b4a'], SMOKE = ['d8d8d8', 'b9b9b9', 'eeeeee'];
-  const puff = (x, y, z, n, cols, r = .6, up = 1.6) => { for (let i = 0; i < n && bits.length < 300; i++) bits.push({ x: x + rr(-r, r) * .7, y: y + rr(-r, r) * .6, z: z + rr(-r, r) * .7, vx: rr(-1, 1), vy: rr(.2, 1) * up, vz: rr(-1, 1), life: rr(.5, 1.1), c: Mobs.hex(pick(cols)).map(v => v / 255), s: rr(1, 2.4), g: cols == SMOKE ? -.4 : 7 }); };
+  const bits = [], arrows = [], DUST = ['b9b4a8', '9a958a', '8a663d'], CHIP = ['7a5933', '5a3f23', '8a663d'], SOIL = ['79553a', '5f8a3a', '8f6b4a'], SMOKE = ['d8d8d8', 'b9b9b9', 'eeeeee'], SNOW = ['ffffff', 'e6eef4', 'f4f8fb'];
+  const puff = (x, y, z, n, cols, r = .6, up = 1.6, big = 1) => { for (let i = 0; i < n && bits.length < 300; i++) bits.push({ x: x + rr(-r, r) * .7, y: y + rr(-r, r) * .6, z: z + rr(-r, r) * .7, vx: rr(-1, 1), vy: rr(.2, 1) * up, vz: rr(-1, 1), life: rr(.5, 1.1), c: Mobs.hex(pick(cols)).map(v => v / 255), s: rr(1, 2.4) * big, lo: big > 1 ? 11 : 5, /* 手指点出来的，夜里也看得见 */ g: cols == SMOKE ? -.4 : 7 }); };
 
   /* ---------- 找路：院里一张图，院外一张图 ---------- */
   const QX = -20, QZ = -14, QW = 41, QD = 42, ING = [], OUTG = [], cell = (x, z) => (Math.floor(z) - QZ) * QW + Math.floor(x) - QX;
@@ -283,7 +283,7 @@ const Shelter = (canvas, opt = {}) => {
   /* ---------- 搭起来 ---------- */
   const C2 = { G, H, R, rr, pick, clamp, PI, S, W, puff, walk, path, turn, joints, men, zeds, war, s, scene, SEAT, SANTA, DEAD, DUST, SMOKE, pose, bit: b => { if (bits.length < 400) bits.push(b); }, see: (x, y, z) => { cam.updateMatrixWorld(); v3.set(x, y, z).project(cam); return Math.abs(v3.x) < 1.06 && Math.abs(v3.y) < 1.1; }, keep: null, glowSky: 0 }, hap = Happen(C2);
   land(); fort(); hap.dress(); sync(true); gate(false); W.build(); U.map.value = TEX.done(); scene.add(dome, field, W.group, Mobs.group);
-  let time = 0, treat = 0, joining = 0, placing = true, gateT = 0; const BM = Mobs.M(), v3 = new T.Vector3(), WHITE = [1, 1, 1];
+  let time = 0, treat = 0, flare = 0, joining = 0, placing = true, gateT = 0; const BM = Mobs.M(), v3 = new T.Vector3(), WHITE = [1, 1, 1];
   function people(dt) {
     const n = clamp(Math.floor(s.people), 1, 8); while (men.length < n) { const i = men.length, m = spawn(i, i ? SEAT[(i - 1) % 7][0] : 3.5, i ? SEAT[(i - 1) % 7][1] - .1 : -9.8); if (joining && i) { m.x = -9.5; m.z = 15.5; joining = 0; } if (!i) m.y = m.floor = G + 8; men.push(m); } men.length = n;
     const t = men[0]; t.t += dt; t.cool = Math.max(0, t.cool - dt); t.tool = 'bow'; t.greet > 0 ? (t.pose = 'guard', turn(t, Math.atan2(cam.position.x - t.x, cam.position.z - t.z), dt * 5)) : war.on ? defend(t, 'shoot', dt) : (t.pose = 'guard', turn(t, S(t.t * .16) * 1.1, dt * 2)); // 塔上的
@@ -293,11 +293,11 @@ const Shelter = (canvas, opt = {}) => {
     dt = Math.min(dt, .1); time += dt; treat = Math.max(0, treat - dt); [...men, ...zeds].forEach(m => { m.greet = Math.max(0, m.greet - dt); if (m.fid && (m.fid.t -= dt) <= 0) m.fid = null; }); if (hap.dress()) { ING.length = OUTG.length = 0; W.relight(true); } sync(); lerp(Math.min(1, dt * .9)); hap.step(dt); people(dt); war1(dt);
     for (let i = arrows.length - 1; i >= 0; i--) { const a = arrows[i]; a.t += dt / a.d; if (a.t >= 1) { hurt(a.z, a.who); if (a.z.aimed) a.z.aimed--; arrows.splice(i, 1); } }
     for (let i = bits.length - 1; i >= 0; i--) { const b = bits[i]; b.life -= dt; if (b.life <= 0) { bits.splice(i, 1); continue; } b.vy -= b.g * dt; if (b.drag) { const e = Math.exp(-dt * b.drag); b.vx *= e; b.vy *= e; b.vz *= e; } b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; if (b.y < H + .04 && b.z < 21) { b.y = H + .04; b.vy = 0; b.vx *= .8; b.vz *= .8; } }
-    men.forEach(m => pose(m, dt)); zeds.forEach(z => z.up && pose(z, dt)); U.time.value = time; U.fireK.value = still ? 1 : .97 + .03 * S(time * 9) * S(time * 5.3); aim(dt); paint(); W.update();
+    men.forEach(m => pose(m, dt)); zeds.forEach(z => z.up && pose(z, dt)); U.time.value = time; flare = Math.max(0, flare - dt * .8); U.fireK.value = (still ? 1 : .97 + .03 * S(time * 9) * S(time * 5.3)) + flare * .35; aim(dt); paint(); W.update();
   }
   function paint() {
     Mobs.begin(); const cap = s.hol == 'xmas'; men.forEach(m => { if (!m.hid) { Mobs.show({ ...m, cap: cap && m.i % 3 != 1 && !name(Math.floor(m.x), G + 3, Math.floor(m.z)), y: m.y + m.lift, hold: m.tool, load: m.load }); } }); zeds.forEach(z => z.up && Mobs.show({ ...z, hold: null, cap: cap && z.i == 2 }));
-    for (const b of bits) { Mobs.place(BM, b.x, b.y, b.z, 0, 0, 0).scale(v3.set(b.s, b.s, b.s)); Mobs.draw.bit(BM, b.lit ? [15, 15] : W.at(b.x, b.y, b.z).map(v => Math.max(v, 5)), b.lit && b.life < .5 ? b.c.map(v => v * (.35 + b.life * 1.3)) : b.c); } hap.paint();
+    for (const b of bits) { Mobs.place(BM, b.x, b.y, b.z, 0, 0, 0).scale(v3.set(b.s, b.s, b.s)); Mobs.draw.bit(BM, b.lit ? [15, 15] : W.at(b.x, b.y, b.z).map(v => Math.max(v, b.lo || 5)), b.lit && b.life < .5 ? b.c.map(v => v * (.35 + b.life * 1.3)) : b.c); } hap.paint();
     for (const a of arrows) { const p = q => { const z = a.z; return [a.a[0] + (z.x - a.a[0]) * q, a.a[1] + (z.y + 1.1 - a.a[1]) * q + S(q * PI) * a.d * 1.6, a.a[2] + (z.z - a.a[2]) * q]; }, u = p(a.t), v = p(a.t + .04), d = Math.hypot(v[0] - u[0], v[2] - u[2]); Mobs.place(BM, ...u, -Math.atan2(v[1] - u[1], d), Math.atan2(v[0] - u[0], v[2] - u[2]), 0).multiply(Mobs.place(BM2, 0, 0, 0, 0, -PI / 2, 0)); Mobs.draw.arrow(BM, [15, 9], WHITE); }
     for (const p of SPOT) if (p.front && p.dmg > 2) { const c = Math.min(2, p.dmg / 5 | 0), x = Math.floor(p.x); for (const y of [H, G + 2]) Mobs.draw.crack(Mobs.place(BM, x, y, p.gate ? 8.255 : 9.005, 0, 0, 0), [15, 15], WHITE, TEX.id['crack' + (y == H ? Math.max(0, c - 1) : c)]); }
     Mobs.end();
@@ -307,8 +307,16 @@ const Shelter = (canvas, opt = {}) => {
     set(o) { Object.assign(s, o); }, event(k, n = 0) { if (hap.ACT[k]) return hap.start(k, n); if (k == 'finish') { hap.start(hap.FINISH[n % hap.FINISH.length], n); const a = s.act == 'scavenge' ? [6.5, G + 2.5, -4] : s.act == 'power' ? [6.5, G + 2.4, 2.5] : s.act == 'house' ? [-4, G + 1.8, 4] : [COL[clamp(goodN(), 0, 11)][0] + .5, G + 4, 8.5]; puff(...a, 30, ['ffd873', 'ffb83d', 'eef3f4'], .8, 3); } if (k == 'join') joining = 1; }, hapo: () => hap.cur && hap.cur.o, get happening() { return hap.cur && hap.cur.k; }, get busy() { return !!hap.cur || war.on && war.t < 60 || treat > 0; }, spots: SPOTS,
     /* 加餐：除了放哨的，大家围到火边吃一顿；只是动画，不碰进度 */
     feed() { treat = 18; if (war.on) endWave(); war.next = Math.max(war.next, 22); }, // 吃饭这会儿不来
-    /* 点画面（0 到 1）：点到人，抬头挥手；点到丧尸，它被推开一步 */
-    tap(x, y) { let best = null, bd = .11; for (const m of [...men, ...zeds]) { if (m.hid || m.zed && (!m.up || m.hp <= 0)) continue; v3.set(m.x, m.y + 1.2, m.z).project(cam); const d = Math.hypot((v3.x + 1) / 2 - x, ((1 - v3.y) / 2 - y) / cam.aspect); if (d < bd) { bd = d; best = m; } } if (!best) return false; if (best.zed) { best.hp += war.on && war.t > 38 ? 2 : 1; hurt(best, { x: best.x, z: best.z - 1 }); } else best.greet = 2.6; api.touch(); return true; },
+    /* 点画面（0 到 1，左上角是 0,0），点哪里哪里有反应：丧尸被推开一步，人抬头挥手，火堆蹿起火星、大家围过来吃一顿，大门开一下，别处溅起碎屑 */
+    tap(x, y) {
+      api.touch(); cam.updateMatrixWorld(); const at = (a, b, c) => { v3.set(a, b, c).project(cam); return [(v3.x + 1) / 2, (1 - v3.y) / 2]; }, off = p => Math.hypot(p[0] - x, (p[1] - y) / cam.aspect);
+      let best = null, bd = .07; for (const m of [...men, ...zeds]) { if (m.hid || m.zed && (!m.up || m.hp <= 0)) continue; const d = off(at(m.x, m.y + 1.1, m.z)); if (d < bd) { bd = d; best = m; } }
+      const fire = off(at(.5, H + .6, 3.5)); if (fire < .065 && fire < bd) { flare = 1; for (let i = 0; i < 34 && bits.length < 360; i++) bits.push({ x: .5 + rr(-.3, .3), y: H + rr(.3, .9), z: 3.5 + rr(-.3, .3), vx: rr(-.9, .9), vy: rr(2.2, 5.4), vz: rr(-.9, .9), drag: 1.1, life: rr(.5, 1.5), c: Mobs.hex(pick(['ffd873', 'ffb03a', 'ff7a2a'])).map(v => v / 255), s: rr(1.8, 3.8), g: 1.2, lit: 1 }); if (treat <= 0 && !war.on) api.feed(); return 'fire'; }
+      if (best) { if (best.zed) { best.hp += war.on && war.t > 38 ? 2 : 1; hurt(best, { x: best.x, z: best.z - 1 }); puff(best.x, best.y + 1.3, best.z, 12, CHIP, .5, 2.2, 1.6); } else { best.greet = 2.6; best.fid = null; } return best.zed ? 'zed' : 'man'; }
+      const q = [at(-1, H, 8.6), at(3, H, 8.6), at(3, H + 3.4, 8.6), at(-1, H + 3.4, 8.6)], within = q.every((p, i) => { const o = q[(i + 1) % 4]; return (o[0] - p[0]) * (y - p[1]) - (o[1] - p[1]) * (x - p[0]) <= 0; }); if (within) { gateT = 1.8; puff(1, H + .1, 9, 18, s.snow > .3 ? SMOKE : DUST, 1.6, 1.2, 1.6); return 'gate'; }
+      v3.set(x * 2 - 1, 1 - y * 2, .5).unproject(cam).sub(cam.position).normalize(); const d = [v3.x, v3.y, v3.z], o = cam.position; for (let k = 8; k < 110; k += .12) { const X = o.x + d[0] * k, Y = o.y + d[1] * k, Z = o.z + d[2] * k; if (Y < G) break; const n = name(Math.floor(X), Math.floor(Y), Math.floor(Z)); if (!n || n == 'tuft') continue; const e = k - .5; puff(o.x + d[0] * e, o.y + d[1] * e, o.z + d[2] * e, 24, s.snow > .3 ? SNOW : /grass|dirt|leaf/.test(n) ? SOIL : DUST, .5, 3.4, 2); return 'spot'; }
+      return false;
+    },
     /* 一步到位：打开时直接是进行中的样子，截图也用它 */
     settle(sec = 14) { placing = true; if (time < 1) { war.next = night() ? 24 + sec : 34 + sec; /* 先让小庆祝、稀有事演完，再来攻 */ for (let i = 0; i < 8; i++) war1(.01); } for (let i = 0; i < sec * 10; i++) step(.1); placing = false; lerp(1); U.snow.value = s.snow || 0; W.update(true); }, resize() { st.size(canvas.clientWidth, canvas.clientHeight); }, draw: () => st.draw() };
   /* 播放：每秒 30 格封顶，20 秒没人碰降到 20 格，切后台停；连着掉帧就降清晰度 */
