@@ -669,7 +669,7 @@ html.night.sky:has(#overlay .scrim){--strip:#000}
 (function(){var r=document.documentElement,f=parseFloat(getComputedStyle(r).fontSize)||17;if(f>24)r.style.fontSize='24px';else if(f<15)r.style.fontSize='15px';})();
 (function(){
 'use strict';
-var APP_VERSION='3.11';
+var APP_VERSION='3.11.1';
 var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=4,PRE2='tt.v1.pre2';
 /* one flat colour per kind of activity, all at a like lightness and a low saturation so that none shouts over the others; dark text (#141416)
    reads on every one but the last. The numbers keep their hue families, so stored colour numbers still mean the same hue */
@@ -4239,8 +4239,8 @@ var TANK='tt.tank',TANK_SAVE='cyberAquarium.v3',tk={f:null,t0:0,off:0,timer:0,op
 var BACK_KEY='tt.back',SHELTER='tt.shelter',BACKS=[
   {k:'tank',name:'鱼缸',url:'tank/index.html',pre:TANK,bg:'#3a96c0',feed:'喂鱼',touch:1},
   {k:'shelter',name:'避难所',url:'shelter/index.html',pre:SHELTER,bg:'#12181b',feed:'加餐',touch:1},
-  {k:'town',name:'雪山小镇',url:'town/index.html',pre:'tt.town',bg:'#10161f',feed:'热饮'},
-  {k:'harbor',name:'海边渔港',url:'harbor/index.html',pre:'tt.harbor',bg:'#0f1b24',feed:'热汤'}
+  {k:'town',name:'雪山',url:'town/index.html',pre:'tt.town',bg:'#10161f',feed:'热饮',touch:1},
+  {k:'harbor',name:'大海',url:'harbor/index.html',pre:'tt.harbor',bg:'#0b1a26',feed:'热汤',touch:1}
 ];
 /* 3.11: the picture goes with what he does (HK 12-25: 换一个行为切换一次). One for each kind, so that it says what is running; weighed against taking turns on
    ten of his days: 24 of 25 changes of what he does change the picture, and none of the four has more than a third of the time he is awake */
