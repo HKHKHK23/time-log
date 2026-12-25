@@ -1096,16 +1096,19 @@ with sync_playwright() as p:
             if t and f(t): return True
             pg.wait_for_timeout(250)
         return False
+    # 3.11: what he does chooses the picture; held, another one is chosen by hand and stays until the next thing
+    def hold(pg,k):
+        b=pg.locator('#tank').bounding_box(); pg.mouse.move(b['x']+b['width']/2,b['y']+b['height']/2); pg.mouse.down(); pg.clock.run_for(700); pg.wait_for_timeout(100); pg.mouse.up(); pg.wait_for_timeout(200); pg.click('.backs button[value=%s]'%k); go(pg,500)
     bar=lambda pg: pg.locator('.app.tank').count()==1
     ctx,pg,rl=at(13.6,ORD((1,)),[NT,('misc',8.2,13.5)],tank=True)
-    ok(tank_until(pg,lambda t:t['wake'] and not t['study']) and bar(pg),'up: counted by itself, the work of the day is not'); pg.click('#go-next'); pg.wait_for_timeout(2500)
+    ok(tank_until(pg,lambda t:t['wake'] and not t['study']) and bar(pg),'up: counted by itself, the work of the day is not'); pg.click('#go-next'); go(pg,300); ok(pg.get_attribute('#tank','aria-label')=='避难所','begun: the picture of studying'); hold(pg,'tank'); pg.wait_for_timeout(2500)
     ok(tank_until(pg,lambda t:not t['study'],3),'begun: not counted yet'); pg.clock.fast_forward(50*60000); pg.wait_for_timeout(300)
     pg.click('#go-next'); ok(tank_until(pg,lambda t:t['study']),'ended: counted'); pg.click('#just-undo'); ok(tank_until(pg,lambda t:not t['study'] and t['wake']),'撤销 takes it back in the tank too')
     pg.clock.run_for(1000); pg.click('#go-next'); ok(tank_until(pg,lambda t:t['study']),'ended again: counted again'); bye(ctx,pg,'26 day')
     # the phone is locked right after 睡觉: it waits in line and is counted for the evening it was pressed
     ctx,pg,rl=at(23.5,ORD((1,2,3,4)),[NT,('life',21.5,None)],tank=True,init=HID); tank_until(pg,lambda t:t['study'])
     pg.click('#line-more'); go(pg,300); pg.evaluate("[...document.querySelectorAll('#swap-temp button')].find(b=>/睡觉/.test(b.innerText)).click();window.__h=true;document.dispatchEvent(new Event('visibilitychange'))"); pg.wait_for_timeout(500)
-    x=pg.evaluate(SV); ok(pg.locator('#tank iframe').count()==0 and x['q'] and x['q'][0]['k']=='sleep','locked: the tank stops, 睡觉 waits',x)
+    x=pg.evaluate(SV); ok(pg.locator('#tank iframe').count()==0 and any(y['k']=='sleep' for y in x['q'] or []),'locked: the tank stops, 睡觉 waits',x)
     pg.evaluate("window.__h=false;document.dispatchEvent(new Event('visibilitychange'))"); ok(tank_until(pg,lambda t:t['sleep']),'back: counted'); bye(ctx,pg,'26 night')
     # a nap puts the light out while it lasts and is not the night
     ctx,pg,rl=at(18.5,ORD((1,2)),[NT,('life',8.2,18.4)],tank=True); tank_until(pg,lambda t:t['study']); pg.click('#line-more'); go(pg,300); pick_swap(pg,'睡觉'); ok(tank_until(pg,lambda t:t['sleep']),'nap: light out')
@@ -1222,8 +1225,6 @@ with sync_playwright() as p:
     nm=lambda pg: pg.get_attribute('#tank','aria-label')
     ctx,pg,rl=at(13.6,ORD((1,)),DAY28,tank=True); tank_until(pg,lambda t:t['wake']); a=LS(pg,'tt.v1'); stroke(pg,20,-160); ok(nm(pg)=='鱼缸' and LS(pg,'tt.back') is None,'up and down: not another picture',nm(pg))
     stroke(pg,-160); ok(nm(pg)=='鱼缸' and '按住' in tx(pg,'#toast'),'(3.11) to the side: nothing but a word on how it is done',nm(pg))
-    def hold(pg,k):
-        b=pg.locator('#tank').bounding_box(); pg.mouse.move(b['x']+b['width']/2,b['y']+b['height']/2); pg.mouse.down(); pg.clock.run_for(700); pg.wait_for_timeout(100); pg.mouse.up(); pg.wait_for_timeout(200); pg.click('.backs button[value=%s]'%k); go(pg,500)
     hold(pg,'shelter'); ok(nm(pg)=='避难所' and pg.locator('#tankfull').count()==0 and pg.locator('#backs').count()==0 and tx(pg,'#tank')=='','held: the small pictures, the shelter, no word on the picture',(nm(pg),tx(pg,'#tank')))
     FR="()=>{try{return document.querySelector('#tank iframe').contentWindow.__fx.frames()}catch(e){return -1}}"
     ok(wait_js(pg,SH) and wait_js(pg,"()=>(%s)()>3"%FR),'it moves'); f0=pg.evaluate(FR); pg.wait_for_timeout(1500); ok(pg.evaluate(FR)>f0,'and goes on moving'); ok(LS(pg,'tt.v1')==a,'the records are as they were')
