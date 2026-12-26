@@ -1253,6 +1253,17 @@ with sync_playwright() as p:
     ok(not bar(pg) and go_label(pg)=='开始 专业课 1','no shelter to be had: the page as before'); pg.click('#go-next'); go(pg); pg.clock.fast_forward(50*60000); pg.wait_for_timeout(300); pg.click('#go-next'); go(pg,300); ok(any(x['k']=='study' for x in pg.evaluate(SV)['q'] or []),'and the tank still gets its share'); bye(ctx,pg,'28 no shelter')
     ctx,pg,rl=at(13.6,ORD((1,)),DAY28,tank=True,init=";localStorage.setItem('tt.back','nowhere');"); ok(tank_until(pg,lambda t:t['wake']),'an unknown name in tt.back: the tank'); bye(ctx,pg,'28 unknown')
 
+    # ---------- 29 (3.15) the rest of the day stands below what runs; a tap on the lock screen ends it; what was forgotten ends where the band shows it ----------
+    PLAN29=lambda:[seq(1,'专业课 1',10,plan='约 1 小时。4 题：酶动力学'),seq(2,'午饭',12.75,'生活','约 1 小时。'),seq(3,'散步',14.5,'可丢','约 20 分钟。'),seq(4,'晚饭',18,'生活','约 1 小时。')]
+    LATER=lambda g: g.locator('#later .lt .what').all_inner_texts()
+    TAP=lambda g,i,t: g.evaluate("([i,t])=>caches.open('tt-knock').then(c=>c.put('tap',new Response(JSON.stringify({id:i,t:t}))))",[i,t])
+    DAY29=[('sleep',-0.2,8.2),('misc',8.2,12.5),('life',12.5,None)]
+    ctx,pg,rl=at(13,PLAN29(),DAY29); ok(LATER(pg)==['散步','晚饭'] and '酶动力学' in tx(pg,'#hero'),'lunch runs: the task with what it is about, then the rest in order, without the lunch',(LATER(pg),tx(pg,'#hero')))
+    ok(pg.locator('#hero button').filter(has_text='结束').count()==1,'what runs keeps its own button'); pg.locator('#later .lt').first.click(); go(pg,900); ok(E(pg)[-1]==('gym',13,None),'a tap on a row begins it',E(pg)); bye(ctx,pg,'29 later')
+    ctx,pg,rl=at(14,PLAN29(),DAY29); i=[e['id'] for e in entries(pg) if e['e'] is None][0]; TAP(pg,i,T(14)); pg.goto(BASE); go(pg,1500); pg.wait_for_timeout(300); go(pg,900)
+    ok(E(pg)[-1]==('life',12.5,14),'tapped on the lock screen with the App shut: ended when it opens',E(pg)); pg.click('#just-undo'); go(pg,900); pg.goto(BASE); go(pg,1500); ok(E(pg)[-1]==('life',12.5,None),'撤销, and the tap counts once',E(pg)); bye(ctx,pg,'29 tap')
+    ctx,pg,rl=at(14,PLAN29(),DAY29); TAP(pg,'nobody',T(14)); pg.goto(BASE); go(pg,1500); ok(E(pg)[-1][2] is None,'a tap about something else ends nothing',E(pg)); bye(ctx,pg,'29 other')
+
     br.close()
 print('passed',passed,'failed',len(fails)); [print(' -',f) for f in fails]
 sys.exit(1 if fails else 0)

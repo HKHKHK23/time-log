@@ -1,7 +1,7 @@
 /* Offline shell. Each file is answered from the cache at once and refreshed from the network in the
    background. When the page itself has changed, open windows are told, and they reload at a quiet moment. */
 var CACHE = 'tt-shell-v6';
-var KNOCK = 'tt-knock'; /* the time of the last question from the lock screen; the page reads it */
+var KNOCK = 'tt-knock'; /* what the page and the lock screen tell each other */
 var FILES = ['./', 'index.html', 'manifest.webmanifest', 'app-icon-180.png', 'app-icon-512.png'];
 function tell(id) {
   return self.clients.matchAll({type: 'window', includeUncontrolled: true}).then(function (list) {
@@ -69,11 +69,27 @@ self.addEventListener('fetch', function (e) {
   e.waitUntil(work.then(function (w) { return w.fresh; }));
   e.respondWith(work.then(function (w) { return w.hit || w.fresh; }));
 });
-/* 3.5: three times a day the relay knocks, with nothing in the message. iOS wants something shown every time */
+/* 3.5: the relay knocks, with nothing in the message. iOS wants something shown every time.
+   3.15: the page keeps what is going on under 'now': {id, n name, s start, at [when to say so]} or {gap: since when nothing is recorded} */
+function hm(t) { var d = new Date(t); return d.getHours() + ':' + ('0' + d.getMinutes()).slice(-2); }
+function long(ms) {
+  var m = Math.max(1, Math.round(ms / 60000)), h = Math.floor(m / 60);
+  return (h ? h + ' 小时' + (m % 60 ? ' ' : '') : '') + (m % 60 || !h ? m % 60 + ' 分' + (h ? '' : '钟') : '');
+}
+function words(x, now) {
+  if (x && x.id && x.at && now >= x.at[0] - 120000) {
+    return {title: x.n + '做完了吗？', body: hm(x.s) + ' 开始，已经 ' + long(now - x.s) + '。做完了点一下就结束，没做完不用管', id: x.id};
+  }
+  if (x && x.gap && now > x.gap) return {title: '现在在做什么？', body: hm(x.gap) + ' 之后没有记录，点一下补上'};
+  return {title: '现在在做什么？', body: '点一下就能答完'};
+}
 self.addEventListener('push', function (e) {
   var now = Date.now();
-  e.waitUntil(caches.open(KNOCK).then(function (c) { return c.put('t', new Response(String(now))); }).catch(function () {}).then(function () {
-    return self.registration.showNotification('现在在做什么？', {body: '点一下就能答完', tag: 'knock', icon: 'app-icon-180.png'});
+  e.waitUntil(caches.open(KNOCK).then(function (c) {
+    return c.put('t', new Response(String(now))).then(function () { return c.match('now'); });
+  }).then(function (r) { return r ? r.json() : null; }).catch(function () { return null; }).then(function (x) {
+    var w = words(x, now);
+    return self.registration.showNotification(w.title, {body: w.body, tag: 'knock', renotify: true, icon: 'app-icon-180.png', data: {id: w.id || ''}});
   }).then(function () { return wake(); }));
 });
 function wake() {
@@ -82,7 +98,10 @@ function wake() {
     return l;
   });
 }
+/* a tap on 做完了吗 ends it: the page finds {id, t} under 'tap', whether it was open or has to be opened */
 self.addEventListener('notificationclick', function (e) {
+  var id = e.notification.data && e.notification.data.id;
   e.notification.close();
-  e.waitUntil(wake().then(function (l) { return l.length ? l[0].focus() : self.clients.openWindow('./'); }));
+  e.waitUntil((id ? caches.open(KNOCK).then(function (c) { return c.put('tap', new Response(JSON.stringify({id: id, t: Date.now()}))); }).catch(function () {}) : Promise.resolve())
+    .then(wake).then(function (l) { return l.length ? l[0].focus() : self.clients.openWindow('./'); }));
 });
