@@ -43,7 +43,8 @@ self.addEventListener('activate', function (e) {
 self.addEventListener('fetch', function (e) {
   var url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== self.location.origin) return;
-  var key = url.origin + url.pathname; /* one cache entry per file, whatever the query string */
+  /* one cache entry per file, whatever the query string; only v counts: another v is another page, and the one before is let go */
+  var path = url.origin + url.pathname, v = url.searchParams.get('v'), key = v ? path + '?v=' + v : path;
   var root = new URL('./', self.location.href).pathname, page = url.pathname === root || url.pathname === root + 'index.html'; /* not the fish tank: a new tank is there the next time it moves */
   var work = caches.open(CACHE).then(function (c) {
     return c.match(key).then(function (hit) {
@@ -52,12 +53,16 @@ self.addEventListener('fetch', function (e) {
         if (!(r && r.ok && !r.redirected)) return r;
         var after = before ? r.clone() : null;
         return c.put(key, r.clone()).then(function () {
+          if (v) return c.keys().then(function (l) {
+            return Promise.all(l.filter(function (q) { return q.url !== key && q.url.split('?')[0] === path; }).map(function (q) { return c.delete(q); }));
+          });
+        }).then(function () {
           if (!before) return;
           return Promise.all([before.text(), after.text()]).then(function (t) {
             if (t[0] !== t[1]) return announce();
           }).catch(function () {});
         }).then(function () { return r; });
-      }).catch(function () { return hit; });
+      }).catch(function () { return hit || c.match(path, {ignoreSearch: true}); }); /* no network: an older copy is better than none */
       return {hit: hit, fresh: fresh};
     });
   });

@@ -669,7 +669,7 @@ html.night.sky:has(#overlay .scrim){--strip:#000}
 (function(){var r=document.documentElement,f=parseFloat(getComputedStyle(r).fontSize)||17;if(f>24)r.style.fontSize='24px';else if(f<15)r.style.fontSize='15px';})();
 (function(){
 'use strict';
-var APP_VERSION='3.11.1';
+var APP_VERSION='3.11.2';
 var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=4,PRE2='tt.v1.pre2';
 /* one flat colour per kind of activity, all at a like lightness and a low saturation so that none shouts over the others; dark text (#141416)
    reads on every one but the last. The numbers keep their hue families, so stored colour numbers still mean the same hue */
@@ -4237,11 +4237,15 @@ function tick(){
    whatever is shown, so it has missed nothing when it comes back; tankDraw is the picture. The shelter needs no account: it reads tt.v1 */
 var TANK='tt.tank',TANK_SAVE='cyberAquarium.v3',tk={f:null,t0:0,off:0,timer:0,open:false,begun:null,water:false,bad:0,fail:0,shot:0,redo:0,fr:-1,frAt:0,fed:0,sig:null};
 var BACK_KEY='tt.back',SHELTER='tt.shelter',BACKS=[
-  {k:'tank',name:'鱼缸',url:'tank/index.html',pre:TANK,bg:'#3a96c0',feed:'喂鱼',touch:1},
-  {k:'shelter',name:'避难所',url:'shelter/index.html',pre:SHELTER,bg:'#12181b',feed:'加餐',touch:1},
-  {k:'town',name:'雪山',url:'town/index.html',pre:'tt.town',bg:'#10161f',feed:'热饮',touch:1},
-  {k:'harbor',name:'大海',url:'harbor/index.html',pre:'tt.harbor',bg:'#0b1a26',feed:'热汤',touch:1}
+  {k:'tank',name:'鱼缸',url:'tank/index.html',v:'e95f12f1',pre:TANK,bg:'#3a96c0',feed:'喂鱼',touch:1},
+  {k:'shelter',name:'避难所',url:'shelter/index.html',v:'37355646',pre:SHELTER,bg:'#12181b',feed:'加餐',touch:1},
+  {k:'town',name:'雪山',url:'town/index.html',v:'718df214',pre:'tt.town',bg:'#10161f',feed:'热饮',touch:1},
+  {k:'harbor',name:'大海',url:'harbor/index.html',v:'a4ecfc05',pre:'tt.harbor',bg:'#0b1a26',feed:'热汤',touch:1}
 ];
+/* 3.11.2: v is the start of the page's sha256 and goes into its address, so a new picture is there the first time it is looked at; before, the worker gave
+   its old copy once more (HK 12-26 stood on 大海 and saw the harbour it had replaced). tests/backs.py checks it. A still of the page before goes with it */
+function backUrl(b,q){return b.url+'?v='+b.v+(q?'&'+q:'');}
+BACKS.forEach(function(b){try{if(localStorage.getItem(b.pre+'.stillv')!==b.v){localStorage.removeItem(b.pre+'.still');localStorage.setItem(b.pre+'.stillv',b.v);}}catch(x){}});
 /* 3.11: the picture goes with what he does (HK 12-25: 换一个行为切换一次). One for each kind, so that it says what is running; weighed against taking turns on
    ten of his days: 24 of 25 changes of what he does change the picture, and none of the four has more than a third of the time he is awake */
 var BACK_FOR='tt.back.for',BACK_OF={'学习':'shelter','运动':'town','做饭吃饭':'town','娱乐':'harbor','杂事':'tank','睡觉':'tank'};
@@ -4352,13 +4356,13 @@ function tankStill(){
   if(txt&&!c){c=el('span',{class:'tcap'});box.appendChild(c);}
   if(c){if(txt)c.textContent=txt;else c.remove();}
 }
-function thumbOf(b){return b.url.replace('index.html','thumb.jpg');}
+function thumbOf(b){return backUrl(b).replace('index.html','thumb.jpg');}
 function tankRest(v){try{tk.f.contentWindow.__fx.pause(v);}catch(err){}tk.rest=v;tk.fr=-1;}
 function tankPlay(){
   if(document.hidden||tk.open)return;
   if(tk.f){if(tk.rest)tankRest(false);return;}
   var now=Date.now();if(now-tk.fail<6e5)return;
-  tk.t0=now;tk.shot=0;tk.fr=-1;tk.rest=false;tk.f=el('iframe',{src:backNow().url+'?embed=1',title:backNow().name,tabindex:'-1','aria-hidden':'true'});
+  tk.t0=now;tk.shot=0;tk.fr=-1;tk.rest=false;tk.f=el('iframe',{src:backUrl(backNow(),'embed=1'),title:backNow().name,tabindex:'-1','aria-hidden':'true'});
   document.getElementById('tank').appendChild(tk.f);tk.timer=setInterval(tankTick,250);
 }
 function tankTick(){
@@ -4398,7 +4402,7 @@ function tankOpen(){
   if(tk.open||closing)return;tk.open=true;tankDrop();
   var app=document.querySelector('.app'),f=null,
     save=function(){try{f.contentWindow.__fx.save();}catch(err){}},
-    load=function(){var b=backNow();if(f){save();f.remove();}f=el('iframe',{src:b.url+'?app=1',title:b.name});box.appendChild(f);feed.textContent=b.feed;
+    load=function(){var b=backNow();if(f){save();f.remove();}f=el('iframe',{src:backUrl(b,'app=1'),title:b.name});box.appendChild(f);feed.textContent=b.feed;
       box.setAttribute('aria-label',b.name);[].forEach.call(pick.children,function(x){var on=x.value===b.k;x.setAttribute('aria-pressed',on?'true':'false');if(on)setTimeout(function(){pick.scrollLeft=x.offsetLeft-pick.offsetLeft-(pick.clientWidth-x.offsetWidth)/2;},0);});},
     done=function(){if(!tk.open)return;tk.open=false;document.removeEventListener('keydown',esc);
       save();box.remove();app.inert=false;render();var g=document.getElementById('setup-tank');if(g)g.focus();},
