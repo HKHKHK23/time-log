@@ -687,7 +687,7 @@ html.night.sky:has(#overlay .scrim){--strip:#000}
 (function(){var r=document.documentElement,f=parseFloat(getComputedStyle(r).fontSize)||17;if(f>24)r.style.fontSize='24px';else if(f<15)r.style.fontSize='15px';})();
 (function(){
 'use strict';
-var APP_VERSION='3.17';
+var APP_VERSION='3.18';
 var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=4,PRE2='tt.v1.pre2';
 /* one flat colour per kind of activity, all at a like lightness and a low saturation so that none shouts over the others; dark text (#141416)
    reads on every one but the last. The numbers keep their hue families, so stored colour numbers still mean the same hue */
@@ -2466,6 +2466,10 @@ function under(c,now,r){
   var it=itemForSlot(c.name);return !!(r&&b===c.id&&it&&it.id===r.k);
 }
 function isNight(now){var h=new Date(now).getHours();return h>=22||h<DAY_HOUR;}
+/* 3.18, HK's page of 12-26 23:54 still put forward what was meant for the afternoon. From ten what may be dropped is no longer on the line, from eleven, when the lock screen
+   falls silent too, nothing of the day is; an appointment and what the plan itself has that late stay. All of it is still behind 选一件 */
+function lateNight(now){var h=new Date(now).getHours();return h>=23||h<DAY_HOUR;}
+function tooLate(x,now){return !fixed(x)&&!isNight(x.s)&&(extra(x)?isNight(now):lateNight(now));}
 /* 2.1: while something is being timed the big button is only about that: 结束 X. What the plan has next stands below it, smaller,
    as 换成 Y. Only when nothing is timed does the big button say 开始 Y, and a stretch marked 可选 never takes it.
    {main, alt}: each {k: item for its colour, icon, text, fn} */
@@ -2587,9 +2591,16 @@ function morningStart(x){
   entries.forEach(function(o){if(isSleep(o.k)&&o.e!=null&&o.e-o.s>=3*36e5&&dkey(o.e)===d&&o.e>w)w=o.e;});
   return w;
 }
+/* 3.18: 「16:00 天黑前走」: what may be dropped and says itself until when it makes sense is over then */
+function untilOf(x){
+  var t=0,m,re=/(\d{1,2})[:：](\d{2})\s*(?:天黑|日落|关门|打烊)?\s*[之以]?前(?![后往面])/g,p=parts(dkey(x.s)),l=x.name+' '+planNoteFull(x);
+  while(m=re.exec(l))t=Math.max(t,new Date(p[0],p[1]-1,p[2],+m[1],+m[2]).getTime());
+  return t>x.s?t:0;
+}
 function past(x,at){
   if(!x||!x.s)return false;
   var d=dkey(x.s);if(d!==dkey(at))return false;
+  if(extra(x)&&!isMeal(x)){var till=untilOf(x);if(till&&at>=till)return true;}
   if(isMeal(x)){
     var next=0;
     plan.rows.forEach(function(r){if(r!==x&&r.s>x.s&&dkey(r.s)===d&&isMeal(r)&&(!next||r.s<next))next=r.s;});
@@ -3216,7 +3227,7 @@ function inPlan(n){return plan.rows.some(function(o){return shortName(o)===n;});
 function lineName(n,k){return inPlan(n)?n:sayName(n,k);}
 function fullEntry(e){var n=didName(e);return inPlan(n)?n:sayEntry(e);}
 function dayLine(now,r,x){
-  var tasks=openTasks(now).filter(function(o){return !fixed(o);}),on=r?chainOn(now,r):null,held=x.held,box=el('section',{class:'line fk',id:'hero'}),pa=pastLine(now,r,x),sl=itemOf(sleepId()).gone?null:sleepId(),night=isNight(now),band=night&&bandOn();if(band)night=false;                 /* 3.9: the band writes the night down, 睡觉 is not put forward */
+  var undone=openTasks(now).filter(function(o){return !fixed(o);}),tasks=undone.filter(function(o){return !tooLate(o,now);}),rested=undone.length>tasks.length,on=r?chainOn(now,r):null,held=x.held,box=el('section',{class:'line fk',id:'hero'}),pa=pastLine(now,r,x),sl=itemOf(sleepId()).gone?null:sleepId(),night=isNight(now),band=night&&bandOn();if(band)night=false;                 /* 3.9: the band writes the night down, 睡觉 is not put forward */
   function dot(){return el('span',{class:'dot','aria-hidden':'true'});}
   /* one row: name, what stands on the right, the second line */
   function row(cls,o,n,v,w,fn,aria){return el(fn?'button':'div',Object.assign({class:(/^to/.test(cls)?'nd ':'tr ')+cls,type:fn?'button':null,'aria-label':aria||null,onclick:fn},o),dot(),el('span',{class:'what',text:n}),v?el('span',{class:'val'},v):null,w?el('small',{text:w}):null);}
@@ -3255,7 +3266,7 @@ function dayLine(now,r,x){
   function start(o){return press(function(){goTask(o);});}
   function info(o){return fixed(o)?span_(o):taskSub(o,now);}
   function again(o){return !fixed(o)&&taskMs(o,now)>=6e4?'接着做':'开始';}
-  var L=el('div',{class:'rail a',id:'later'}),R=el('div',{class:'rail b',id:'other'}),all=done?'任务都做完了':'今天没定任务';
+  var L=el('div',{class:'rail a',id:'later'}),R=el('div',{class:'rail b',id:'other'}),all=done?'任务都做完了':'今天没定任务',none=rested?'今天到这里':done?'任务做完了':'没有定任务';
   if(held||r){                                                                    /* the one that has the clock, or the one that waits */
     var plain=on&&!isBed(on)?on:null,nm=held?held.tip?held.n:lineName(held.n,held.k):inPlan(didName(r))?didName(r):plain?isTask(plain)?shortName(plain):sayRow(plain):(readMap(DID_KEY)[r.id]||{}).tip?x.name:sayName(x.name,x.k),t=held?hm(held.t)+' 停下':x.sub.split('，')[0];
     var sw=!held&&lastSw&&lastSw.nid===r.id&&now-lastSw.at<12e4&&!passed(lastSw)&&!document.getElementById('toast')&&!(just&&just.sw===lastSw)?lastSw:null;
@@ -3280,20 +3291,20 @@ function dayLine(now,r,x){
     else if(tip=tipFor(now)){up.push(tip.row);                                    /* nothing left that has to be done */
       L.appendChild(big('tip','line-tip',tip.n,tipNext,all+'。可选：'+tip.n+'，'+[tip.est,tip.how].filter(Boolean).join('，')+'。点一下换一件',est(tip.est),[since(all+'，可选'),tip.how?el('span',{class:'why',text:tip.how}):null],[btn('main wide next','tip-go','开始','开始 '+tip.n,press(function(){goTip(tip);}))]));
     }
-    else L.appendChild(big('',null,done?'任务做完了':'没有定任务',null,null,null,since(band?'睡觉手环会记，不用点':done?'今天定了 '+done+' 件':'')));
+    else L.appendChild(big('',null,none,null,null,null,since(rested?undone.length+' 件没做，随时能选':band?'睡觉手环会记，不用点':done?'今天定了 '+done+' 件':'')));
     R.appendChild(big('any',null,'别的事',openPick,'别的事，选一件',null,null,[btn('main wide','line-more','选一件','别的事，选一件',openPick)]));
   }
   else if(left)R.appendChild(row('to any',{id:'line-more'},'别的事','改成别的','',openPick,'别的事，把这一段改成别的'));
   /* 3.15: the rest of the day. An appointment stands among it at its hour, with its clock time. Named in full: which course it is still stands there when the
      second line is hidden for want of room */
   if(r&&!left&&!tasks.length&&!night&&(tip=tipFor(now)))up.push(tip.row);
-  laterRows(now,[r,held&&entryOf(held.id)].filter(Boolean),up).forEach(function(o){
+  laterRows(now,[r,held&&entryOf(held.id)].filter(Boolean),up).filter(function(o){return !tooLate(o,now);}).forEach(function(o){
     var n=shortName(o),w=planAbout(o),far=o.s-now,v=fixed(o)?hm(o.s)+(far>=6e4?'，还有 '+lateText(far):far>-6e4?'，马上到':'，到点了'):[extra(o)?'可选':'',info(o)].filter(Boolean).join('，');
     L.appendChild(row('to lt next'+(fixed(o)?' fix':''),{'data-id':o.id},n,v,w,start(o),(r?'换成 ':'开始 ')+[n,w,v].filter(Boolean).join('，')));
   });
   if(tip&&r)L.appendChild(row('to next tip',{id:'line-tip'},tip.n,'可选'+(tip.est?'，'+tip.est:''),all,press(function(){goTip(tip);}),all+'。可选：换成 '+tip.n+(tip.est?'，'+tip.est:'')));
   if(night&&sl&&x.k!==sl)L.appendChild(row('to next bed',{id:'line-bed'},'睡觉','','',press(function(){startItem(sl);}),(r?'换成':'开始')+' 睡觉'));
-  if(!L.firstChild)L.appendChild(row('to none',{},done?'任务做完了':'没有定任务',band?'睡觉手环会记，不用点':''));
+  if(!L.firstChild)L.appendChild(row('to none',{},none,band?'睡觉手环会记，不用点':''));
   /* the way he took is drawn through, the other one dotted; with nothing going on both are open to him */
   function way(c,d){var b=c==='l'?left:!left,m=held?b?'off':R.querySelector('.on')?'on':'':r?b?'on':'off':'',s=document.createElementNS('http://www.w3.org/2000/svg','svg'),q=document.createElementNS('http://www.w3.org/2000/svg','path');s.setAttribute('class',c+' '+m);s.setAttribute('viewBox','0 0 100 34');s.setAttribute('preserveAspectRatio','none');s.setAttribute('aria-hidden','true');q.setAttribute('d',d);q.setAttribute('vector-effect','non-scaling-stroke');s.appendChild(q);return s;}
   box.appendChild(el('div',{class:'fork'},way('l','M100 0C100 24 0 8 0 34'),way('r','M0 0C0 24 100 8 100 34')));
