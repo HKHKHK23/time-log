@@ -1410,7 +1410,7 @@ function finishNow(r,go,stop){
   var turn=function(to){
     if(step.undone||step.no!==stepNo)return true;
     if(stop){
-      var run=running();if(run){step.prevK=run.k;step.prevOverlap=overlapIds(run,now);run.e=now;step.pid=run.id;step.at=now;step.ended=true;lastSw=step;persist();askAbout(run,null,step);render();}
+      var run=running();if(run){step.prevK=run.k;step.prevOverlap=overlapIds(run,now);run.e=tapAt||now;step.pid=run.id;step.at=now;step.ended=true;lastSw=step;persist();askAbout(run,null,step);render();}
       return false; /* the server's answer then says what moved, with one 撤销 for both */
     }
     var f=switchNext(r,fix,now,to);
@@ -2504,7 +2504,7 @@ function nextActs(now,r,c){
 function endNow(id,c,what){
   var r=entryOf(id);if(!r||r.e!=null)return;
   if(c){finishNow(c,false,true);return;}
-  var now=Date.now(),ov=overlapIds(r,now);r.e=now;
+  var now=Date.now(),ov=overlapIds(r,now);r.e=tapAt||now;
   lastSw={nid:null,pid:id,at:now,no:++stepNo,ended:true,what:what||'',prevK:r.k,prevOverlap:ov};
   persist();askAbout(r,null,lastSw);render();
 }
@@ -3235,7 +3235,8 @@ function forkLine(now,r,x){
   /* 3.15: the rest of the day. An appointment stands among it at its hour, with its clock time */
   var later=laterRows(now,[r,held&&entryOf(held.id)].filter(Boolean),up);
   if(later.length)box.appendChild(el('div',{class:'aft',id:'later'},el('div',{class:'ah',text:'之后'}),later.map(function(o){
-    var w=taskWhat(o),far=o.s-now,v=fixed(o)?hm(o.s)+(far>=6e4?'，还有 '+lateText(far):far>-6e4?'，马上到':'，到点了'):[extra(o)?'可选':'',info(o)].filter(Boolean).join('，');
+    /* named in full on the first line: which course it is still stands there when the second one is hidden for want of room */
+    var w={n:shortName(o),why:planAbout(o)},far=o.s-now,v=fixed(o)?hm(o.s)+(far>=6e4?'，还有 '+lateText(far):far>-6e4?'，马上到':'，到点了'):[extra(o)?'可选':'',info(o)].filter(Boolean).join('，');
     return el('button',{class:'lt next'+(fixed(o)?' fix':''),type:'button','data-id':o.id,'aria-label':(r?'换成 ':'开始 ')+[w.n,w.why,v].filter(Boolean).join('，'),onclick:start(o)},el('span',{class:'what',text:w.n}),el('span',{class:'val',text:v}),w.why?el('small',{text:w.why}):null);
   })));
   return box;
@@ -3391,12 +3392,12 @@ function endBack(id){
   e.e=a.was==null?nx:nx==null?a.was:Math.min(a.was,nx);
   persist();srcSet([id],e.e==null?'t':'b');if(w)clashAdd('w'+w.id,w.s,w.e,w.k,'手环','手环记到'+didName(w));render();toast('已改回');
 }
-/* ten minutes of videos or games on end, after the thing should have been over: it was over when they began. One that still runs, or one of more than
-   three hours that he has not corrected himself. Looked at once each. Not for 洗漱: there the phone is in his hand all along */
+/* ten minutes of videos or games on end, after the thing should have been over: it was over when they began. Only what still
+   runs: an end that is on record is never touched. Looked at once each. Not for 洗漱: there the phone is in his hand all along */
 function endByPhone(l,now){
   var m=readMap(END_KEY),did=[];
   entries.forEach(function(e){
-    if(m[e.id]||isSleep(e.k)||/^(fun|wash|gym)$/.test(e.k)||now-e.s>3*864e5||(e.e==null?now<endTimes(e,now)[0]:e.e-e.s<=USUAL_MAX||srcOf(e)==='b'))return;
+    if(m[e.id]||isSleep(e.k)||/^(fun|wash|gym)$/.test(e.k)||e.e!=null||now-e.s>3*864e5||now<endTimes(e,now)[0])return;
     var from=e.s+dueMs(e,now),x=l.filter(function(p){return FUN_APPS.test(p.n)&&p.s>=from&&p.e<=endOf(e,now)&&p.e-p.s>=10*6e4;}).sort(function(a,b){return a.s-b.s;})[0];
     if(x)did.push([e,Math.floor(x.s/6e4)*6e4,'手机开着'+x.n]);
   });
@@ -3408,11 +3409,19 @@ function endByPhone(l,now){
 function endTap(){
   try{caches.open('tt-knock').then(function(c){return c.match('tap').then(function(r){return r&&c.delete('tap').then(function(ok){return ok?r.json():null;});});}).then(function(x){if(x&&x.id)tapEnd(x,0);}).catch(function(){});}catch(x){}
 }
+var tapAt=0;
 function tapEnd(x,n){
   var r=entryOf(x.id),now=Date.now(),t;if(!r||r.e!=null||!(x.t>r.s)||now-x.t>12*36e5)return;
-  if(!quiet()||sheetShown||closing||!stageOn()){if(n<20)setTimeout(function(){tapEnd(x,n+1);},1500);return;}
+  if(!quiet()||sheetShown||closing){if(n<20)setTimeout(function(){tapEnd(x,n+1);},1500);return;}
   if(view!=='now'){view='now';setupSub=null;}
-  t=nowThing(now,r);if(t.run)t.run();else endNow(r.id,null);
+  /* it ended when he tapped, however long the App took to open */
+  tapAt=now-x.t>6e4?x.t:0;
+  try{t=stageOn()?nowThing(now,r):{};if(t.run)t.run();else endNow(r.id,null);
+    if(tapAt&&r.e===tapAt){
+      var sw=lastSw;srcSet([r.id],'t');render();
+      if(!just&&!checkin&&sw&&sw.pid===r.id)toast('已记 '+sayEntry(r)+' '+hm(r.s)+'–'+hm(r.e),{label:'撤销',fn:function(){undoSwitch(sw);}});
+    }
+  }finally{tapAt=0;}
 }
 /* what the worker says on the lock screen is written by the page: it cannot read the records itself */
 var knockSaid='';
