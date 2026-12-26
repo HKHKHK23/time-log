@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>小屋</title>
+<!-- 由 build.py 合成，不要手改；源码在 desk/src -->
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:#0e1219;color:#f1efea;font:17px/1.45 -apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;overflow:hidden}
+#glCanvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#low{position:fixed;left:0;right:0;bottom:0;padding:70px 20px calc(20px + env(safe-area-inset-bottom));background:linear-gradient(#0e121900,#0e1219d9 55%,#0e1219);pointer-events:none}
+#name{font-size:20px;line-height:1.3;font-weight:600}
+.embed #low{display:none}
+</style></head><body>
+<canvas id="glCanvas" aria-label="小屋"></canvas>
+<div id="low"><div id="name" aria-live="polite"></div></div>
+<script>__THREE__</script>
+<script>
+__SRC__
+</script>
+<script>{
+/* 和 tank、shelter 用同一套接口：?embed=1 放在首屏（没有字），?app=1 是点开的大图；
+   window.__fx = {play, save, water, pause, lost, frames, feed}，画布 id 是 glCanvas，首屏从它截静止图。
+   只读时间记录，自己什么都不存。 */
+const L = DeskLive, $ = s => document.querySelector(s), embed = /[?&]embed=1/.test(location.search);
+const get = k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, put = (e, t) => { if (e.textContent != t) e.textContent = t; };
+let d, was = null, off = false, lost = false;
+function read() {
+  const now = Date.now(), s = L.derive(get('tt.v1'), now, get('tt.didname'), get('tt.doing'));
+  d.light(L.lightAt(now, s.act)); d.set({ act: s.act, min: s.min, paper: Math.min(14, Math.floor(s.study / 15)) });
+  /* 刚做完一件十分钟以上的事：举手跳几下，只有一次。撤销、睡醒、从外面回来不算 */
+  if (was && was.id && s.id != was.id && was.min >= 10 && was.act != 'sleep' && !['out', 'gym', 'run'].includes(was.act) && (s.id || s.done && s.done.id == was.id && s.done.ago < 2)) d.cheer();
+  was = { id: s.id, min: s.min, act: s.act }; put($('#name'), L.SAY[s.act]);
+}
+const fit = () => { d.size(innerWidth, innerHeight); d.step(0); d.draw(); };
+document.body.classList.toggle('embed', embed);
+try {
+  d = Desk($('#glCanvas'), { inset: embed ? [.02, .02, .09, .12] : [.02, .02, .09, .14] }); d.day('me'); read(); fit(); d.intro(); d.draw(); d.play(); setInterval(() => { if (!document.hidden && !off) read(); }, 15000);
+  addEventListener('storage', e => { if (/^tt\.(v1|didname|doing)$/.test(e.key) && !off) read(); }); addEventListener('resize', fit);
+  document.addEventListener('visibilitychange', () => document.hidden || off ? d.stop() : (read(), d.play()));
+  $('#glCanvas').addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; if (!embed) location.reload(); });
+  /* 点一下换一个视角，不用拖。首屏里由首屏把点的位置转给 __fx.tap */
+  $('#glCanvas').addEventListener('click', e => { if (!embed) d.tap(e.clientX / innerWidth, e.clientY / innerHeight); });
+  window.__fx = { tap(x, y) { d.tap(x, y); return true; }, play: read, save() {}, water() {}, feed: () => d.nod(), pause(v) { off = !!v; if (off) d.stop(); else { read(); d.play(); } }, lost: () => lost, frames: () => d.frames }; window.__desk = d;
+} catch (err) { console.warn(err); $('#glCanvas').remove(); put($('#name'), '这台设备开不了三维画面，换手机自带的浏览器打开试试。'); }
+}</script></body></html>
