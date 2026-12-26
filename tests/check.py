@@ -142,9 +142,9 @@ with sync_playwright() as p:
     pg.locator('.row.entry',has_text='专业课').first.click(); pg.wait_for_timeout(450); open_more(pg)
     x,y=xy(pg,'精力',6); pg.mouse.click(x,y); ok(rv(pg,'精力')=='4→6','tap on the end of a span keeps it',rv(pg,'精力'))
     drag(pg,'精力',6,4); ok(rv(pg,'精力')=='4','end back on start',rv(pg,'精力'))
-    x,y=xy(pg,'精力',4); pg.mouse.click(x,y); ok(rv(pg,'精力')=='空','tap the chosen point again clears',rv(pg,'精力'))
+    x,y=xy(pg,'精力',4); pg.wait_for_timeout(450); pg.mouse.click(x,y); ok(rv(pg,'精力')=='空','tap the chosen point again clears',rv(pg,'精力'))
     pg.locator('#overlay .rate:has(.sl[aria-label="开心"]) .rv').click(); ok(rv(pg,'开心')=='空','clear tap clears a span')
-    x,y=xy(pg,'开心',3); pg.mouse.click(x,y); ok(rv(pg,'开心')=='3','tap sets',rv(pg,'开心')); pg.wait_for_timeout(50); pg.mouse.click(x,y); ok(rv(pg,'开心')=='空','happy tap twice: cleared',rv(pg,'开心'))
+    x,y=xy(pg,'开心',3); pg.mouse.click(x,y); ok(rv(pg,'开心')=='3','tap sets',rv(pg,'开心')); pg.wait_for_timeout(450); pg.mouse.click(x,y); ok(rv(pg,'开心')=='空','happy tapped again later: cleared',rv(pg,'开心'))
     ok(pg.locator('#overlay .rate .rv em').count()==0,'no 清除 label on slider')
     x,y=xy(pg,'开心',7); pg.mouse.click(x,y); ok(rv(pg,'开心')=='7' and pg.locator('#overlay .rate .rv em').count()==0,'one tap sets, no 清除 text',rv(pg,'开心'))
     pg.locator('#overlay .rate:has(.sl[aria-label="开心"]) .rv').click(); ok(rv(pg,'开心')=='空','value tap clears')
@@ -987,7 +987,7 @@ with sync_playwright() as p:
     # switching from 换一件 ends, ticks and begins in one tap; 撤销 takes all three back
     ctx,pg,rl=at(10.5,DAY(done=(1,)),[NIGHT,('course',10,None)]); pg.click('#line-more'); go(pg,300); pg.locator('#swap-main .swap-row',has_text='过一遍英文').click(); go(pg)
     ok(E(pg)[1:]==[('course',10,10.5),('misc',10.5,None)] and tx(pg,'#now-name')=='过一遍英文' and marks(rl)==[('2',True,False)],'换一件 pick: ended, ticked, begun',(E(pg),marks(rl)))
-    ok('专业课' in tx(pg,'#just') and pg.locator('#just-undo').count()==1,'just card shows ended study with 撤销',tx(pg,'#just')); pg.click('#just-undo'); go(pg)
+    ok('一道题' in tx(pg,'#just') and pg.locator('#just-undo').count()==1,'just card shows ended study with 撤销',tx(pg,'#just')); pg.click('#just-undo'); go(pg)
     ok(E(pg)[1:]==[('course',10,None)] and marks(rl)[-1]==('2',False,False) and tx(pg,'#now-name')=='一道题','撤销 puts all of it back',(E(pg),marks(rl))); bye(ctx,pg,'24 swap')
     # two in a row on the same item: one record, the clock of each its own
     ctx,pg,rl=at(20,DAY(done=(1,3,4,5,6)),[NIGHT,('course',19.5,None)]); pg.click('#line-more'); go(pg,300); pg.locator('#swap-extra .swap-row').first.click(); go(pg)
@@ -1258,11 +1258,22 @@ with sync_playwright() as p:
     LATER=lambda g: g.locator('#later .lt .what').all_inner_texts()
     TAP=lambda g,i,t: g.evaluate("([i,t])=>caches.open('tt-knock').then(c=>c.put('tap',new Response(JSON.stringify({id:i,t:t}))))",[i,t])
     DAY29=[('sleep',-0.2,8.2),('misc',8.2,12.5),('life',12.5,None)]
-    ctx,pg,rl=at(13,PLAN29(),DAY29); ok(LATER(pg)==['散步','晚饭'] and '酶动力学' in tx(pg,'#hero'),'lunch runs: the task with what it is about, then the rest in order, without the lunch',(LATER(pg),tx(pg,'#hero')))
-    ok(pg.locator('#hero button').filter(has_text='结束').count()==1,'what runs keeps its own button'); pg.locator('#later .lt').first.click(); go(pg,900); ok(E(pg)[-1]==('gym',13,None),'a tap on a row begins it',E(pg)); bye(ctx,pg,'29 later')
+    ctx,pg,rl=at(13,PLAN29(),DAY29); ok(LATER(pg)==['专业课 1','散步','晚饭'] and '酶动力学' in tx(pg,'#hero'),'lunch runs: the task with what it is about, then the rest in order, without the lunch',(LATER(pg),tx(pg,'#hero')))
+    ok(pg.locator('#hero button').filter(has_text='结束').count()==1,'what runs keeps its own button'); pg.locator('#later .lt').nth(1).click(); go(pg,900); ok(E(pg)[-1]==('gym',13,None),'a tap on a row begins it',E(pg)); bye(ctx,pg,'29 later')
     ctx,pg,rl=at(14,PLAN29(),DAY29); i=[e['id'] for e in entries(pg) if e['e'] is None][0]; TAP(pg,i,T(14)); pg.goto(BASE); go(pg,1500); pg.wait_for_timeout(300); go(pg,900)
     ok(E(pg)[-1]==('life',12.5,14),'tapped on the lock screen with the App shut: ended when it opens',E(pg)); pg.click('#just-undo'); go(pg,900); pg.goto(BASE); go(pg,1500); ok(E(pg)[-1]==('life',12.5,None),'撤销, and the tap counts once',E(pg)); bye(ctx,pg,'29 tap')
     ctx,pg,rl=at(14,PLAN29(),DAY29); TAP(pg,'nobody',T(14)); pg.goto(BASE); go(pg,1500); ok(E(pg)[-1][2] is None,'a tap about something else ends nothing',E(pg)); bye(ctx,pg,'29 other')
+
+    # ---------- 30 (3.16) one line from morning to evening, every row drawn the same; two taps on a level make both ends that level; an old answer does not bring back what was just ended ----------
+    ctx,pg,rl=at(13,PLAN29(),DAY29); xs=pg.evaluate("[...document.querySelectorAll('#hero .tr .dot, #hero .big .dot')].filter(d=>d.offsetParent).map(d=>{const r=d.getBoundingClientRect();return Math.round(r.left+r.width/2)})")
+    ok(len(xs)>=6 and max(xs)-min(xs)<=1,'done, running and to come stand on one line',xs); ys=pg.evaluate("[...document.querySelectorAll('#line-did, #now-name, #later .lt')].map(d=>d.getBoundingClientRect().top)"); ok(ys==sorted(ys),'in the order of the day',ys); bye(ctx,pg,'30 line')
+    ctx,pg,rl=at(10.5,PLAN29(),[('sleep',-0.2,8.2),('course',10,None)],pre={'tt.begun':'1'*32,'tt.begun.at':'%s|%d'%('1'*32,T(10))}); pg.click('#go-next'); go(pg,900)
+    n=[r for r in rl.rows if r['name']=='专业课 1'][0]; ok(n['done'],'he ended it: ticked',rl.rows); ok('接着做' not in tx(pg,'#hero') and LATER(pg)[0]=='午饭','and it is not offered again',tx(pg,'#hero'))
+    TWO=lambda g,l,v,gap=120: (lambda p:(g.mouse.click(*p),g.clock.run_for(gap),g.mouse.click(*p)))(xy(g,l,v,'#just'))
+    drag(pg,'精力',2,3,'#just'); pg.clock.run_for(1000); TWO(pg,'精力',1); ok(rv(pg,'精力','#just')=='1','2→3, two taps on 1: just 1',rv(pg,'精力','#just'))
+    TWO(pg,'开心',10); ok(rv(pg,'开心','#just')=='10','nothing chosen, two taps on 10: 10',rv(pg,'开心','#just')); pg.clock.run_for(1000)
+    TWO(pg,'开心',4,900); ok(rv(pg,'开心','#just')=='10→4','two slow taps: two single taps',rv(pg,'开心','#just')); pg.clock.run_for(1000)
+    pg.mouse.click(*xy(pg,'开心',7,'#just')); drag(pg,'开心',7,5,'#just'); ok(rv(pg,'开心','#just')=='10→5','a tap, then a pull from there: a pull',rv(pg,'开心','#just')); bye(ctx,pg,'30 taps')
 
     br.close()
 print('passed',passed,'failed',len(fails)); [print(' -',f) for f in fails]
