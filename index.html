@@ -441,7 +441,7 @@ textarea{width:100%;min-height:140px;border:0;border-radius:12px;background:var(
 #tank iframe.on{opacity:1}
 #tank{-webkit-touch-callout:none}
 #tank .was+img{animation:fade .5s ease}
-.backs{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.backs{display:grid;grid-template-columns:repeat(3,1fr);gap:14px 10px}
 .backs button{min-width:0;text-align:center;font-size:.8235rem;color:var(--mute)}
 .backs img{display:block;width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:14px;margin-bottom:8px}
 .backs button[aria-pressed="true"]{color:var(--ink);font-weight:600}
@@ -670,7 +670,7 @@ html.night.sky:has(#overlay .scrim){--strip:#000}
 (function(){var r=document.documentElement,f=parseFloat(getComputedStyle(r).fontSize)||17;if(f>24)r.style.fontSize='24px';else if(f<15)r.style.fontSize='15px';})();
 (function(){
 'use strict';
-var APP_VERSION='3.12';
+var APP_VERSION='3.13';
 var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=4,PRE2='tt.v1.pre2';
 /* one flat colour per kind of activity, all at a like lightness and a low saturation so that none shouts over the others; dark text (#141416)
    reads on every one but the last. The numbers keep their hue families, so stored colour numbers still mean the same hue */
@@ -4272,15 +4272,17 @@ var BACK_KEY='tt.back',SHELTER='tt.shelter',BACKS=[
   {k:'tank',name:'鱼缸',url:'tank/index.html',v:'e95f12f1',pre:TANK,bg:'#3a96c0',feed:'喂鱼',touch:1},
   {k:'shelter',name:'避难所',url:'shelter/index.html',v:'37355646',pre:SHELTER,bg:'#12181b',feed:'加餐',touch:1},
   {k:'town',name:'雪山',url:'town/index.html',v:'718df214',pre:'tt.town',bg:'#10161f',feed:'热饮',touch:1},
-  {k:'harbor',name:'大海',url:'harbor/index.html',v:'a4ecfc05',pre:'tt.harbor',bg:'#0b1a26',feed:'热汤',touch:1}
+  {k:'harbor',name:'大海',url:'harbor/index.html',v:'a4ecfc05',pre:'tt.harbor',bg:'#0b1a26',feed:'热汤',touch:1},
+  {k:'river',name:'逆流',url:'river/index.html',v:'ea3b7551',pre:'tt.river',bg:'#0c1720',feed:'一口水',touch:1}
 ];
 /* 3.11.2: v is the start of the page's sha256 and goes into its address, so a new picture is there the first time it is looked at; before, the worker gave
    its old copy once more (HK 12-26 stood on 大海 and saw the harbour it had replaced). tests/backs.py checks it. A still of the page before goes with it */
 function backUrl(b,q){return b.url+'?v='+b.v+(q?'&'+q:'');}
 BACKS.forEach(function(b){try{if(localStorage.getItem(b.pre+'.stillv')!==b.v){localStorage.removeItem(b.pre+'.still');localStorage.setItem(b.pre+'.stillv',b.v);}}catch(x){}});
 /* 3.11: the picture goes with what he does (HK 12-25: 换一个行为切换一次). One for each kind, so that it says what is running; weighed against taking turns on
-   ten of his days: 24 of 25 changes of what he does change the picture, and none of the four has more than a third of the time he is awake */
-var BACK_FOR='tt.back.for',BACK_OF={'学习':'shelter','运动':'town','做饭吃饭':'town','娱乐':'harbor','杂事':'tank','睡觉':'tank'};
+   ten of his days: 24 of 25 changes of what he does change the picture, and none of the four has more than a third of the time he is awake.
+   3.13: an item can have its own: 专业课 walks up the river (HK 12-26), the rest of 学习 stays with the shelter */
+var BACK_FOR='tt.back.for',BACK_OF={course:'river','学习':'shelter','运动':'town','做饭吃饭':'town','娱乐':'harbor','杂事':'tank','睡觉':'tank'};
 /* 3.10.2, 3.11: the six desks and the night market are not shown any more (HK 12-25); their pages stay in the repository. Whoever stood on one is
    back at the tank, and the stills they kept are let go */
 (function(){try{['desk','ink','anime','manga','shui','us','market'].forEach(function(k){if(localStorage.getItem(BACK_KEY)===k)localStorage.removeItem(BACK_KEY);localStorage.removeItem('tt.'+k+'.still');});}catch(x){}})();
@@ -4301,7 +4303,7 @@ function backSet(k){
 function backFollow(){
   var r=running(),was=null,now,k;if(!r||midOf(r))return;
   try{was=JSON.parse(localStorage.getItem(BACK_FOR)||'null');}catch(x){}
-  now={id:r.id,k:r.k,n:didName(r),d:dkey(r.s)};k=BACK_OF[itemOf(r.k).group]||'tank';
+  now={id:r.id,k:r.k,n:didName(r),d:dkey(r.s)};k=BACK_OF[r.k]||BACK_OF[itemOf(r.k).group]||'tank';
   if(was&&was.k===now.k&&(was.id===now.id||goingBack||was.n===now.n&&was.d===now.d)){if(was.id===now.id&&was.n===now.n)return;now.was=was.was;k='';}
   else if(was&&was.was&&was.was.id===now.id&&was.was.k===now.k)k=was.was.b;
   else if(was&&was.id!==now.id)now.was={id:was.id,k:was.k,b:backNow().k};
