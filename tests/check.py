@@ -186,6 +186,14 @@ with sync_playwright() as p:
     ok(raw(pg)['v']==4,'v3 rewritten as v4'); ok(json.loads(pg.evaluate("localStorage.getItem('tt.v1.v3')"))['v']==3,'v3 original kept')
     ok(len(pg.evaluate('window.__tt.items()'))==2,'edited items kept')
     pg.goto(BASE); e2=entries(pg); ok(e2[0]['en']==8,'not doubled twice',e2)
+    # 3.14: what was under 杂事 goes by its name, as strictly as a sentence written today; once, so a copy he goes back to stays as it was
+    ITEMS=[{'id':i,'name':n,'group':g,'color':c} for i,n,g,c in (('course','专业课','学习',1),('side','支线探索','学习',2),('misc','杂事','杂事',19))]
+    NAMES=['洗澡','采购','回邮件','没去超市','跟室友聊签证','打球然后洗澡',None]
+    v313={'v':4,'items':ITEMS,'itemsU':5,'lastBackup':0,'ask':True,'days':{'2026-12-04':{'u':1,'e':[{'id':'p%d'%i,'k':'misc','s':base+i*600000,'e':base+i*600000+500000} for i in range(7)]}}}
+    c14,p14=fresh(br); p14.clock.install(time=(base+3*3600000)/1000); p14.goto(BASE); p14.evaluate("m=>localStorage.setItem('tt.didname',JSON.stringify(m))",{'p%d'%i:{'n':n,'t':base} for i,n in enumerate(NAMES) if n}); seed(p14,v313)
+    ks=lambda: [x['k'] for x in entries(p14)]
+    ok(ks()==['wash','chore','side','misc','misc','misc','misc'],'3.14: by name, and only when it is plain',ks())
+    p14.evaluate("localStorage.setItem('tt.v1',JSON.parse(localStorage.getItem('tt.v1.snap'))[0].raw)"); p14.goto(BASE); ok(ks()==['misc']*7 and any(x['id']=='wash' for x in p14.evaluate('window.__tt.items()')),'a copy from before stays as it was, the parts are there',ks()); c14.close()
     review(pg); t=pg.locator('.row.entry',has_text='专业课').first.inner_text(); ok('精力 8' in t and '精力 8→' not in t and '开心 10' in t,'old value shown as one number',t)
     pg.locator('.row.entry',has_text='专业课').first.click(); open_more(pg); ok(rv(pg,'精力')=='8','old value in sheet',rv(pg,'精力'))
     pg.click('#overlay .btn.primary'); pg.wait_for_timeout(350); e=entries(pg); ok(e[0]['en']==8 and 'en0' not in e[0],'saving untouched keeps it',e)

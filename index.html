@@ -621,7 +621,7 @@ html.night.sky:has(#overlay .scrim){--strip:#000}
 .cats button>span:last-child{min-width:0;overflow-wrap:anywhere;line-height:1.25}
 /* 杂事 held down: its parts, clear of the finger */
 .parts{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
-#swap,#fill,#probe{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#swap,#fill,#probe,.tiles{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #swap input,#fill input,#probe input{-webkit-user-select:text;user-select:text}
 .partbox{position:absolute;inset:0;z-index:30;background:rgba(0,0,0,.62);pointer-events:none;-webkit-user-select:none;user-select:none;animation:fade .14s ease}
 .partbox .pw{position:absolute;left:0;right:0;max-width:520px;margin:0 auto;padding:0 16px}
@@ -835,20 +835,25 @@ function fixRunning(){
   for(var i=0;i<live.length-1;i++)live[i].e=live[i+1].s;
 }
 function resetState(){items=DEFAULT_ITEMS.map(function(x){return Object.assign({},x);});itemsU=0;entries=[];dayU={};savedSig={};lastBackup=0;askState=true;}
-/* once, for records from before 3.14: the parts are added behind 杂事, and what was filed under it goes by the name he gave it. A job application counted as 专业课
-   goes to 支线探索. No name, or one that fits none: left as it was. The copy from before is among the snapshots */
-var splitDays=[];
+/* 3.14: the parts of 杂事 are put behind it wherever they are missing. Records from before go by the name he gave them, read as strictly as what he writes today
+   (partSaid), once only: PARTED is kept, so a copy he goes back to stays as it was. A job application counted as 专业课 goes to 支线探索. What is on hold goes along.
+   True when records may have moved: the copy from before is then put among the snapshots */
+var splitDays=[],PARTED='tt.parted';
 function splitMisc(){
+  splitDays=[];
   if(items.some(function(x){return PART[x.id];})||!items.some(function(x){return x.id==='misc'&&!x.gone;}))return false;
-  var names=readMap(DID_KEY),out=[],days={},now=Date.now(),at=items.map(function(x){return x.id;}).indexOf('misc');
+  var names=readMap(DID_KEY),out=[],days={},moved={},now=Date.now(),at=items.map(function(x){return x.id;}).indexOf('misc'),h,q;
   DEFAULT_ITEMS.forEach(function(d){if(PART[d.id]&&!items.some(function(x){return !x.gone&&x.name===d.name;}))out.push(Object.assign({},d));});
   if(!out.length)return false;
-  items=items.slice(0,at+1).concat(out,items.slice(at+1));
+  items=items.slice(0,at+1).concat(out,items.slice(at+1));itemsU=now;
+  try{if(localStorage.getItem(PARTED))return false;localStorage.setItem(PARTED,String(now));}catch(x){}
   entries.forEach(function(e){
-    var n=names[e.id]&&names[e.id].n||e.n||'',to=e.k==='misc'?ERRAND.test(n)?'side':partOf(n):e.k==='course'&&OWN_NAME.test(n)&&!/专业课/.test(n)?'side':'';
-    if(to&&items.some(function(x){return x.id===to&&!x.gone;})){e.k=to;days[dkey(e.s)]=1;}
+    var n=saidText(names[e.id]&&names[e.id].n||e.n,200),to=e.k==='misc'||e.k==='course'?partSaid(n):'';
+    if(e.k==='course'&&(to!=='side'||/专业课/.test(n)))to='';
+    if(to&&shown(to)){e.k=moved[e.id]=to;days[dkey(e.s)]=1;}
   });
-  splitDays=Object.keys(days);splitDays.forEach(function(k){dayU[k]=now;});itemsU=now;
+  h=holdGet();for(q=h;q;q=q.was)if(moved[q.id])q.k=moved[q.id];if(h)holdPut(h);
+  splitDays=Object.keys(days);splitDays.forEach(function(k){dayU[k]=now;});
   return true;
 }
 function loadLocal(){
@@ -2421,12 +2426,12 @@ function tileBlocks(r,tot,pick){
   groups.forEach(function(g){
     var list=byG[g];
     if(list.length===1&&list[0].name===g){
-      if(!loose){loose=el('div',{class:'grid'});out.push(el('section',null,loose));}
+      if(!loose){loose=el('div',{class:'grid'});out.push(el('section',{class:'tiles'},loose));}
       loose.appendChild(tile(list[0]));return;
     }
     loose=null;
     var grid=el('div',{class:'grid'});list.forEach(function(it){grid.appendChild(tile(it));});
-    out.push(el('section',null,el('h2',{text:g}),grid));
+    out.push(el('section',{class:'tiles'},el('h2',{text:g}),grid));
   });
   return out;
 }
@@ -3027,12 +3032,18 @@ function endHeld(){
 var SAID_WORD=[[/^(散步|走路|健身|跑步|打球|游泳)$/,'运动'],[/^(早饭|早餐|午饭|中饭|晚饭|吃饭|做饭)$/,'做饭吃饭']],
   SAID_NOT=/没|不|别|想|打算|准备|聊|说|讨论|等|[前后]|然后|顺便|和|跟|，|,|、|；|。|课|实验|驾照|睡|饭|吃|厨|运动|健身|散步|球|游戏|视频|抖音|剧/;
 function saidText(t,n){return String(t||'').trim().replace(/[。．.，,！!]+$/,'').slice(0,n);}
+/* which part of 杂事, or 支线探索, a short sentence is about; '' when it says anything else. 求职：… is how the plan calls it, whatever follows */
+function partSaid(t){
+  if(/^求职[：:]/.test(t))return 'side';
+  var w=t.replace(/(跟|和|用)\s*(AI|Claude|GPT|ChatGPT)\s*(一起)?/i,''),k=[WASH,CHORE,ERRAND].map(function(x){return x.test(w);});
+  if(k.filter(Boolean).length!==1||w.length>12||SAID_NOT.test(w))return '';
+  return k[0]?'wash':k[1]?'chore':'side';
+}
 function saidItem(t){
   var l=live(),hit=null;SAID_WORD.forEach(function(w){if(w[0].test(t))hit=w[1];});
   var it=l.filter(function(i){return i.name===(hit||t);})[0];
   if(!it&&plan.rows.some(function(x){return shortName(x)===t;}))it=itemForSlot(t);
-  var w=t.replace(/(跟|和|用)\s*(AI|Claude|GPT|ChatGPT)\s*(一起)?/i,''),k=[WASH,CHORE,ERRAND].map(function(x){return x.test(w);}),n=k.filter(Boolean).length;
-  if(!it&&n===1&&w.length<=12&&!SAID_NOT.test(w))it=shown(k[0]?'wash':k[1]?'chore':'side');
+  if(!it)it=shown(partSaid(t));
   return it||itemOf('misc');
 }
 function startSaid(t){
