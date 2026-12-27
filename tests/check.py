@@ -862,22 +862,6 @@ with sync_playwright() as p:
     pg.click('#overlay .btn.primary'); pg.wait_for_timeout(450)
     e=entries(pg); ok(len(e)==1 and e[0]['e'] is not None and e[0]['e']-e[0]['s']==90*60000 and e[0].get('n')=='改了备注','running stretch ended at start+90 min',e)
     ok(not pg._errs,'no errors (18)',pg._errs); ctx.close()
-    # ---------- 19 (1.43) one-time repair of 12-15 night and 12-16 ----------
-    ctx,pg=fresh(br); pg.goto(BASE)
-    T19=pg.evaluate('()=>{const f=(d,h,m)=>new Date(2026,11,d,h,m).getTime();return {c0:f(15,19,30),z:f(16,10,16),a0:f(16,14,7),a1:f(16,17,11),b1:f(16,20,27)}}')
-    seedE=[{'id':'mxp3k4lqncayb','k':'life','s':T19['c0'],'e':T19['z']},{'id':'mxpz6i9d330nz','k':'sleep','s':T19['z'],'e':T19['z']},
-           {'id':'mxq7gc3tmaqyp','k':'misc','s':T19['a0'],'e':T19['a1']},{'id':'mxqe09yjqiw58','k':'life','s':T19['a1'],'e':T19['b1']}]
-    pg.evaluate("([e])=>{localStorage.removeItem('tt.fix1216');localStorage.setItem('tt.v1',JSON.stringify({v:4,items:null,days:{'2026-12-15':{e:e,u:1}}}))}",[seedE])
-    pg.goto(BASE); pg.wait_for_timeout(600)
-    hmk=pg.evaluate("()=>window.__tt.entries().sort((a,b)=>a.s-b.s).map(x=>{const f=t=>{const d=new Date(t);return d.getDate()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};return x.k+' '+f(x.s)+'-'+f(x.e)})")
-    want=['life 15 19:30-15 22:06','side 15 22:06-15 23:07','misc 15 23:07-16 01:26','sleep 16 01:26-16 10:03','misc 16 10:03-16 10:16',
-          'misc 16 14:07-16 15:00','kif 16 15:00-16 16:19','misc 16 16:19-16 17:11','life 16 17:11-16 18:30','side 16 18:30-16 20:16','misc 16 20:16-16 20:27']
-    ok(hmk==want,'(1.43) 12-15 night and 12-16 records are put right',hmk)
-    ok(pg.evaluate("localStorage.getItem('tt.fix1216')")=='1215,1216','repair runs once')
-    pg.reload(); pg.wait_for_timeout(400); ok(len(entries(pg))==11,'and not again on reload',len(entries(pg)))
-    ctx.close()
-    ctx,pg=fresh(br); pg.goto(BASE); pg.wait_for_timeout(300)
-    ok(pg.evaluate("localStorage.getItem('tt.fix1216')")=='skip','repair does nothing when the records are not there'); ctx.close()
     # ---------- 20 (1.43) 起床精力: asked on the first open after 05:00 ----------
     ctx,pg=fresh(br,wake=True); pg.clock.install(time=datetime.datetime(2026,12,17,9,30,tzinfo=datetime.timezone.utc))
     pg.goto(BASE); n0=pg.evaluate('Date.now()')
