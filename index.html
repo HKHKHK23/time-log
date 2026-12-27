@@ -2957,9 +2957,10 @@ function nameMs(n,now){var a=dayStart(dkey(now)),m=readMap(DID_KEY),t=0;entries.
 function taskSub(row,now){var t=taskMs(row,now);return t>=6e4?'已做 '+lateText(t):willTake(row);}
 function willTake(row){return estText(row).replace(/^约 /,'预计 ');}
 function nowName(r,now){var on=chainOn(now,r);return on?chainTitle(on,r):didName(r);}
-/* the time between waking and the first thing he starts has two ends that are known, so it is recorded without a tap, as 晨间. Two hours at most:
-   a longer one is asked about. Looked at once a night: what he deletes does not come again. MORN_KEY {night: {t, id, s, e}} */
-var MORNING='晨间',MORN_KEY='tt.morn',MORN_MAX=2*36e5;
+/* the time between waking and the first thing he starts has two ends that are known, so it is recorded without a tap, as 晨间, when it is short: getting up and washing.
+   3.18.1, HK 12-27 (这个不用了补内容吗): anything over half an hour is time nobody knows about. It stands on the front page like every other gap and he fills it.
+   Looked at once a night: what he deletes does not come again. MORN_KEY {night: {t, id, s, e}} */
+var MORNING='晨间',MORN_KEY='tt.morn',MORN_SELF=30*6e4,MORN_MAX=2*36e5;
 /* a night that ends from three on is this morning's, though the day itself begins at five */
 function dawn(now){return dayStart(dkey(now))-2*36e5;}
 function lastNight(now){var a=dawn(now),x=null;entries.forEach(function(e){if(e.e!=null&&e.e>a&&isNight_(e,now)&&(!x||e.e>x.e))x=e;});return x;}
@@ -2972,12 +2973,14 @@ function dropSlips(){
 function mornGap(now){
   var n=lastNight(now),z=null;if(!n||readMap(MORN_KEY)[n.id])return null;
   entries.forEach(function(e){if(e!==n&&endOf(e,now)>n.e&&(!z||e.s<z.s))z=e;});
-  var to=z?z.s:now;return to-n.e<=MORN_MAX?{night:n,s:n.e,e:to,next:z}:null;
+  var to=z?z.s:now;return to-n.e<=MORN_SELF?{night:n,s:n.e,e:to,next:z}:null;
 }
 function autoMorning(){
   var now=Date.now(),n=lastNight(now),m=readMap(MORN_KEY),k=n&&m[n.id],x;if(!n||!stageOn())return;
   if(k){                                                                         /* the band has put the waking time right since */
-    x=entryOf(k.id);if(!x||x.s!==k.s||x.e!==k.e||n.e===x.s||n.e>=x.e||entries.some(function(o){return o!==x&&o!==n&&o.s<x.e&&endOf(o,now)>n.e;}))return;
+    x=entryOf(k.id);
+    if(x&&x.s===k.s&&x.e===k.e&&srcOf(x)==='m'&&didName(x)===MORNING&&x.e-Math.min(x.s,n.e)>MORN_SELF){entries=entries.filter(function(o){return o!==x;});persist();return;}   /* too long to be filled in for him: it is a gap again */
+    if(!x||x.s!==k.s||x.e!==k.e||n.e===x.s||n.e>=x.e||entries.some(function(o){return o!==x&&o!==n&&o.s<x.e&&endOf(o,now)>n.e;}))return;
     x.s=k.s=n.e;persist();srcSet([x.id],'m');saveMap(MORN_KEY,m);return;
   }
   var g=mornGap(now);if(!g||!g.next||now-g.next.s<2*6e4||g.e-g.s<5*6e4)return;     /* two minutes: the first tap may be taken back */
@@ -3262,11 +3265,11 @@ function dayLine(now,r,x){
   if(box.querySelector('#line-did'))drawn.push(d.id);box.dataset.not=drawn.join(' ');box.dataset.till=String(r?r.s:now);
   function act(t,w){return [t?el('span',{text:t}):null,el('span',{class:'act',text:w})];}
   var nl=nightLine(now);if(nl)box.appendChild(nl.put?row('gap',{id:'line-night'},'昨晚没手环数据',act(hm(nl.s)+'–'+hm(nl.e),'记上'),'',nl.put,'昨晚没手环数据，按平时记上 '+hm(nl.s)+' 到 '+hm(nl.e)):row('did',{id:'line-night'},'昨晚睡觉','等手环数据'));
-  /* 3.9: the first two hours after waking fill themselves in as 杂事 once he starts something, nothing is said about them until then */
+  /* up to half an hour after waking fills itself in as 杂事 once he starts something, nothing is said about it until then */
   var show=pa.show;
   if(show.length){
     var sum=show.reduce(function(t,g){return t+g.e-g.s;},0),one=show.length===1,odd=show.some(function(g){return g.clash;});
-    box.appendChild(row('gap',{id:'line-gap'},odd?show.length+' 段要你看':one?hm(show[0].s)+(show[0].e===now?' 起没记':' 没记'):show.length+' 段没记',act(odd?'':(one?'':'共 ')+lateText(sum),odd?'看一眼':'补上'),'',function(){openFill(show);}));
+    box.appendChild(row('gap',{id:'line-gap'},odd?show.length+' 段要你看':one?hm(show[0].s)+(!r&&show[0].e===now?' 起没记':' 没记'):show.length+' 段没记',act(odd?'':(one?'':'共 ')+lateText(sum),odd?'看一眼':'补上'),'',function(){openFill(show);}));
   }
   /* what was begun from the plan runs on its side, whatever kind it is; what he picked himself on the other */
   var left=held||r&&(on&&isTask(on)||inPlan(didName(r))||tipOn(now,r)),done=dayRows(now).filter(function(o){return isTask(o)&&!fixed(o);}).length,dueNow=!r&&!held&&x.row&&fixed(x.row)?x.row:null,up=[on,x.row],tip=null;
@@ -3729,9 +3732,10 @@ var GAPASK_KEY='tt.gapask',GAP_OFF='tt.gapoff',GAP_MIN=15*6e4,gapAt=0;
 function gapOff(){try{return localStorage.getItem(GAP_OFF)==='1';}catch(x){return false;}}
 /* what has been asked once and was closed is not asked again by itself, unless an hour more of it has passed. The row on the front page stays */
 /* 3.9: next to the night nothing is asked: not about the first two hours after it, and not while he may just have slept on. The band is late with
-   its last word, so two hours have to pass since he came back to the App. The row on the front page is there all the while */
+   its last word, so two hours have to pass since he came back to the App. The row on the front page is there all the while. Once he has begun
+   something after it he is up, and it is asked about like any other */
 function dozing(g,woke,now){
-  if(g.s>=woke+MORN_MAX)return false;if(g.e<=woke+MORN_MAX+GAP_MIN)return true;
+  if(g.s>=woke+MORN_MAX||entries.some(function(e){return e.s===g.e&&!isSleep(e.k);}))return false;if(g.e<=woke+MORN_MAX+GAP_MIN)return true;
   var at=g.s,back=g.s;seenList().filter(function(t){return t>g.s&&t<g.e;}).concat(g.e).forEach(function(t){if(t-at>=90*6e4)back=t;at=t;});
   return now-back<MORN_MAX;
 }
