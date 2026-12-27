@@ -2852,9 +2852,9 @@ function bedIn(g,l){return l.some(function(b){return g.s>=b.s&&g.e<=b.e;});}
 function bedMs(a,z,now){var t=0;bedGaps(now).forEach(function(b){t+=Math.max(0,Math.min(b.e,z)-Math.max(b.s,a));});return t;}
 /* the empty stretches since he got up, ten minutes and longer */
 function dayGaps(now){
-  var a=dayStart(dkey(now)),z=0,out=[],mg=stageOn()?mornGap(now):null;                /* 晨间 fills itself in */
+  var a=dayStart(dkey(now)),z=0,out=[],n=stageOn()?lastNight(now):null,mg=n?mornGap(now):null;   /* 晨间 fills itself in. A night that ended before five still opens the day */
   entries.forEach(function(e){
-    var en=endOf(e,now);if(en<=a)return;
+    var en=endOf(e,now);if(en<=a){if(n&&en>=n.e)z=Math.max(z,en);return;}
     if(z&&e.s-z>=6e5)out.push({s:z,e:e.s});
     z=Math.max(z,en);
   });
@@ -2979,7 +2979,7 @@ function autoMorning(){
   var now=Date.now(),n=lastNight(now),m=readMap(MORN_KEY),k=n&&m[n.id],x;if(!n||!stageOn())return;
   if(k){                                                                         /* the band has put the waking time right since */
     x=entryOf(k.id);
-    if(x&&x.s===k.s&&x.e===k.e&&srcOf(x)==='m'&&didName(x)===MORNING&&x.e-Math.min(x.s,n.e)>MORN_SELF){entries=entries.filter(function(o){return o!==x;});persist();return;}   /* too long to be filled in for him: it is a gap again */
+    if(x&&x.s===k.s&&x.e===k.e&&srcOf(x)==='m'&&didName(x)===MORNING&&!x.n&&!x.en&&!x.hp&&!x.lv&&x.e-Math.min(x.s,n.e)>MORN_SELF){entries=entries.filter(function(o){return o!==x;});persist();return;}   /* too long to be filled in for him: it is a gap again */
     if(!x||x.s!==k.s||x.e!==k.e||n.e===x.s||n.e>=x.e||entries.some(function(o){return o!==x&&o!==n&&o.s<x.e&&endOf(o,now)>n.e;}))return;
     x.s=k.s=n.e;persist();srcSet([x.id],'m');saveMap(MORN_KEY,m);return;
   }

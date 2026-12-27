@@ -95,8 +95,8 @@ function git(...a) {
 function where() {
   let urls = '', branch = '';
   try { if (path.resolve(git('rev-parse', '--show-toplevel')) !== fs.realpathSync(ROOT)) return {repo: '', branch: ''}; try { urls = git('config', '--get-all', 'remote.origin.pushurl'); } catch (e) { urls = git('config', '--get-all', 'remote.origin.url'); } branch = git('rev-parse', '--abbrev-ref', 'HEAD'); } catch (e) { return {repo: '', branch: ''}; }
-  const all = urls.split('\n').map(u => /(?:^|@|\/\/)[^/:@]*github[^/:@]*[:/]+([^/\s]+)\/([^/\s]+?)(?:\.git)?\/?$/i.exec(u.trim())).filter(Boolean), m = all.find(x => (x[1] + '/' + x[2]).toLowerCase() === ORIGIN) || all[0];
-  return {repo: m ? m[1] + '/' + m[2] : '', branch, site: m ? 'https://' + m[1].toLowerCase() + '.github.io/' + (m[2].toLowerCase() === m[1].toLowerCase() + '.github.io' ? '' : m[2] + '/') : ''};
+  const all = urls.split('\n').map(u => /(?:^|@|\/\/)[^/:@]*github[^/:@]*(?::\d+(?=\/))?[:/]+([^/\s]+)\/([^/\s]+?)(?:\.git)?\/?$/i.exec(u.trim())), odd = all.includes(null), m = odd ? null : all.find(x => (x[1] + '/' + x[2]).toLowerCase() === ORIGIN) || all[0];
+  return {repo: m ? m[1] + '/' + m[2] : '', odd, branch, site: m ? 'https://' + m[1].toLowerCase() + '.github.io/' + (m[2].toLowerCase() === m[1].toLowerCase() + '.github.io' ? '' : m[2] + '/') : ''};
 }
 const changed = () => git('status', '--porcelain', '--', ...OURS).split('\n').filter(Boolean).map(l => l.trim().split(/\s+/).pop());
 
@@ -185,7 +185,8 @@ const T = {
   preview: ['在本机打开看。返回一个只有这台电脑能开的网址，请让本人看过再发布。预览里的记录是空的，和手机上的互不相干。', {}, [], async () => ({网址: await preview()})],
   publish: ['提交并推送到你自己的 GitHub 仓库，网站约 1 到几分钟后更新。必须先让本人看过预览、明确说可以。', {confirm: {type: 'boolean', description: '本人明确同意发布才写 true'}, message: {type: 'string', description: '这次改了什么，一句话'}}, ['confirm'], a => {
     if (a.confirm !== true) throw new Say('先给本人看预览，问「可以发布吗？」，同意了再写 confirm: true');
-    const w = where(); if (!w.repo) throw new Say('这份代码还没连到你自己的 GitHub 仓库。先在 GitHub 上 Fork，再克隆你那一份。');
+    const w = where(); if (w.odd) throw new Say('推送地址里有一个认不出是哪个 GitHub 仓库，没有发布。用 git remote -v 看看，只留你自己那一份。');
+    if (!w.repo) throw new Say('这份代码还没连到你自己的 GitHub 仓库。先在 GitHub 上 Fork，再克隆你那一份。');
     if (w.repo.toLowerCase() === ORIGIN) throw new Say('这是原仓库，不能从这里发布。先在 GitHub 上 Fork，再克隆你那一份。');
     if (w.branch === 'HEAD') throw new Say('现在不在任何分支上，先 git switch main');
     const p = problems(state()); if (p.length) throw new Say('还有问题，没有发布：' + p.join('；'));
