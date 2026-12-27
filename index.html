@@ -626,12 +626,16 @@ html.night.sky:has(#overlay .scrim){--strip:#000}
 .parts{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 #swap,#fill,#probe,.tiles{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #swap input,#fill input,#probe input{-webkit-user-select:text;user-select:text}
-.partbox{position:absolute;inset:0;z-index:30;background:rgba(0,0,0,.62);pointer-events:none;-webkit-user-select:none;user-select:none;animation:fade .14s ease}
-.partbox .pw{position:absolute;left:0;right:0;max-width:520px;margin:0 auto;padding:0 16px}
-.partbox .pl{text-align:center;color:#fff;font-weight:600;margin-bottom:14px}
-.partbox .ps{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
-.partbox .pt{display:flex;align-items:center;justify-content:center;gap:10px;min-height:72px;border-radius:18px;background:#2c2c30;color:#fff;font-size:1.0588rem;font-weight:600;transition:transform .14s var(--ease),background-color .14s,color .14s}
-.partbox .pt.on{background:#f3f4f6;color:#141416;transform:scale(1.05)}
+.partbox{position:absolute;inset:0;z-index:30;background:rgba(0,0,0,.88);pointer-events:none;-webkit-user-select:none;user-select:none;animation:fade .14s ease}
+.partbox .pw{position:absolute;left:0;right:0;max-width:520px;margin:0 auto;padding:0 16px;display:flex;flex-direction:column;gap:8px}
+.partbox .pw.up{flex-direction:column-reverse}
+.partbox .pl{text-align:center;color:#fff;font-weight:600;line-height:1.5;padding:4px 0}
+/* the words stand on the side the finger is not on */
+.partbox .pt{flex:none;height:56px;display:flex;align-items:center;gap:10px;padding:0 26px;border-radius:18px;background:#2c2c30;color:#fff;font-size:1.0588rem;font-weight:600;transition:background-color .14s,color .14s}
+.partbox .far .pt{justify-content:flex-end}
+.partbox .pt.no{height:48px;background:#141416;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.34);font-weight:500}
+.partbox .pt.on{background:#f3f4f6;color:#141416}
+.partbox .pt.no.on{background:#3d3d42;color:#fff}
 .partbox .pt .ic.k.ink{color:#fff}
 .partbox .pt.on .ic.k.ink{color:#141416;background:rgba(0,0,0,.08)}
 @media (prefers-reduced-motion:reduce){.partbox{animation:none}.partbox .pt{transition:none}}
@@ -687,7 +691,7 @@ html.night.sky:has(#overlay .scrim){--strip:#000}
 (function(){var r=document.documentElement,f=parseFloat(getComputedStyle(r).fontSize)||17;if(f>24)r.style.fontSize='24px';else if(f<15)r.style.fontSize='15px';})();
 (function(){
 'use strict';
-var APP_VERSION='3.18.1';
+var APP_VERSION='3.18.2';
 /* What makes a copy of this App someone's own: its name, the things it records, which picture goes with which. mcp/server.js writes this one line, so that
    an AI changes a setting and not the code. v is when; null is as the App comes */
 var MINE={"v":0,"name":null,"items":null,"backs":null};
@@ -2898,30 +2902,32 @@ function kindBtn(it,fn,hint){
   if(l.length)holdParts(b,l,fn);
   return b;
 }
-/* Held for a third of a second: its parts come up above the finger, one to each side. The side he slides to is chosen, 24 px are enough (less when he began at the
-   very edge); back in the middle nothing is, and letting go there takes nothing. A finger that moves before that is scrolling. The listeners sit on the button, which gets
-   every move of a touch that began on it, wherever the finger is and whatever is drawn meanwhile */
+/* Held for a third of a second: its parts stand in a column that begins under the finger, 不记 where it lies and the parts above it (below it, when there is no room above).
+   HK 12-26 and 12-27: 应该是上下，而不是左右. The row he slides to is chosen, past the last one it stays the last; back on 不记 nothing is, and letting go there takes nothing.
+   A finger that moves before that is scrolling. The listeners sit on the button, which gets every move of a touch that began on it, wherever the finger is and
+   whatever is drawn meanwhile */
 var PART_WAIT=350,partsEnd=null;
 function holdParts(b,l,fn){
-  var at=null,timer=0,box=null,cells=[],line=null,sel=-1,mute=0;
+  var at=null,timer=0,box=null,cells=[],none=null,line=null,sel=-1,up=true,mute=0;
   function shut(){clearTimeout(timer);timer=0;at=null;if(box){box.remove();box=null;partsEnd=null;}}
   function choose(i){
     if(i===sel)return;if(sel>-2)haptic();sel=i;
-    cells.forEach(function(c,j){c.classList.toggle('on',j===i);});line.textContent=i<0?'滑向一边，松手就记':'松手，记「'+l[i].name+'」';
+    cells.forEach(function(c,j){c.classList.toggle('on',j===i);});none.classList.toggle('on',i<0);line.textContent=i<0?(up?'往上':'往下')+'滑，松手就记':'松手，记「'+l[i].name+'」';
   }
   function open(){
     timer=0;if(!at||closing||!b.isConnected){at=null;return;}
     var f=document.activeElement;if(f&&f.blur&&/^(INPUT|TEXTAREA)$/.test(f.tagName))f.blur();
-    var h=b.getBoundingClientRect();cells=l.map(function(it){return el('div',{class:'pt'},chip(it.id,'s'),el('span',{text:it.name}));});line=el('div',{class:'pl',role:'status'});
-    box=el('div',{class:'partbox',id:'parts'},el('div',{class:'pw',style:'bottom:'+Math.round(Math.min(innerHeight-h.top+26,innerHeight-190))+'px'},line,el('div',{class:'ps'},cells)));
+    var need=32+64*l.length+36;up=at.y-need>=54||at.y-54>=innerHeight-at.y;                  /* 54: the clock of the phone */
+    cells=l.map(function(it){return el('div',{class:'pt'},chip(it.id,'s'),el('span',{text:it.name}));});none=el('div',{class:'pt no'},el('span',{text:'不记'}));line=el('div',{class:'pl',role:'status'});
+    box=el('div',{class:'partbox',id:'parts'},el('div',{class:'pw'+(up?' up':'')+(at.x<innerWidth/2?' far':''),style:up?'bottom:'+Math.round(innerHeight-at.y-24)+'px':'top:'+Math.round(at.y-24)+'px'},none,cells,line));
     document.body.appendChild(box);sel=-2;choose(-1);haptic();partsEnd=shut;
   }
   b.classList.add('parts');
   function start(x,y){shut();at={x:x,y:y};timer=setTimeout(open,PART_WAIT);}
   function move(x,y){
-    if(!at)return false;var dx=x-at.x,need=function(room){return Math.min(24,Math.max(6,room-8));};
-    if(!box){if(Math.abs(dx)>10||Math.abs(y-at.y)>10)shut();return false;}
-    choose(dx<=-need(at.x)?0:dx>=need(innerWidth-at.x)?1:-1);return true;
+    if(!at)return false;var d=up?at.y-y:y-at.y;
+    if(!box){if(Math.abs(x-at.x)>10||Math.abs(y-at.y)>10)shut();return false;}
+    choose(d<28?-1:Math.min(l.length-1,Math.floor((d-28)/64)));return true;
   }
   function end(){var was=!!box,i=sel;shut();if(was){mute=Date.now();if(i>=0&&l[i])fn(l[i].id);}return was;}
   b.addEventListener('touchstart',function(ev){if(ev.touches.length>1){shut();return;}start(ev.touches[0].clientX,ev.touches[0].clientY);},{passive:true});
