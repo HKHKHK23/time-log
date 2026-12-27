@@ -2570,7 +2570,7 @@ function openRows(now){var d=dkey(now);return dayRows(now).filter(function(r){re
    3.18, HK 12-27 00:24: he tapped 支线探索 and got 求职：登录, ticked as done when he ended it. On a day of tasks a thing of the plan is what runs only when
    he tapped that thing by its name; the button of a kind records the kind. A meal is the exception: 做饭吃饭 at noon is 午饭 */
 function matchRow(rows,run){
-  var b=begunId(),hit=null,own=readMap(DID_KEY)[run.id],kind=itemOf(run.k).name,name=own?own.n:kind,byName=tasksOnly(Date.now()),plainly=byName?name===kind:own&&name===kind&&itemOf(run.k).group==='杂事',fits=function(x){var it=itemForSlot(x.name);return isBed(x)?run.k===bathId():!it||it.id===run.k;};
+  var b=begunId(),hit=null,own=readMap(DID_KEY)[run.id],kind=itemOf(run.k).name,name=own?own.n:kind,byName=tasksOnly(Date.now()),plainly=byName?own?name===kind:begunAt(b)<run.s-2e3:own&&name===kind&&itemOf(run.k).group==='杂事',fits=function(x){var it=itemForSlot(x.name);return isBed(x)?run.k===bathId():!it||it.id===run.k;};
   rows.forEach(function(x){
     if(x.id!==b||!fits(x)||plainly&&shortName(x)!==name&&!isMeal(x))return;                /* he picked 杂事 itself, not the task that happens to be filed there */
     if(isMeal(x)&&past(x,run.s)&&run.s-begunAt(x.id)>=30*6e4)return;
@@ -2749,7 +2749,7 @@ function chainSheet(r,now){
     acts=[on===r&&!bath?ib('pdo do',null,'ok','做完了',shut(function(){endNow(run.id,r);}),'做完了，停止计时')
       :only?ib('pdo do',null,'ok','做完了',shut(function(){markPlan(id,'done');}),'做完了')
       /* he chose it from the list, so what stands before it needs no question */
-      :ib('pdo do',null,'play','现在做这件',shut(press(function(){var n=Date.now(),o=chainOn(n,running());chainGo(r,o&&o!==r&&!isBed(o)?o:null).fn();})),'现在做这件'),
+      :ib('pdo do',null,'play','现在做这件',shut(press(function(){if(tasksOnly(Date.now())){goTask(r);return;}var n=Date.now(),o=chainOn(n,running());chainGo(r,o&&o!==r&&!isBed(o)?o:null).fn();})),'现在做这件'),
       on===r||only?null:ib('pdo',null,'ok','已经做过了',shut(function(){markPlan(id,'done');}),'已经做过了'),
       ib('pdo skip',null,'skip','今天不做',shut(function(){markPlan(id,'skip');}),'今天不做')];
   }
