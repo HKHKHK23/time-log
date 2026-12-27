@@ -641,7 +641,7 @@ with sync_playwright() as p:
     HIST=[(k,a-24*d,b-24*d) for d in range(1,8) for k,a,b in (('sleep',0.5,8.5),('gym',14,15.2))]
     ctx,pg,rl=at(23.8,DAY(),HIST+[('gym',14,None)])
     ok(tx(pg,'#now-name')=='运动几点结束的？' and '14:00 开始，到现在 9 小时 48 分' in tx(pg,'#hero') and pg.locator('#hero button').count()==2,'(3.2) left on: one question, the whole time, one big button and 还在运动',tx(pg,'#hero'))
-    ok(E(pg)[-1]==('gym',14,None) and not rl.ops('set') and tx(pg,'#catch-go')=='刚刚结束','nothing is written and nothing guessed before a tap',tx(pg,'#catch-go'))
+    ok(E(pg)[-1]==('gym',14,None) and not rl.ops('set') and tx(pg,'#catch-go')=='15:12 结束' and '不记得就按这个，估计 1 小时 12 分' in tx(pg,'#catch-hint'),'(3.18.4) it opens on the usual end; nothing is written before a tap',tx(pg,'#hero'))
     ok(pg.evaluate("document.querySelector('#catch-go').getBoundingClientRect().bottom<document.querySelector('.tabs').getBoundingClientRect().top"),'the button is on the first screen')
     b=pg.locator('#catch-track').bounding_box(); pg.mouse.move(b['x']+b['width'],b['y']+22); pg.mouse.down(); pg.mouse.move(b['x']+b['width']/2,b['y']+22,steps=5); pg.mouse.up(); go(pg,200); ok(tx(pg,'#catch-go')=='18:55 结束','dragged to the middle',tx(pg,'#catch-go'))
     set_end(pg,'13:00'); ok(tx(pg,'#catch-go')=='18:55 结束' and '要在 14:00 和现在之间' in tx(pg,'#toast'),'a time before it began is not taken',(tx(pg,'#catch-go'),tx(pg,'#toast')))
@@ -667,13 +667,13 @@ with sync_playwright() as p:
     # a double tap is one tap
     ctx,pg,rl=at(15,DAY(),[('gym',14,None)]); tap2(pg,'#swap-next')
     ok(rl.rows[1]['done'] and not rl.rows[2]['done'] and tx(pg,'#now-name')=='洗澡','a double tap ends one stretch, not two',(tx(pg,'#hero'),rl.rows[1:3])); bye(ctx,pg,'16f double')
-    ctx,pg,rl=at(23.8,DAY(),HIST+[('gym',14,None)]); tap2(pg,'#catch-go'); ok(clean(E(pg)+[('misc',99,None)]) and len(entries(pg))==len(HIST)+1 and not rl.rows[5]['done'],'a double tap on 刚刚结束 writes it once and starts nothing',E(pg)[-6:]); bye(ctx,pg,'16f double end')
+    ctx,pg,rl=at(23.8,DAY(),HIST+[('gym',14,None)]); tap2(pg,'#catch-go'); ok(clean(E(pg)+[('misc',99,None)]) and len(entries(pg))==len(HIST)+1 and not rl.rows[5]['done'],'a double tap on the usual end writes it once and starts nothing',E(pg)[-6:]); bye(ctx,pg,'16f double end')
     # the record changed after an end was chosen: the question starts where the record now starts
     ctx,pg,rl=at(23.8,DAY(),HIST+[('gym',14,None)]); set_end(pg,'15:10')
     review(pg); go(pg); pg.locator('.row.entry',has_text='运动').first.click(); go(pg); pg.fill('#f-start','2026-11-18T19:00'); pg.click('#overlay .btn.primary'); go(pg)
     if pg.locator('#f-err').count() and tx(pg,'#f-err'): pg.click('#overlay .btn.primary'); go(pg)
     pg.click('.tabs button:nth-child(1)'); go(pg)
-    ok('19:00 开始' in tx(pg,'#hero') and tx(pg,'#catch-go')=='刚刚结束','an end before the new start is dropped',tx(pg,'#hero')); pg.click('#catch-go'); go(pg)
+    ok('19:00 开始' in tx(pg,'#hero') and tx(pg,'#catch-go')=='20:12 结束','an end before the new start is dropped, the usual one stands there',tx(pg,'#hero')); pg.click('#catch-go'); go(pg)
     ok(clean(E(pg)+[('misc',99,None)]),'no two records overlap',E(pg)[-6:]); bye(ctx,pg,'16f stale')
     # one 撤销 takes back both the timer and the plan: on time, offline, bedtime, a start ahead of time
     for nm,h,rows,ents,off in (('on time',15,DAY(),[('gym',14,None)],False),('offline',14.5,DAY(),[('gym',14,None)],True),('bed',23.6,[dict(r,done=i<5) for i,r in enumerate(DAY())],[('fun',22.5,None)],False),('ahead',14.75,[dict(r,done=i<2) for i,r in enumerate(DAY())],[('gym',14,None)],False),('early',14.5,DAY(),[('gym',14,None)],False)):
