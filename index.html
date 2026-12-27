@@ -687,7 +687,7 @@ html.night.sky:has(#overlay .scrim){--strip:#000}
 (function(){var r=document.documentElement,f=parseFloat(getComputedStyle(r).fontSize)||17;if(f>24)r.style.fontSize='24px';else if(f<15)r.style.fontSize='15px';})();
 (function(){
 'use strict';
-var APP_VERSION='3.18';
+var APP_VERSION='3.18.1';
 var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=4,PRE2='tt.v1.pre2';
 /* one flat colour per kind of activity, all at a like lightness and a low saturation so that none shouts over the others; dark text (#141416)
    reads on every one but the last. The numbers keep their hue families, so stored colour numbers still mean the same hue */
@@ -3648,7 +3648,7 @@ function knockOn(after){
     return knockSub(o).then(function(){end();setTimeout(function(){toast('好，到点会在锁屏上提醒');},250);if(view==='setup')render();});
   }).catch(function(){end();setTimeout(function(){toast('没有连上，过一会儿在「设置」里再开');},250);if(view==='setup')render();});
 }
-function knockOff(){var o=acc();o.on=0;o.no=1;accSave(o);knockWas='';planCall(sync.url,{op:'ai',knock:'at',at:[]}).catch(function(){});}
+function knockOff(){var o=acc();o.on=0;o.no=1;accSave(o);knockWas=null;planCall(sync.url,{op:'ai',knock:'at',at:[]}).catch(function(){});}
 /* turned on earlier: is the phone still listening? What was lost is made good without asking, where the phone allows it */
 function knockCheck(){
   var o=acc();if(!o.on||!canKnock()||!sync.url)return;
@@ -3661,17 +3661,24 @@ function knockCheck(){
 function probeSwitch(v){var o=acc();o.off=v?0:1;accSave(o);knockSync();}
 /* when the lock screen speaks: twice for the thing that runs, and once, half an hour after the last thing ended with nothing begun. The three questions
    of the day are asked in the App only (3.15: 提醒不要多). Only today's, from 9 to 23 o'clock: nobody tells the phone that he is asleep */
-function knockTimes(now){
+function knockDue(now){
   var r=running(),z=idleSince(now),l=r?endTimes(r,now):!gapOff()&&stageOn()&&z?[z+30*6e4]:[];
-  return l.filter(function(t){var h=new Date(t).getHours();return t>now&&dkey(t)===dkey(now)&&h>=9&&h<23;});
+  return l.filter(function(t){var h=new Date(t).getHours();return dkey(t)===dkey(now)&&h>=9&&h<23;});
 }
-var knockWas='',knockTimer=null;
+function knockTimes(now){return knockDue(now).filter(function(t){return t>now;});}
+/* 3.18.1: the relay looks every five minutes. Opened just after a time was due, the App used to hand in the times that were left, and the one
+   that was due was never sent. The relay holds the right times already: nothing to tell */
+function knockHeld(now,l){
+  var had=acc().at||[],all=knockDue(now);
+  return had.some(function(t){return t<=now&&now-t<90*6e4&&all.indexOf(t)>=0;})&&l.every(function(t){return had.indexOf(t)>=0;});
+}
+var knockWas=null,knockTimer=null;
 function knockSync(){
   clearTimeout(knockTimer);
   knockTimer=setTimeout(function(){
     var now=Date.now();knockState(now);if(!acc().on||!sync.url)return;
-    var l=knockTimes(now),sig=l.join();if(sig===knockWas||navigator.onLine===false)return;knockWas=sig;
-    planCall(sync.url,{op:'ai',knock:'at',at:l}).then(function(r){if(r&&r.ok){knockKept(l);return;}knockWas='';if(r&&r.why==='none')return knockSub(acc());}).catch(function(){knockWas='';});
+    var l=knockTimes(now),sig=l.join();if(sig===knockWas||navigator.onLine===false||knockHeld(now,l))return;knockWas=sig;
+    planCall(sync.url,{op:'ai',knock:'at',at:l}).then(function(r){if(r&&r.ok){knockKept(l);return;}knockWas=null;if(r&&r.why==='none')return knockSub(acc());}).catch(function(){knockWas=null;});
   },1200);
 }
 /* what the two numbers are goes with the day's data, for the one who writes the advice. An older relay does not know it and changes nothing */
