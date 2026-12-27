@@ -2346,7 +2346,7 @@ function pickBody(now,r,held,cur){
     var tk=tasks.filter(function(x){return shortName(x)===it.name;})[0];if(tk)used.push(tk);        /* the plan's own 专业课 when that is all it says. 专业课：FOG stands below under its full name */
     return kindBtn(it,function(id){if(tk&&id===it.id)go(tk)();else closeSheet(function(){goKind(id,held||r&&r.k===id&&didName(r)!==itemOf(id).name);});},true);
   });
-  var names=items.map(function(it){return it.name;}),rows=open.filter(function(x){return used.indexOf(x)<0&&(fixed(x)||tasks.indexOf(x)>=0||!isMeal(x)&&names.indexOf(shortName(x))<0);});
+  var names=items.map(function(it){return it.name;}),rows=open.filter(function(x){return used.indexOf(x)<0&&(fixed(x)||tasks.indexOf(x)>=0||!isMeal(x)&&!PART[(itemForSlot(x.name)||{}).id]&&names.indexOf(shortName(x))<0);});
   return [el('div',{class:'cats',id:'swap-temp'},grid),
     rows.length?el('div',{class:'swap-sec',text:'今天时间轴里排了的'}):null,
     rows.length?el('div',{class:'cats',id:'swap-main'},rows.map(function(x){var it=itemForSlot(x.name);
