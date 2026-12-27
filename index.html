@@ -691,7 +691,7 @@ html.night.sky:has(#overlay .scrim){--strip:#000}
 (function(){var r=document.documentElement,f=parseFloat(getComputedStyle(r).fontSize)||17;if(f>24)r.style.fontSize='24px';else if(f<15)r.style.fontSize='15px';})();
 (function(){
 'use strict';
-var APP_VERSION='3.18.4';
+var APP_VERSION='3.18.5';
 /* What makes a copy of this App someone's own: its name, the things it records, which picture goes with which. mcp/server.js writes this one line, so that
    an AI changes a setting and not the code. v is when; null is as the App comes */
 var MINE={"v":0,"name":null,"items":null,"backs":null};
@@ -5031,7 +5031,9 @@ function dropFill(){
 function nightTidy(){
   dropFill();
   var now=Date.now(),r=running(),g=r&&!isSleep(r.k)&&quiet()&&nightMissing(now);if(!g||r.s>g.s)return;
-  snapshot(true);r.e=nightCut(r,nightUsual(g).s);persist();srcSet([r.id],'e');
+  /* begun about when he usually sleeps, or later, and the App not opened again: that hour would leave nothing of it. It took as long as it usually does */
+  var max=nightUsual(g).s,due=dueMs(r,now);if(max-r.s<due/2)max=Math.max(max,r.s+6e4,Math.min(r.s+due,g.e-4*36e5));
+  snapshot(true);r.e=nightCut(r,max);persist();srcSet([r.id],'e');
   try{localStorage.setItem(TIDY_KEY,JSON.stringify({id:r.id,e:r.e}));}catch(x){}
 }
 /* the band says he was up before that thing began: it was no night, so it goes on as if it had not been ended */
@@ -5098,10 +5100,10 @@ function applyWake(ws,we){
   /* what was ended in the morning without the band is worked out again, now that the hour is known */
   if(!cut)entries.forEach(function(o){if(o!==e&&o.e!=null&&o.e<=s&&s-o.e<12*36e5&&(o===c||srcOf(o)==='e'&&!isSleep(o.k)&&!endedBy(o))&&(!cut||o.s>cut.s))cut=o;});
   if(e){
-    var from=a?a.from:e.s,was=a?a.was:e.e;if(a&&a.mine)from=was=null;
+    var from=a?a.from:e.s,was=a?a.was:e.e,est=a?a.est:(endedBy(e)||{}).why===EST_WHY;if(a&&a.mine)from=was=null;
     if(from!=null&&Math.abs(from-s)<5*6e4&&from<z)s=Math.max(s,from);
-    /* he ended it by his own tap: he was up then, unless he slept on for an hour and more */
-    if(was!=null&&(Math.abs(was-z)<5*6e4||z>was&&z-was<36e5))z=Math.min(was,z===we?was:z);
+    /* he ended it by his own tap: he was up then, unless he slept on for an hour and more. An end the App worked out says nothing of that */
+    if(was!=null&&!est&&(Math.abs(was-z)<5*6e4||z>was&&z-was<36e5))z=Math.min(was,z===we?was:z);
   }
   if(z-s<(we-ws)*.8){
     if(!e){nights[day]=now;saveMap(NIGHT_KEY,nights);clashAdd('n'+day,ws,we,sl,'手环','手环记到睡觉');render();}
@@ -5113,7 +5115,7 @@ function applyWake(ws,we){
     rec.cut={id:cut.id,e:cut===c?a.cut.e:cut.e};cut.e=Math.max(nightCut(cut,s),Math.min(s,cut.s+6e4));rec.cut.to=cut.e;src[cut.id]='e';
   }
   if(!e){e={id:uid(),k:sl};entries.push(e);made=true;}
-  if(made||a&&a.mine)rec.mine=1;else{rec.from=from;rec.was=was;}
+  if(made||a&&a.mine)rec.mine=1;else{rec.from=from;rec.was=was;if(est)rec.est=1;}
   e.s=s;e.e=z;src[e.id]='a';
   if(x&&z>=x.e){entries=entries.filter(function(o){return o!==x;});mk=readMap(MORN_KEY);delete mk[e.id];saveMap(MORN_KEY,mk);}   /* he slept on: the time after waking is still to come */
   if(fold.length){                                                               /* one night stays one record; what he tapped, wrote and rated in it is kept as its note */
