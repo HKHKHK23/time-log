@@ -8678,7 +8678,7 @@ return { TILES, order, atlas, uvOf, near, rng, G, tex };
   function nextStory(calm) {
     var set = calm ? CALM : STORY, id, i, tag = calm ? 'c' : 's'; if (Q.act) { id = Q.act; if (SOLO[id]) { var l = free(function (a) { return HABIT[a.key][id]; }); if (l.length) SOLO[id](pickOf(l)); play.gap = 6; return; } if (!startStory(id, id === 'greet' ? greet : GUEST[id] || set[id] || STORY[id] || CALM[id] || CHEER[id] || FESTIVE[id] || LUCKY[id])) play.gap = 2; return; }
     if (!calm && !play.met) { play.met = true; if (EMBED && (play.away || LAST_SEEN && play.wall - LAST_SEEN > 5 * 3600000) && startStory('greet', greet)) return; }
-    var fest = SEASON[festNow()]; if (fest && !calm && play.n % 4 === 3 && startStory(id = fest[play.fest = ((play.fest || 0) + 1) % fest.length], FESTIVE[id])) return;
+    var fest = SEASON[festNow()]; if (fest && !calm && (play.fest === undefined || play.n % 4 === 3 || midnight()) && startStory(id = fest[play.fest = ((play.fest || 0) + 1) % fest.length], FESTIVE[id])) return;
     var guest = play.n % 4 === 1; if (guest && !calm && luckyNow()) { id = pickOf(Object.keys(LUCKY)); if (startStory(id, LUCKY[id])) return; } if (guest) { if (!play.guests.length) play.guests = shuffled(Object.keys(GUEST)); id = play.guests.pop(); if (calm && id !== 'jelly' && id !== 'crab') id = 'jelly'; startStory(id, GUEST[id]); return; }
     if (play.tag !== tag || !play.deck.length) { play.tag = tag; play.deck = shuffled(Object.keys(set)); if (play.deck[play.deck.length - 1] === play.last) play.deck.reverse(); }
     for (i = play.deck.length - 1; i >= 0; i--) { id = play.deck[i]; if (startStory(id, set[id])) { play.deck.splice(i, 1); return; } } play.deck = []; play.gap = 4;
@@ -8709,6 +8709,7 @@ return { TILES, order, atlas, uvOf, near, rng, G, tex };
     if (Q.hol) return SEASON[Q.hol] ? Q.hol : ''; var t = Date.now(); if (t - festAt < 60000 && t >= festAt) return festIs; festAt = t;
     var d = new Date(t - 5 * 3600000), m = pad(d.getMonth() + 1) + '-' + pad(d.getDate()); festIs = LUNAR[d.getFullYear() + '-' + m] || (m >= '12-24' && m <= '12-26' ? 'xmas' : m === '12-31' || m === '01-01' ? 'newyear' : ''); return festIs;
   }
+  function midnight() { var d = new Date(); return festNow() === 'newyear' && d.getHours() === 0 && d.getMinutes() < 10 && d.getDate() === 1; } // 跨年零点起的十分钟，焰火一场接一场
   (function () { var c = { pine: '#2f6b3a', pine2: '#3f8547', wire: '#2b2f2a', gold: '#ffd24a', red: '#d8342c', blue: '#3f7fe0', green: '#4fd06a', white: '#f4f8fb', trunk: '#6b4726', lan: '#e23a2a', lan2: '#ff8a4a', dolp: '#f2a3b3', dolp2: '#f9d3da', dolp3: '#d97f95', aro: '#e9b23c', aro2: '#c4842a', aro3: '#f8dc83', arof: '#d9502f' }; for (var k in c) { C0[k] = CRIT_COL.length; CRIT_COL.push(c[k]); } })();
 
   /* ---------- 节日的布置：贴着石头和沉木摆，鱼不会撞上 ---------- */
@@ -8864,7 +8865,7 @@ return { TILES, order, atlas, uvOf, near, rng, G, tex };
   var CLK_FS = 'varying vec2 vU; varying float vD; uniform sampler2D uMap; void main(){ vec4 t = texture2D(uMap, vU); if (t.a < 0.5) discard; float l = max(0.42, uSky.g); gl_FragColor = vec4(mix(t.rgb * l, bg(), 0.10), 1.0); }';
 
   /* ---------- 搭起来 ---------- */
-  function disposeWorld() { if (!glw) return; fishScene.traverse(function (o) { if (!o.isMesh || o.userData.kit) return; o.geometry.dispose(); var u = o.material.uniforms; if (u.uMap && u.uMap.value !== BT.tex && u.uMap.value !== clkTex && u.uMap.value !== critTex) u.uMap.value.dispose(); o.material.dispose(); }); dropVisitor(); if (play.now && CHEER[play.now.id]) play.cheer = perfNow() + 400; play.now = null; worm = crumb = null; lidTo = gustTo = 0; shrimps.concat(snails).forEach(function (s) { s.mesh = null; s.dir = null; }); molt = null; glw = null; fishScene = null; }
+  function disposeWorld() { if (!glw) return; fishScene.traverse(function (o) { if (!o.isMesh || o.userData.kit) return; o.geometry.dispose(); var u = o.material.uniforms; if (u.uMap && u.uMap.value !== BT.tex && u.uMap.value !== clkTex && u.uMap.value !== critTex) u.uMap.value.dispose(); o.material.dispose(); }); dropVisitor(); if (!play.now || !CHEER[play.now.id] && play.now.id !== 'greet') play.now = null; /* 庆祝和迎接不用重搭就能接着演 */ worm = crumb = null; lidTo = gustTo = 0; shrimps.concat(snails).forEach(function (s) { s.mesh = null; s.dir = null; }); molt = null; glw = null; fishScene = null; }
   // 每个点画 2 倍（和 HK 点头的样张一样；第四版在手机上跑过这么大的画面）；机器慢时先减到 1.5 倍、再减到 1 倍
   function pickDpr() { var d = Math.min(3, window.devicePixelRatio || 1); if (Q.px) return +Q.px; if (EMBED) return Math.min(d, [2, 1.5, 1][Math.min(2, embedSlow)]); return S.perf === 'low' ? Math.min(d, 1.25) : (S.perf === 'high' ? d : Math.min(d, 2)); }
   function sceneOpts() { var un = isMilestoneUnlocked; return { seed: scene.seed, redStem: un('red_stem_plant'), moss: un('hardscape_moss'), fern: un('java_fern'), stone66: un('day66_stone') && !!sim.day66Date, lilies: un('floating_leaves'), wood2: un('year_cardinal'), grow: getPlantGrowK() }; }
