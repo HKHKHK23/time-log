@@ -96,7 +96,8 @@ function syncDay_(token, day, rows) {
   var have = {}, extra = [];
   queryDay_(token, day).forEach(function (page) {
     var id = text_(page.properties['记录ID']);
-    if (!id || have[id]) extra.push(page.id);
+    if (!id) return; /* added by hand in Notion: not ours to remove */
+    if (have[id]) extra.push(page.id);
     else have[id] = {page: page.id, sig: text_(page.properties['签名'])};
   });
   rows.forEach(function (row) {
@@ -106,7 +107,12 @@ function syncDay_(token, day, rows) {
     if (old && old.sig === sig) return;
     var props = props_(day, row, sig);
     if (old) call_(token, 'patch', '/pages/' + old.page, {properties: props});
-    else call_(token, 'post', '/pages', {parent: {type: 'data_source_id', data_source_id: DATA_SOURCE_ID}, properties: props});
+    else {
+      /* the same record may stand under another day (another time zone, a date changed in Notion): that row goes once the new one is there */
+      var twins = call_(token, 'post', '/data_sources/' + DATA_SOURCE_ID + '/query', {filter: {property: '记录ID', rich_text: {equals: row.id}}, page_size: 20}).results || [];
+      call_(token, 'post', '/pages', {parent: {type: 'data_source_id', data_source_id: DATA_SOURCE_ID}, properties: props});
+      twins.forEach(function (p) { extra.push(p.id); });
+    }
   });
   Object.keys(have).forEach(function (id) { extra.push(have[id].page); });
   extra.forEach(function (pageId) { call_(token, 'patch', '/pages/' + pageId, {in_trash: true}); });
@@ -197,7 +203,8 @@ function call_(token, method, path, payload) {
     });
     var code = r.getResponseCode();
     Utilities.sleep(350); /* Notion allows about three requests a second */
-    if (code === 429 || code >= 500) {
+    /* a new row that was answered with 5xx may be there all the same: not sent again here, the app sends the whole day in a minute and finds it */
+    if (code === 429 || code >= 500 && path !== '/pages') {
       var wait = Number(r.getHeaders()['Retry-After'] || r.getHeaders()['retry-after']) || (i + 1) * 2;
       Utilities.sleep(Math.min(wait, 20) * 1000);
       continue;
