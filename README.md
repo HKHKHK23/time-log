@@ -19,7 +19,7 @@
 
 几个取舍：
 
-- 只做记录和统计，不做提醒和排行榜。首屏可以放一个会跟着记录变化的鱼缸，它不用另外打卡，也不催你，不想要就在设置里关掉。
+- 只做记录和统计，不做排行榜。首屏可以放一个会跟着记录变化的鱼缸，它不用另外打卡，也不催你，不想要就在设置里关掉。
 - 不联网也能用；不依赖任何账号或 AI 服务，它们都失效了程序也照常能用。
 - 想让 AI 分析时，由你自己把记录复制出去；除非你自己开了 Notion 同步，程序不会发送任何东西。
 
@@ -79,7 +79,13 @@ CSV 的列为 date、start、end、minutes、item、group、energy_from、energy
 2. 到你那份仓库的 Settings → Pages，Branch 选 main，保存。
 3. 等几分钟，网址是 https://你的用户名.github.io/time-log/ 。
 
-项目名称在程序的「设置」里改，不用改代码。想改默认项目，改 index.html 里的 DEFAULT_ITEMS。
+项目名称在程序的「设置」里改，不用改代码。
+
+### 让你的 AI 来改
+
+仓库里带了一个小 MCP，接上以后直接跟 AI 说就行，比如「名字改成我的一天，加一个吉他，去掉驾照，运动时用大海做背景」。它会先在你电脑上打开给你看，你说可以才发布。装法见 [mcp/README.md](mcp/README.md)。
+
+想让 AI 排你每天的安排，见 [sync/README.md](sync/README.md)。
 
 ## 代码
 
@@ -88,7 +94,8 @@ CSV 的列为 date、start、end、minutes、item、group、energy_from、energy
 - shelter/index.html：避难所，可以换上的另一种背景。它不存进度，每次从 tt.v1 推算出墙、物资和天数，只读记录。由 shelter/src 里的 build.py 合成，不要手改。
 - sw.js：离线缓存和自动更新。
 - manifest.webmanifest 和两个图标：添加到主屏幕时用。
-- sync/：可选的 Notion 同步转发脚本和装法。
+- sync/：可选的 Notion 同步转发脚本和装法，也能接「今天的安排」。
+- mcp/：可选，让你的 AI 改你自己那一份。
 - tests/check.py：发布前的自动检查，用法写在文件开头。
 
 本地运行：在仓库目录执行 python -m http.server，然后打开 http://localhost:8000 。
@@ -105,7 +112,7 @@ A personal time tracker that lives on your phone's home screen. Tap an activity 
 
 All records stay in the browser storage of your own device and nothing is uploaded, so people who use the same URL never see each other's data. It works offline and updates itself the next time it is opened. Used on iPhone so far; Android is untested. The screenshots show demo data.
 
-To keep your own copy, fork this repository and enable GitHub Pages on the main branch. There is no build step: index.html is the whole app.
+To keep your own copy, fork this repository and enable GitHub Pages on the main branch. A small MCP server in mcp/ lets your own AI rename the app, change its categories and pick backgrounds in your copy. There is no build step: index.html is the whole app.
 
 License: MIT.
 

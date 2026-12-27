@@ -688,6 +688,10 @@ html.night.sky:has(#overlay .scrim){--strip:#000}
 (function(){
 'use strict';
 var APP_VERSION='3.18.1';
+/* What makes a copy of this App someone's own: its name, the things it records, which picture goes with which. mcp/server.js writes this one line, so that
+   an AI changes a setting and not the code. v is when; null is as the App comes */
+var MINE={"v":0,"name":null,"items":null,"backs":null};
+var APP_NAME=MINE.name||'时间记录';
 var LS_KEY='tt.v1',SNAP_KEY='tt.v1.snap',DATA_V=4,PRE2='tt.v1.pre2';
 /* one flat colour per kind of activity, all at a like lightness and a low saturation so that none shouts over the others; dark text (#141416)
    reads on every one but the last. The numbers keep their hue families, so stored colour numbers still mean the same hue */
@@ -740,6 +744,7 @@ var DEFAULT_ITEMS=[
   {id:'chore',name:'家务采购',group:'杂事',color:21},
   {id:'fun',name:'娱乐',group:'娱乐',color:6}
 ];
+if(MINE.items)DEFAULT_ITEMS=MINE.items;
 var OLD_IDS={ai:'misc',other:'misc',rest:'fun',drift:'fun'}; /* built-in items of version 1.0 that are gone */
 /* 3.14, HK 12-26: 杂事 stays one button. A tap is 杂事; held down, it offers its parts to the left and the right, and letting go there records that one.
    What he does together with the AI (求职, 邮件, 证件, 账单) is 支线探索. PART: the part and what it belongs to; the words a name is known by */
@@ -860,6 +865,14 @@ function splitMisc(){
   splitDays=Object.keys(days);splitDays.forEach(function(k){dayU[k]=now;});
   return true;
 }
+/* a copy whose items were set again after the ones on this phone: those are taken. One that is not among them goes, unless there are records of it: then it
+   is only no longer offered */
+function mineItems(){
+  if(!MINE.items||!(MINE.v>itemsU))return null;
+  var was=items;items=MINE.items.map(function(x){return Object.assign({},x);});itemsU=MINE.v;
+  return was.filter(function(x){return !items.some(function(y){return y.id===x.id;});});
+}
+function keepUsed(was){was.forEach(function(x){if(x.gone||used(x.id))items.push(Object.assign({},x,{hidden:true}));});}
 function loadLocal(){
   var raw=null;
   try{raw=localStorage.getItem(LS_KEY);}catch(err){}
@@ -873,6 +886,7 @@ function loadLocal(){
     /* before records are rewritten in a newer format, keep them once as they were */
     if(ver<DATA_V)try{if(localStorage.getItem(LS_KEY+'.v'+ver)==null)localStorage.setItem(LS_KEY+'.v'+ver,raw);}catch(e1){}
     var it=cleanItems(o.items);if(it&&!move){items=it;itemsU=u;}
+    var mine=mineItems();
     lastBackup=Number(o.lastBackup)||0;askState=o.ask!==false;
     var seen={};
     Object.keys(o.days||{}).forEach(function(k){
@@ -880,11 +894,12 @@ function loadLocal(){
       dayU[k]=Number(d.u)||0;
       d.e.forEach(function(x){var c=cleanEntry(x,old);if(!c||seen[c.id])return;if(move&&ver<2&&OLD_IDS[c.k])c.k=OLD_IDS[c.k];seen[c.id]=1;entries.push(c);});
     });
+    if(mine)keepUsed(mine);
     fixRunning();
     var split=splitMisc();if(split)snapshot(true);
     var g=group(entries);Object.keys(g).forEach(function(k){savedSig[k]=JSON.stringify(g[k]);});
     var recolored=distinctColors();if(familyColors())recolored=true;if(recolored)itemsU=Date.now();
-    srcShot();if(ver<DATA_V||recolored||split)writeLocal();
+    srcShot();if(ver<DATA_V||recolored||split||mine)writeLocal();
   }catch(err){
     /* never write over records that could not be read: keep the raw text under another key */
     loadErr=true;resetState();
@@ -3611,13 +3626,13 @@ function offerKnock(){
   var o=acc(),d=dkey(Date.now());
   if(o.on||o.no||o.ask===d||!canKnock()||!sync.url||!stageOn()||document.hidden)return;
   if(!quiet()||sheetShown||closing||view!=='now'||checkin||just&&just.mood){if(askTry++<40)setTimeout(offerKnock,5000);return;}
-  if(Notification.permission==='denied'){if(o.shut)return;o.shut=1;o.ask=d;accSave(o);askEnd='shut';renderSheet();return;}
+  var shut=Notification.permission==='denied';if(shut&&o.shut)return;     /* nothing is said about notifications when the relay cannot send any */
   knockKey().then(function(key){
     if(!key||!quiet()||sheetShown||closing||view!=='now')return;
-    o=acc();o.key=key;o.ask=d;accSave(o);askEnd='ask';renderSheet();
+    o=acc();o.key=key;o.ask=d;if(shut)o.shut=1;accSave(o);askEnd=shut?'shut':'ask';renderSheet();
   });
 }
-var SHUT_HOW='iPhone 设置 → 通知 → 时间记录 → 打开「允许通知」';
+var SHUT_HOW='iPhone 设置 → 通知 → '+APP_NAME+' → 打开「允许通知」';
 function askEndSheet(){
   var shut=askEnd==='shut';
   return el('div',{class:'sheet ask',id:'ask-end',role:'dialog','aria-modal':'true','aria-labelledby':'sheet-title'},
@@ -4076,7 +4091,7 @@ function fullName(it){return it.group===it.name?it.name:it.group+'/'+it.name;}
    brief: one line per day instead of one per stretch, so that months or years still fit in one message */
 function textHead(r,now,b){
   var tot=daysTotal(r.a,r.b,now),bed=bedMs(r.a,b,now),lines=[],sums={};
-  lines.push('时间记录，'+r.label+'。一天从 05:00 算到次日 05:00。');
+  lines.push(APP_NAME+'，'+r.label+'。一天从 05:00 算到次日 05:00。');
   lines.push('已记录 '+durText(tot.sum)+(bed>=6e4?'，睡前（最后一件事到睡着，推断）'+durText(bed):'')+'，未记录 '+durText(Math.max(0,b-r.a-tot.sum-bed))+'。');
   Object.keys(tot.by).forEach(function(id){var k=fullName(itemOf(id));sums[k]=(sums[k]||0)+tot.by[id];});
   lines.push('各项合计（小时:分）：'+Object.keys(sums).sort(function(x,y){return sums[y]-sums[x];}).map(function(k){return k+' '+durShort(sums[k]);}).join('，')+'。');
@@ -4602,7 +4617,7 @@ function render(){
   if(!sheetShown||(!planOpen&&!editing&&!checkin&&!exporting&&!syncEdit&&!itemEdit&&!snapView&&!swapOpen&&!filling))renderSheet();
   m.scrollTop=changed?0:top;
   if(changed){m.classList.remove('enter');void m.offsetWidth;m.classList.add('enter');lastView=view;}
-  var r=running();document.title=r?itemOf(r.k).name+' · 时间记录':'时间记录';
+  var r=running();document.title=r?itemOf(r.k).name+' · '+APP_NAME:APP_NAME;
   tankSync(now);nightBar(deep);
   applyUpdate();
 }
@@ -4639,6 +4654,7 @@ BACKS.forEach(function(b){try{if(localStorage.getItem(b.pre+'.stillv')!==b.v){lo
    ten of his days: 24 of 25 changes of what he does change the picture, and none of the four has more than a third of the time he is awake.
    3.13: an item can have its own: 专业课 walks up the river (HK 12-26), the rest of 学习 stays with the shelter */
 var BACK_FOR='tt.back.for',BACK_OF={course:'river','学习':'shelter','运动':'town','做饭吃饭':'town','娱乐':'harbor','杂事':'tank','睡觉':'tank'};
+if(MINE.backs)BACK_OF=Object.assign(BACK_OF,MINE.backs);
 /* 3.10.2, 3.11: the six desks and the night market are not shown any more (HK 12-25); their pages stay in the repository. Whoever stood on one is
    back at the tank, and the stills they kept are let go */
 (function(){try{['desk','ink','anime','manga','shui','us','market'].forEach(function(k){if(localStorage.getItem(BACK_KEY)===k)localStorage.removeItem(BACK_KEY);localStorage.removeItem('tt.'+k+'.still');});}catch(x){}})();

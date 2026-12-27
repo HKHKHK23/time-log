@@ -19,6 +19,8 @@
 
 var DATA_SOURCE_ID = 'PUT-YOUR-DATA-SOURCE-ID-HERE';
 var KEY = 'PUT-A-LONG-RANDOM-KEY-HERE';
+/* 可选：「今天的安排」那张表的数据源 ID，列见 sync/README.md。空着就没有安排，同步照旧 */
+var PLAN_SOURCE_ID = '';
 
 var NOTION = 'https://api.notion.com/v1';
 var VERSION = '2026-03-11';
@@ -30,6 +32,7 @@ function doPost(e) {
     var token = PropertiesService.getScriptProperties().getProperty('NOTION_TOKEN');
     if (!token) return json_({ok: false, error: 'no notion token'});
     var body = JSON.parse(e.postData && e.postData.contents || '{}');
+    if (body.plan) return json_(plan_(token, body.plan));
     var days = body.days || {};
     var lock = LockService.getScriptLock();
     lock.waitLock(60000);
@@ -138,6 +141,50 @@ function props_(day, r, sig) {
     '记录ID': txt(r.id),
     '签名': txt(sig)
   };
+}
+
+/* ---------- today's plan (optional) ----------
+ * Whoever writes the table, by hand or an AI through Notion's own MCP, decides the day; the App shows it and writes back 做完 and 不做. */
+function plan_(token, q) {
+  if (!PLAN_SOURCE_ID) return {ok: false, error: 'no plan'};
+  if (q.op === 'list') return {ok: true, rows: planRows_(token, new Date())};
+  if (q.op === 'set') {
+    var id = String(q.id || '');
+    /* only a row of today's: the App marks nothing else */
+    if (!planRows_(token, new Date()).some(function (r) { return r.id === id; })) return {ok: false, error: 'not in today'};
+    call_(token, 'patch', '/pages/' + id, {properties: {'做完': {checkbox: !!q.done}, '不做': {checkbox: !!q.skip}}});
+    return {ok: true, done: !!q.done, skip: !!q.skip};
+  }
+  return {ok: false, error: 'unknown'};
+}
+
+/* a day runs from 05:00 to 05:00, as in the App. A row with a date and no clock time belongs to that date and keeps its place in the table */
+function planRows_(token, now) {
+  var zone = Session.getScriptTimeZone(), day = Utilities.formatDate(new Date(now.getTime() - 5 * 3600000), zone, 'yyyy-MM-dd');
+  var next = Utilities.formatDate(new Date(Date.parse(day + 'T12:00:00Z') + 86400000), 'UTC', 'yyyy-MM-dd');
+  var a = Utilities.parseDate(day + ' 05:00', zone, 'yyyy-MM-dd HH:mm').getTime(), z = Utilities.parseDate(next + ' 05:00', zone, 'yyyy-MM-dd HH:mm').getTime();
+  var out = [], cursor = null, n = 0;
+  do {
+    /* a day more on either side: Notion compares dates in UTC, the exact hours are looked at below */
+    var body = {filter: {and: [
+      {property: '时间', date: {on_or_after: Utilities.formatDate(new Date(a - 86400000), 'UTC', 'yyyy-MM-dd')}},
+      {property: '时间', date: {on_or_before: Utilities.formatDate(new Date(z + 86400000), 'UTC', 'yyyy-MM-dd')}}]},
+      sorts: [{property: '时间', direction: 'ascending'}, {timestamp: 'created_time', direction: 'ascending'}], page_size: 100};
+    if (cursor) body.start_cursor = cursor;
+    var res = call_(token, 'post', '/data_sources/' + PLAN_SOURCE_ID + '/query', body);
+    (res.results || []).forEach(function (page) {
+      var p = page.properties, d = p['时间'] && p['时间'].date, name = text_(p['名称']).trim();
+      if (!d || !d.start || !name) return;
+      var clock = d.start.length > 10, s = clock ? Date.parse(d.start) : d.start === day ? a + (n++) * 60000 : NaN;
+      if (!(s >= a && s < z)) return;
+      out.push({id: page.id, name: name, plan: text_(p['怎么做']), start: new Date(s).toISOString(),
+        end: clock && d.end && d.end.length > 10 ? new Date(Date.parse(d.end)).toISOString() : null,
+        level: p['级别'] && p['级别'].select ? p['级别'].select.name : '',
+        done: !!(p['做完'] && p['做完'].checkbox), skip: !!(p['不做'] && p['不做'].checkbox)});
+    });
+    cursor = res.has_more ? res.next_cursor : null;
+  } while (cursor);
+  return out.sort(function (x, y) { return x.start < y.start ? -1 : x.start > y.start ? 1 : 0; });
 }
 
 /* ---------- helpers ---------- */
