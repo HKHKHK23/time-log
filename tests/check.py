@@ -543,13 +543,13 @@ with sync_playwright() as p:
     ok(not hits and pg.locator('#plan-list').count()==0 and pg.locator('#ai-bar').count()==0 and pg.locator('#go-next').count()==0,'no plan and no request without a sync address'); ctx.close()
     ctx,pg,rl=at(14.5,DAY(),[('gym',14,None)],mode='old')
     ok(pg.locator('#plan-list').count()==0 and pg.locator('main .tile').count()==9 and tx(pg,'#now-name')=='运动','a relay that knows no plan: hero, strip and item buttons')
-    # 3.14: 杂事 held, its two parts to the sides; back in the middle nothing is taken; a tap is 杂事 as before
-    def part(dx,back=False):
-        b=pg.locator('main .tile.parts').bounding_box(); x,y=b['x']+b['width']/2,b['y']+b['height']/2; pg.mouse.move(x,y); pg.mouse.down(); pg.clock.run_for(500); pg.mouse.move(x+dx,y,steps=4)
+    # 3.14: 杂事 held, its two parts in a column above the finger (3.18.2, before that to the sides); back on 不记 nothing is taken; a tap is 杂事 as before
+    def part(dy,back=False):
+        b=pg.locator('main .tile.parts').bounding_box(); x,y=b['x']+b['width']/2,b['y']+b['height']/2; pg.mouse.move(x,y); pg.mouse.down(); pg.clock.run_for(500); pg.mouse.move(x,y-dy,steps=4)
         if back: pg.mouse.move(x,y,steps=4)
         t=tx(pg,'#parts'); pg.mouse.up(); go(pg,300); return t
-    ok('滑向一边' in part(60,True) and E(pg)==[('gym',14,None)] and pg.locator('#parts').count()==0,'杂事 held, back in the middle: nothing',E(pg))
-    ok('记「家务采购」' in part(60) and E(pg)[-1]==('chore',14.5,None) and '记「洗漱」' in part(-60) and E(pg)[-1][0]=='wash','to the right 家务采购, to the left 洗漱',E(pg))
+    ok('往上滑' in part(60,True) and E(pg)==[('gym',14,None)] and pg.locator('#parts').count()==0,'杂事 held, back on 不记: nothing',E(pg))
+    ok('记「家务采购」' in part(110) and E(pg)[-1]==('chore',14.5,None) and '记「洗漱」' in part(50) and E(pg)[-1][0]=='wash','two rows up 家务采购, one row up 洗漱',E(pg))
     pg.clock.run_for(1000); pg.locator('main .tile.parts').click(); go(pg,300); ok(E(pg)[-1][0]=='misc','a tap: 杂事',E(pg)); bye(ctx,pg,'16 old')
 
     # one 现在, one big button that says what it does
