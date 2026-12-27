@@ -2339,18 +2339,18 @@ function chainBuckets(now,r,includeTop){
 }
 /* 3.8: his own items, all of them, two to a row; then only what stands in today's plan under a name of its own */
 function pickBody(now,r,held,cur){
-  var on=r?chainOn(now,r):null,busy=[r?sayEntry(r):'',held?sayName(held.n,held.k):''],open=openRows(now).filter(function(x){return x!==on&&x!==cur&&!past(x,now)&&!isBed(x)&&!eaten(x,now);}),
+  var on=r?chainOn(now,r):null,busy=[r?itemOf(r.k).group==='做饭吃饭'?sayEntry(r):fullEntry(r):'',held?lineName(held.n,held.k):''],open=openRows(now).filter(function(x){return x!==on&&x!==cur&&!past(x,now)&&!isBed(x)&&!eaten(x,now);}),
     tasks=openTasks(now).filter(function(x){return x!==on&&!fixed(x)&&!(held&&x===cur);}),used=[];
   function go(x){return function(){closeSheet(press(function(){goTask(x);}));};}
   var grid=startItems(null).filter(function(it){return busy.indexOf(it.name)<0||partsOf(it.id).length;}).map(function(it){
-    var tk=tasks.filter(function(x){return sayRow(x)===it.name;})[0];if(tk)used.push(tk);           /* 专业课 is today's 专业课, if there is one */
+    var tk=tasks.filter(function(x){return shortName(x)===it.name;})[0];if(tk)used.push(tk);        /* the plan's own 专业课 when that is all it says. 专业课：FOG stands below under its full name */
     return kindBtn(it,function(id){if(tk&&id===it.id)go(tk)();else closeSheet(function(){goKind(id,held||r&&r.k===id&&didName(r)!==itemOf(id).name);});},true);
   });
-  var names=items.map(function(it){return it.name;}),rows=open.filter(function(x){return used.indexOf(x)<0&&(fixed(x)||tasks.indexOf(x)>=0||names.indexOf(sayRow(x))<0);});
+  var names=items.map(function(it){return it.name;}),rows=open.filter(function(x){return used.indexOf(x)<0&&(fixed(x)||tasks.indexOf(x)>=0||!isMeal(x)&&names.indexOf(shortName(x))<0);});
   return [el('div',{class:'cats',id:'swap-temp'},grid),
     rows.length?el('div',{class:'swap-sec',text:'今天时间轴里排了的'}):null,
     rows.length?el('div',{class:'cats',id:'swap-main'},rows.map(function(x){var it=itemForSlot(x.name);
-      return el('button',{type:'button',onclick:go(x)},chip(it?it.id:null,'s',hasBath(x)?'shower':slotIcon(x.name)),el('span',null,sayRow(x),fixed(x)?el('small',{text:span_(x)}):null));})):null,
+      return el('button',{type:'button',onclick:go(x)},chip(it?it.id:null,'s',hasBath(x)?'shower':slotIcon(x.name)),el('span',null,shortName(x),fixed(x)?el('small',{text:span_(x)}):null));})):null,
     sayBox('开始',function(t){closeSheet(press(function(){startSaid(t);}));})].filter(Boolean);
 }
 function swapSheet(){
@@ -2566,16 +2566,18 @@ function planNoteFull(r){return noEst(r.plan).trim();}
 function dayRows(now){var d=dkey(now);return plan.rows.filter(function(r){return r.s&&dkey(r.s)>=d;});}
 function openRows(now){var d=dkey(now);return dayRows(now).filter(function(r){return !handled(r)&&(fixed(r)||dkey(r.s)===d);});}
 /* the stretch of the plan that the timer is on: the one he started here, else the first one timed as this item. 杂事 stands
-   for anything, so it is never taken for a stretch he did not start; nor is one meant for much later in the day */
+   for anything, so it is never taken for a stretch he did not start; nor is one meant for much later in the day.
+   3.18, HK 12-27 00:24: he tapped 支线探索 and got 求职：登录, ticked as done when he ended it. On a day of tasks a thing of the plan is what runs only when
+   he tapped that thing by its name; the button of a kind records the kind. A meal is the exception: 做饭吃饭 at noon is 午饭 */
 function matchRow(rows,run){
-  var b=begunId(),hit=null,own=readMap(DID_KEY)[run.id],plainly=own&&own.n===itemOf(run.k).name&&itemOf(run.k).group==='杂事',fits=function(x){var it=itemForSlot(x.name);return isBed(x)?run.k===bathId():!it||it.id===run.k;};
+  var b=begunId(),hit=null,own=readMap(DID_KEY)[run.id],kind=itemOf(run.k).name,name=own?own.n:kind,byName=tasksOnly(Date.now()),plainly=byName?name===kind:own&&name===kind&&itemOf(run.k).group==='杂事',fits=function(x){var it=itemForSlot(x.name);return isBed(x)?run.k===bathId():!it||it.id===run.k;};
   rows.forEach(function(x){
-    if(x.id!==b||!fits(x)||plainly&&shortName(x)!==own.n)return;                /* he picked 杂事 itself, not the task that happens to be filed there */
+    if(x.id!==b||!fits(x)||plainly&&shortName(x)!==name&&!isMeal(x))return;                /* he picked 杂事 itself, not the task that happens to be filed there */
     if(isMeal(x)&&past(x,run.s)&&run.s-begunAt(x.id)>=30*6e4)return;
     hit=x;
   });
   [false,true].forEach(function(ex){rows.forEach(function(x){
-    if(hit||isBed(x)||extra(x)!==ex||past(x,run.s)||x.s>run.s+2*36e5)return;var it=itemForSlot(x.name);
+    if(hit||isBed(x)||extra(x)!==ex||past(x,run.s)||x.s>run.s+2*36e5||byName&&!isMeal(x)&&shortName(x)!==name)return;var it=itemForSlot(x.name);
     if(it&&it.id===run.k&&(it.group!=='杂事'||x.name.indexOf(it.name)>=0))hit=x;});});
   return hit;
 }
@@ -5138,6 +5140,19 @@ function applyWorks(list){
   }
   if(did.length){persist();render();}
   try{localStorage.setItem(KEY,did.length?did.join(','):'skip');}catch(err){}
+})();
+/* 3.18: one-time repair of the night of 12-26. What he had started as a kind was given the name of a task filed under that kind (see matchRow). A task he did
+   tap by its name is the one in BEGUN and is left alone */
+(function(){
+  var KEY='tt.fix1226';try{if(localStorage.getItem(KEY))return;}catch(err){return;}
+  var a=new Date(2026,11,26,23,0).getTime(),z=new Date(2026,11,27,0,30).getTime(),m=readMap(DID_KEY),by=planDays(),rows=plan.rows.slice(),did=0;
+  Object.keys(by).forEach(function(d){rows=rows.concat(by[d].rows||by[d]||[]);});
+  entries.forEach(function(e){
+    var o=m[e.id],x=o&&!o.free&&e.s>=a&&e.s<z&&rows.filter(function(x){return shortName(x)===o.n&&isTask(x)&&!fixed(x);})[0];
+    if(x&&x.id!==begunId()&&o.n!==itemOf(e.k).name){m[e.id]={n:itemOf(e.k).name,t:Date.now()};did++;}
+  });
+  if(did){saveMap(DID_KEY,m);render();}
+  try{localStorage.setItem(KEY,String(did||'skip'));}catch(err){}
 })();
 /* 2.0.1: one-time repair of 12-22 10:25. The start of last night's 睡觉 was saved as 12-21 05:49 instead of 23:49, which removed
    four stretches of 12-21 and cut the 杂事 before them. The copy kept just before that save has them exactly; without it they are
