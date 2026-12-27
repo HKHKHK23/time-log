@@ -25,10 +25,10 @@ const Room = (() => {
     const M = new Mesh(atlas), SC = new Mesh(screenAtlas), CH = new Mesh(atlas), CB = new Mesh(atlas), on = m => (x, y, z, w, h, d, c, o) => m.box([x, y, z], [w, h, d], c, o), b = on(M), c = on(CH), e = on(CB), dark = () => 0x14161d;
     /* 每面墙一组，挂在墙上的东西跟着墙走。up(x, z)：镜头在 (x, z) 方向时这面墙要不要立起来；挡视线的就落成一条矮边 */
     const walls = [], wall = up => { const m = new Mesh(atlas); walls.push({ m, up }); return on(m); };
-    const wN = wall((x, z) => z > .05), wW = wall(x => x > .05), wS = wall((x, z) => z < -.05 && x > -.25), wH = wall((x, z) => x > .05 && z < .1), wD = wall((x, z) => z < -.05), wE = wall((x, z) => x < -.05 && z < .25), wP = wall(() => false), wL = wall((x, z, p) => x < -.05 && z < .25 || p < .6), vN = wall((x, z) => z > .05), vE = wall(x => x < -.05), vS = wall((x, z) => z < -.05 && x < .25);
-    const cl = wall((x, z, p) => p < .5); walls[walls.length - 1].hang = 1; walls[7].low = .3;
+    const wN = wall((x, z) => z > .05), wW = wall(x => x > .05), wS = wall((x, z) => z < -.05 && x > -.25), wH = wall((x, z) => x > .05 && z < .1), wD = wall((x, z) => z < -.05), wE = wall((x, z) => x < -.05 && z < .25), wP = wall(() => false), vN = wall((x, z) => z > .05), vE = wall(x => x < -.05), vS = wall((x, z) => z < -.05 && x < .25);
+    const cl = wall((x, z, p) => p < .5); walls[walls.length - 1].hang = 1;
     /* 挂在墙上的零碎：墙落到底就收起来 */
-    const fold = i => { const f = wall(walls[i].up); walls[walls.length - 1].fold = 1; return f; }, fN = fold(0), fW = fold(1), fE = fold(9), fS = fold(10);
+    const fold = i => { const f = wall(walls[i].up); walls[walls.length - 1].fold = 1; return f; }, fN = fold(0), fW = fold(1), fE = fold(8), fS = fold(9);
     const BLK = 0x2a2d37, DRK = 0x1d2028, WHT = 0xf0ede4, WALL = 0xe3e4ea, PIL = 0xebebef, TRIM = 0xf6f4ee, CHR = 0xb9c0ca;
     const X0 = -11.4, X1 = 75, Z0 = -32, Z1 = 43.4, HX = 51.8, HZ = 84.8, TOP = 54, PX0 = 9.4, PX1 = 54.4, PZ = -24.4, BX = 101, BZ0 = -36, BZ1 = 4.4;
     /* 地：主房间加进门走道，L 形 */
@@ -53,9 +53,9 @@ const Room = (() => {
     wH(HX - 2, 0, Z1 + 2, 2, TOP, HZ - Z1, block(WALL), { skip: 'd' }); b(HX, 0, Z1, .8, 2.4, HZ - Z1, TRIM);
     wD(HX, 0, HZ, .6, TOP, 2, block(WALL), { skip: 'd' }); wD(69.4, 0, HZ, X1 - 69.4 + 2, TOP, 2, block(WALL), { skip: 'd' }); wD(HX + .6, 40.4, HZ, 69.4 - HX - .6, TOP - 40.4, 2, block(WALL), { skip: 'd' }); for (const x of [HX + .4, 68.2]) wD(x, 0, HZ - .8, 1.4, 41.4, 1, TRIM); wD(HX + .4, 40.4, HZ - .8, 17.8, 1.4, 1, TRIM);
     wE(X1, 0, BZ1, 2, TOP, HZ - BZ1, block(WALL), { skip: 'd' }); b(X1 - .8, 0, 0, .8, 2.4, HZ, TRIM); b(X1 - .8, 0, Z0, .8, 2.4, 14, TRIM); wE(X1 - 1.6, TOP - 2, BZ1, 1.6, 2, HZ - BZ1, TRIM);
-    /* 房间和浴室中间这道墙一直是矮的，两边都看得见；门槛、门板 */
+    /* 房间和浴室中间这道墙一直是矮的，两边都看得见；门板不跟着墙矮下去，一直是整扇、开着 */
     wP(X1, 0, Z0 - 4, 2, TOP, 19.2, block(WALL), { skip: 'd' }); wP(X1, 0, 0, 2, TOP, BZ1, block(WALL), { skip: 'd' }); b(X1, -2, -16.8, 2, 2.2, 16.8, 0xd9d6cc);
-    wL(59.5, 0, -17.6, 15.5, 41, .9, door, { rot: [75, -16.8, -Math.atan2(-5.8, 14.4)], k: 1 });
+    b(59.5, .3, -17.6, 15.5, 40, .9, door, { rot: [75, -16.8, -0.2], k: 1 }); for (const z of [-18.5, -16.7]) b(60.6, 19, z, 1.2, 1.2, 1, 0xc9a24a, { rot: [75, -16.8, -0.2], k: 1 });
     b(HX + .6, .3, HZ - 17, .9, 40, 16.8, door); b(HX + 1.5, 19, HZ - 16.4, 1, 1.2, 1.2, 0xc9a24a); b(HX + .4, -2, HZ, 17.6, 2.2, 1.6, 0xcfae56);
     /* 浴室：左边淋浴，正对面洗手台、镜子、马桶，右边毛巾暖气 */
     const TILE = tile(0xa9aaa8, 6), SHW = tile(0x5d6068, 8), half = (f, u, v, w, h, s) => h - v > 24 ? block(0xe9ebef)(f, u, v, w, h, s) : TILE(f, u, v, w, h, s), SZ = -19.8;

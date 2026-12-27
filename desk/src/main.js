@@ -211,14 +211,14 @@ const Desk = (canvas, opt = {}) => {
   /* 镜头：几个固定的机位，点一下平滑飞到下一个。yaw 0 是从进门那头看；pitch 越大越像俯视图；zoom 1 刚好装下整间屋，x、z 是从正中挪开多少 */
   const HOME = opt.home || { yaw: .34, pitch: .86 }, WHOLE = { ...HOME, zoom: 1, x: 0, z: 0 }, LOW_WALL = 3 / TOP;
   const VIEWS = {
-    home: { desk: { yaw: .62, pitch: .62, zoom: 2.5, x: -44, z: -30 }, bed: { yaw: .3, pitch: .8, zoom: 2.4, x: -8, z: -32 }, bath: { yaw: -.45, pitch: .66, zoom: 2.3, x: 54, z: -26 } },
+    home: { desk: { yaw: .62, pitch: .62, zoom: 2.5, x: -44, z: -30 }, bed: { yaw: .3, pitch: .8, zoom: 2.4, x: -17, z: -32 }, bath: { yaw: -.45, pitch: .66, zoom: 1.92, x: 40, z: -26 } },
     gym: { bench: { yaw: .55, pitch: .56, zoom: 1.75, x: -24, z: 4 }, rack: { yaw: .08, pitch: .74, zoom: 1.6, x: 28, z: 5 } } };
   const V = { ...WHOLE }; let at = '', seen0 = [], fly = null, inset = opt.inset || [.02, .02, .03, .03];
   const HOME_EDGE = [[-14, -34], [75, -38], [103, -38], [103, 6], [77, 87], [50, 87], [-14, 45]], wallsHere = () => here == 'gym' ? gym.walls : walls, edgeHere = () => here == 'gym' ? gym.edge : HOME_EDGE;
   for (const w of walls) w.k = -1;
   function wallsTo(dt) { // 挡在镜头和屋里之间的墙落成矮边，转过去再立起来
     const dx = S(V.yaw), dz = Math.cos(V.yaw); let mv = false;
-    for (const w of wallsHere()) { const to = w.up(dx, dz, V.pitch) ? 1 : 0, k = w.k < 0 || !dt ? to : w.k + clamp(to - w.k, -dt * 3.2, dt * 3.2); if (k == w.k) continue; w.k = k; mv = true; if (w.hang) { w.g.visible = k > .5; continue; } if (w.fold) w.g.visible = k > .02; { const lo = w.low || LOW_WALL; w.g.scale.y = lo + (1 - lo) * ease(k); } }
+    for (const w of wallsHere()) { const to = w.up(dx, dz, V.pitch) ? 1 : 0, k = w.k < 0 || !dt ? to : w.k + clamp(to - w.k, -dt * 3.2, dt * 3.2); if (k == w.k) continue; w.k = k; mv = true; if (w.hang) { w.g.visible = k > .5; continue; } if (w.fold) w.g.visible = k > .02; w.g.scale.y = LOW_WALL + (1 - LOW_WALL) * ease(k); }
     return mv;
   }
   const RT = new T.Vector3(), UP = new T.Vector3(), DR = new T.Vector3(), AT0 = new T.Vector3(); let D0 = 300, asp = 1;

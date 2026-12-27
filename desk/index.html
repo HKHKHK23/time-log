@@ -4596,10 +4596,10 @@ const Room = (() => {
     const M = new Mesh(atlas), SC = new Mesh(screenAtlas), CH = new Mesh(atlas), CB = new Mesh(atlas), on = m => (x, y, z, w, h, d, c, o) => m.box([x, y, z], [w, h, d], c, o), b = on(M), c = on(CH), e = on(CB), dark = () => 0x14161d;
     
     const walls = [], wall = up => { const m = new Mesh(atlas); walls.push({ m, up }); return on(m); };
-    const wN = wall((x, z) => z > .05), wW = wall(x => x > .05), wS = wall((x, z) => z < -.05 && x > -.25), wH = wall((x, z) => x > .05 && z < .1), wD = wall((x, z) => z < -.05), wE = wall((x, z) => x < -.05 && z < .25), wP = wall(() => false), wL = wall((x, z, p) => x < -.05 && z < .25 || p < .6), vN = wall((x, z) => z > .05), vE = wall(x => x < -.05), vS = wall((x, z) => z < -.05 && x < .25);
-    const cl = wall((x, z, p) => p < .5); walls[walls.length - 1].hang = 1; walls[7].low = .3;
+    const wN = wall((x, z) => z > .05), wW = wall(x => x > .05), wS = wall((x, z) => z < -.05 && x > -.25), wH = wall((x, z) => x > .05 && z < .1), wD = wall((x, z) => z < -.05), wE = wall((x, z) => x < -.05 && z < .25), wP = wall(() => false), vN = wall((x, z) => z > .05), vE = wall(x => x < -.05), vS = wall((x, z) => z < -.05 && x < .25);
+    const cl = wall((x, z, p) => p < .5); walls[walls.length - 1].hang = 1;
     
-    const fold = i => { const f = wall(walls[i].up); walls[walls.length - 1].fold = 1; return f; }, fN = fold(0), fW = fold(1), fE = fold(9), fS = fold(10);
+    const fold = i => { const f = wall(walls[i].up); walls[walls.length - 1].fold = 1; return f; }, fN = fold(0), fW = fold(1), fE = fold(8), fS = fold(9);
     const BLK = 0x2a2d37, DRK = 0x1d2028, WHT = 0xf0ede4, WALL = 0xe3e4ea, PIL = 0xebebef, TRIM = 0xf6f4ee, CHR = 0xb9c0ca;
     const X0 = -11.4, X1 = 75, Z0 = -32, Z1 = 43.4, HX = 51.8, HZ = 84.8, TOP = 54, PX0 = 9.4, PX1 = 54.4, PZ = -24.4, BX = 101, BZ0 = -36, BZ1 = 4.4;
     
@@ -4626,7 +4626,7 @@ const Room = (() => {
     wE(X1, 0, BZ1, 2, TOP, HZ - BZ1, block(WALL), { skip: 'd' }); b(X1 - .8, 0, 0, .8, 2.4, HZ, TRIM); b(X1 - .8, 0, Z0, .8, 2.4, 14, TRIM); wE(X1 - 1.6, TOP - 2, BZ1, 1.6, 2, HZ - BZ1, TRIM);
     
     wP(X1, 0, Z0 - 4, 2, TOP, 19.2, block(WALL), { skip: 'd' }); wP(X1, 0, 0, 2, TOP, BZ1, block(WALL), { skip: 'd' }); b(X1, -2, -16.8, 2, 2.2, 16.8, 0xd9d6cc);
-    wL(59.5, 0, -17.6, 15.5, 41, .9, door, { rot: [75, -16.8, -Math.atan2(-5.8, 14.4)], k: 1 });
+    b(59.5, .3, -17.6, 15.5, 40, .9, door, { rot: [75, -16.8, -0.2], k: 1 }); for (const z of [-18.5, -16.7]) b(60.6, 19, z, 1.2, 1.2, 1, 0xc9a24a, { rot: [75, -16.8, -0.2], k: 1 });
     b(HX + .6, .3, HZ - 17, .9, 40, 16.8, door); b(HX + 1.5, 19, HZ - 16.4, 1, 1.2, 1.2, 0xc9a24a); b(HX + .4, -2, HZ, 17.6, 2.2, 1.6, 0xcfae56);
     
     const TILE = tile(0xa9aaa8, 6), SHW = tile(0x5d6068, 8), half = (f, u, v, w, h, s) => h - v > 24 ? block(0xe9ebef)(f, u, v, w, h, s) : TILE(f, u, v, w, h, s), SZ = -19.8;
@@ -5091,14 +5091,14 @@ const Desk = (canvas, opt = {}) => {
   
   const HOME = opt.home || { yaw: .34, pitch: .86 }, WHOLE = { ...HOME, zoom: 1, x: 0, z: 0 }, LOW_WALL = 3 / TOP;
   const VIEWS = {
-    home: { desk: { yaw: .62, pitch: .62, zoom: 2.5, x: -44, z: -30 }, bed: { yaw: .3, pitch: .8, zoom: 2.4, x: -8, z: -32 }, bath: { yaw: -.45, pitch: .66, zoom: 2.3, x: 54, z: -26 } },
+    home: { desk: { yaw: .62, pitch: .62, zoom: 2.5, x: -44, z: -30 }, bed: { yaw: .3, pitch: .8, zoom: 2.4, x: -17, z: -32 }, bath: { yaw: -.45, pitch: .66, zoom: 1.92, x: 40, z: -26 } },
     gym: { bench: { yaw: .55, pitch: .56, zoom: 1.75, x: -24, z: 4 }, rack: { yaw: .08, pitch: .74, zoom: 1.6, x: 28, z: 5 } } };
   const V = { ...WHOLE }; let at = '', seen0 = [], fly = null, inset = opt.inset || [.02, .02, .03, .03];
   const HOME_EDGE = [[-14, -34], [75, -38], [103, -38], [103, 6], [77, 87], [50, 87], [-14, 45]], wallsHere = () => here == 'gym' ? gym.walls : walls, edgeHere = () => here == 'gym' ? gym.edge : HOME_EDGE;
   for (const w of walls) w.k = -1;
   function wallsTo(dt) { 
     const dx = S(V.yaw), dz = Math.cos(V.yaw); let mv = false;
-    for (const w of wallsHere()) { const to = w.up(dx, dz, V.pitch) ? 1 : 0, k = w.k < 0 || !dt ? to : w.k + clamp(to - w.k, -dt * 3.2, dt * 3.2); if (k == w.k) continue; w.k = k; mv = true; if (w.hang) { w.g.visible = k > .5; continue; } if (w.fold) w.g.visible = k > .02; { const lo = w.low || LOW_WALL; w.g.scale.y = lo + (1 - lo) * ease(k); } }
+    for (const w of wallsHere()) { const to = w.up(dx, dz, V.pitch) ? 1 : 0, k = w.k < 0 || !dt ? to : w.k + clamp(to - w.k, -dt * 3.2, dt * 3.2); if (k == w.k) continue; w.k = k; mv = true; if (w.hang) { w.g.visible = k > .5; continue; } if (w.fold) w.g.visible = k > .02; w.g.scale.y = LOW_WALL + (1 - LOW_WALL) * ease(k); }
     return mv;
   }
   const RT = new T.Vector3(), UP = new T.Vector3(), DR = new T.Vector3(), AT0 = new T.Vector3(); let D0 = 300, asp = 1;
@@ -5168,6 +5168,7 @@ const DeskLive = (() => {
     ['wash', /洗澡|洗漱|冲凉|冲澡|淋浴|泡澡|刷牙|洗脸|洗头|护肤|刮胡|剃须/],
     ['out', /出门|出去|外出|回程|路上|通勤|散步|走走|户外|骑车|游泳|打球|实验室(?!项目)|去图书馆|去学校|上课|讲座|组会|开会|医院|诊所|看病|门诊|体检|剪头发|理发|聚餐|桌游|电影院|逛|超市|采购|买菜|买东西|购物|取件|快递|包裹|垃圾|旅游|旅行/],
     ['out', /饭|餐|做菜|备菜|厨/],                    
+    ['play', /视频|抖音|看剧/],                      
     ['run', /跑步|[慢晨夜长]跑|间歇跑|跑了?\d/], ['gym', /健身|撸铁|力量|卧推|深蹲|硬拉|哑铃|拉伸|瑜伽|俯卧撑|练腿|练背|练胸/],
     ['chore', /家务|打扫|扫地|拖地|吸尘|卫生|收拾|整理(房间|屋|床|桌|衣|柜)|洗衣|晾衣|叠衣|洗碗/],
     ['play', /游戏|视频|抖音|看剧|动漫|小说|音乐/],
