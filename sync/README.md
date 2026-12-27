@@ -62,7 +62,7 @@
 - 读：`{"v":1,"plan":{"op":"list"}}` → `{"ok":true,"rows":[{"id":"…","name":"…","plan":"怎么做","start":"2026-12-12T09:00:00+00:00","end":null,"level":"必做","done":false,"skip":false}]}`
 - 写：`{"v":1,"plan":{"op":"set","id":"…","done":true,"skip":false}}` → `{"ok":true,"done":true}`
 
-没网时点的「做完」先记在手机上，连上后补发。
+没网时点的「做完」先记在手机上，当天连上就补发。
 
 ## 注意
 

@@ -91,10 +91,11 @@ function git(...a) {
   try { return execFileSync('git', ['-C', ROOT, ...a], {encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 120000, env: {...process.env, GIT_TERMINAL_PROMPT: '0'}}).trim(); }
   catch (e) { throw new Say('git ' + a[0] + ' 没成功：' + String(e.stderr || e.message).replace(/\/\/[^@\s/]*@/g, '//').trim().slice(0, 300)); }
 }
+/* 推送地址可以有好几个，git 会每个都推，所以全部取出来看 */
 function where() {
-  let url = '', branch = '';
-  try { if (path.resolve(git('rev-parse', '--show-toplevel')) !== fs.realpathSync(ROOT)) return {repo: '', branch: ''}; try { url = git('config', '--get', 'remote.origin.pushurl'); } catch (e) { url = git('config', '--get', 'remote.origin.url'); } branch = git('rev-parse', '--abbrev-ref', 'HEAD'); } catch (e) { return {repo: '', branch: ''}; }
-  const m = /(?:^|@|\/\/)[^/:@]*github[^/:@]*[:/]+([^/\s]+)\/([^/\s]+?)(?:\.git)?\/?$/i.exec(url);
+  let urls = '', branch = '';
+  try { if (path.resolve(git('rev-parse', '--show-toplevel')) !== fs.realpathSync(ROOT)) return {repo: '', branch: ''}; try { urls = git('config', '--get-all', 'remote.origin.pushurl'); } catch (e) { urls = git('config', '--get-all', 'remote.origin.url'); } branch = git('rev-parse', '--abbrev-ref', 'HEAD'); } catch (e) { return {repo: '', branch: ''}; }
+  const all = urls.split('\n').map(u => /(?:^|@|\/\/)[^/:@]*github[^/:@]*[:/]+([^/\s]+)\/([^/\s]+?)(?:\.git)?\/?$/i.exec(u.trim())).filter(Boolean), m = all.find(x => (x[1] + '/' + x[2]).toLowerCase() === ORIGIN) || all[0];
   return {repo: m ? m[1] + '/' + m[2] : '', branch, site: m ? 'https://' + m[1].toLowerCase() + '.github.io/' + (m[2].toLowerCase() === m[1].toLowerCase() + '.github.io' ? '' : m[2] + '/') : ''};
 }
 const changed = () => git('status', '--porcelain', '--', ...OURS).split('\n').filter(Boolean).map(l => l.trim().split(/\s+/).pop());
@@ -106,7 +107,8 @@ function preview() {
   if (site) return Promise.resolve(site);
   return new Promise((ok, no) => {
     const srv = http.createServer((q, r) => {
-      let f; try { f = path.join(ROOT, decodeURIComponent(q.url.split('?')[0])); } catch (e) { r.writeHead(400); return r.end(); }
+      let f; try { f = path.join(ROOT, decodeURIComponent(q.url.split('?')[0])); } catch (e) { f = '\0'; }
+      if (f.includes('\0')) { r.writeHead(400); return r.end(); }
       const rel = path.relative(ROOT, f);
       if (rel.startsWith('..') || path.isAbsolute(rel) || rel.split(path.sep).some(x => x.startsWith('.'))) { r.writeHead(404); return r.end(); }
       if (fs.existsSync(f) && fs.statSync(f).isDirectory()) f = path.join(f, 'index.html');
@@ -187,6 +189,8 @@ const T = {
     if (w.repo.toLowerCase() === ORIGIN) throw new Say('这是原仓库，不能从这里发布。先在 GitHub 上 Fork，再克隆你那一份。');
     if (w.branch === 'HEAD') throw new Say('现在不在任何分支上，先 git switch main');
     const p = problems(state()); if (p.length) throw new Say('还有问题，没有发布：' + p.join('；'));
+    git('push', '--dry-run', 'origin', 'HEAD:refs/heads/' + w.branch);   /* 没权限、别处先推过：停在这里，不留下提交 */
+    if (changed().includes('index.html') && state().mine.v) save(state(), {});   /* 改动的时间按发布这一刻算，手机才认它是新的 */
     const files = changed();
     if (files.length) git('commit', '-m', (typeof a.message === 'string' && a.message.trim() || '改成我的样子').slice(0, 200), '--', ...OURS);
     git('push', 'origin', 'HEAD:refs/heads/' + w.branch);
