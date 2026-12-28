@@ -691,7 +691,7 @@ html.night.sky:has(#overlay .scrim){--strip:#000}
 (function(){var r=document.documentElement,f=parseFloat(getComputedStyle(r).fontSize)||17;if(f>24)r.style.fontSize='24px';else if(f<15)r.style.fontSize='15px';})();
 (function(){
 'use strict';
-var APP_VERSION='3.18.5';
+var APP_VERSION='3.18.6';
 /* What makes a copy of this App someone's own: its name, the things it records, which picture goes with which. mcp/server.js writes this one line, so that
    an AI changes a setting and not the code. v is when; null is as the App comes */
 var MINE={"v":0,"name":null,"items":null,"backs":null};
@@ -782,6 +782,8 @@ function clockText(ms){var s=Math.max(0,Math.floor(ms/1000));return Math.floor(s
 function paintClock(c,ms){var t=clockText(ms),i=t.lastIndexOf(':');c.textContent='';c.appendChild(el('span',{text:t.slice(0,i)}));c.appendChild(el('span',{class:'sec',text:t.slice(i)}));}
 function toInput(ms){var d=new Date(ms);return ymd(d)+'T'+pad(d.getHours())+':'+pad(d.getMinutes());}
 function fromInput(v){if(!v)return NaN;return new Date(v).getTime();}
+/* in the hour that comes twice when the clocks go back, the second time the clock shows what it shows at t; t itself on any other day */
+function again(t){return toInput(t+36e5)===toInput(t)?t+36e5:t;}
 function weekStart(key){var p=parts(key),d=new Date(p[0],p[1]-1,p[2]);var w=(d.getDay()+6)%7;return addDays(key,-w);}
 function dayLabel(key){var p=parts(key),d=new Date(p[0],p[1]-1,p[2]);return p[1]+' 月 '+p[2]+' 日 周'+'日一二三四五六'[d.getDay()];}
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
@@ -930,6 +932,10 @@ function writeLocal(){
   }
   lastRaw=raw;saveFailed=false;
 }
+/* the records as they stand. An undo that puts the whole list back does so only while they are still what it left: a record another page or
+   the band has added since would go with it */
+function listSig(){return JSON.stringify(entries.map(plain));}
+function undoLate(){toast('之后又有新的改动，没有撤销');}
 /* another tab may have written since this page last looked */
 function syncFromStorage(){
   var raw=null;
@@ -937,6 +943,7 @@ function syncFromStorage(){
   if(raw===lastRaw)return false;
   if(raw==null){if(entries.length)writeLocal();return false;} /* storage emptied under an open page: put the records back */
   resetState();loadLocal();ended=null;swapOpen=false;swapTidy=false;swapMore=false;planOpen=null;editing=null;checkin=null;exporting=null;syncEdit=false;itemEdit=null;snapView=false;importData=null;confirmDel=false;loadJust();
+  if(filling){if(filling.cut)filling.late=1;else filling.was=entries.map(plain);}
   return true;
 }
 /* about once a day keep a copy of the records as they were when the page opened; the last two are kept */
@@ -1012,7 +1019,7 @@ function loadSync(){
 function saveSync(){try{localStorage.setItem(SYNC_KEY,JSON.stringify(sync));}catch(err){}}
 function allDays(){var k={};entries.forEach(function(e){k[dkey(e.s)]=1;});return Object.keys(k);}
 function markSync(keys){
-  loadSync();if(!sync.url||!keys.length)return;
+  loadSync();if(!sync.url&&!sync.last||!keys.length)return;                         /* switched off for a while: what changes meanwhile still waits */
   var t=Date.now();keys.forEach(function(k){sync.pending[k]=t;});saveSync();scheduleSync(3000);
 }
 function scheduleSync(ms){
@@ -1075,7 +1082,8 @@ function saveSyncUrl(){
   if(v&&!/^https:\/\/\S+$/.test(v)){var n=document.getElementById('sync-err');if(n)n.textContent='地址要以 https:// 开头。';return;}
   loadSync();
   var was=sync.url;sync.url=v;sync.err='';if(v!==was)try{localStorage.removeItem(DAYS_KEY);}catch(e1){}
-  if(!v)sync.pending={};else if(v!==was){sync.pending={};var t=Date.now();allDays().forEach(function(k){sync.pending[k]=t;});}
+  /* the days that wait keep waiting: one he has emptied is in no list of days any more */
+  if(v&&v!==was){var t=Date.now();allDays().forEach(function(k){sync.pending[k]=t;});}
   saveSync();
   if(v!==was){plan={rows:[],at:0,ok:false,pending:{}};savePlan();}
   closeSheet(function(){toast(v?'已开启同步':'已关闭同步');runSync();fetchPlan();});
@@ -1598,7 +1606,7 @@ function catchEnd(id,at,est){
   if(!est)setTimeout(askGap,1200);                                                       /* 3.6: and what came after it */
 }
 /* the last time the clock stood at v (a match of hh:mm) up to `max`; by the calendar, a day is not always 24 hours */
-function lastAt(v,max){var d=new Date(max);d.setHours(+v[1],+v[2],0,0);if(d.getTime()>max)d.setDate(d.getDate()-1);return d.getTime();}
+function lastAt(v,max){var d=new Date(max);d.setHours(+v[1],+v[2],0,0);if(d.getTime()>max)d.setDate(d.getDate()-1);var t=d.getTime(),b=again(t);return b<=max?b:t;}
 function catchHero(r,now){
   if(!ended||ended.id!==r.id||ended.est||ended.t&&(ended.t<=r.s||ended.t>=now))ended={id:r.id,t:catchGuess(r,now),est:1};
   var on=catchOwn(r),nm=sayName(on?chainTitle(on,r):didName(r),r.k),len=now-r.s,step=(len>4*36e5?5:1)*6e4,far=ymd(new Date(r.s))!==ymd(new Date(now));
@@ -1918,12 +1926,12 @@ function carve(s,e,exceptId,now){
   entries=out;
 }
 /* 1.51: the inputs show minutes. A time left as it was keeps its seconds, so adding a note no longer moves the edges by up to a minute */
-function keepMs(ms,v){return ms!=null&&toInput(ms)===v?ms:fromInput(v);}
+function keepMs(ms,v){if(ms!=null&&toInput(ms)===v)return ms;var t=fromInput(v),b=t&&again(t);return ms!=null&&Math.abs(b-ms)<Math.abs(t-ms)?b:t;}
 /* 2.1: 睡觉 is set by clock times alone. The day follows: the end is the one nearest to where it was, the start the last one before it */
 function clockAt(base,v,mode){
   var m=/^(\d\d):(\d\d)/.exec(v||'');if(!m)return NaN;
-  var c=[-1,0,1].map(function(k){var d=new Date(base);d.setDate(d.getDate()+k);d.setHours(+m[1],+m[2],0,0);return d.getTime();});
-  if(mode==='before'){c=c.filter(function(t){return t<base;});return c[c.length-1];}
+  var c=[-1,0,1].map(function(k){var d=new Date(base);d.setDate(d.getDate()+k);d.setHours(+m[1],+m[2],0,0);return d.getTime();});c=c.concat(c.map(again));
+  if(mode==='before')return Math.max.apply(null,c.filter(function(t){return t<base;}));
   return c.sort(function(x,y){return Math.abs(x-base)-Math.abs(y-base);})[0];
 }
 function readSpan(f,sv,ev,now){
@@ -1970,7 +1978,7 @@ function saveEdit(){
     if(o.id===id)return;var x=entryOf(o.id);
     if(!x&&entries.some(function(y){return y.k===o.k&&y.s<=o.s&&endOf(y,now)>=endOf(o,now);}))return; /* folded into its neighbour of the same item */
     if(!x){hurt.push(itemOf(o.k).name+' '+hm(o.s)+'–'+(o.e==null?'现在':hm(o.e)));return;}
-    var lost=(endOf(o,now)-o.s)-(endOf(x,now)-x.s);if(lost>=30*60000){cut++;hurt.push(itemOf(o.k).name+' '+hm(o.s)+' 起少 '+durText(lost));}
+    var end=endOf(o,now),lost=end-o.s;entries.forEach(function(y){if(y.k===o.k&&y.id!==id)lost-=clip(y,o.s,end,now);});if(lost>=30*60000){cut++;hurt.push(itemOf(o.k).name+' '+hm(o.s)+' 起少 '+durText(lost));}
   });
   /* 2.1: 保存 alone never goes through with it, however often it is tapped; that takes the red button, which names what is lost */
   var len=live?0:e-s,long=moved&&len>=(isSleep(k)?14:16)*36e5,sig=hurt.join('|')+(long?'|'+len:'');
@@ -1989,7 +1997,7 @@ function saveEdit(){
   if(moved&&isSleep(k))handSleep(id);
   /* 3.9.1: another kind, so the name it had (洗澡) is no longer its name; what he wrote himself stays */
   var names=localStorage.getItem(DID_KEY),dm=readMap(DID_KEY);if(dm[id]&&!dm[id].free&&old.some(function(o){return o.id===id&&o.k!==k;})){delete dm[id];saveMap(DID_KEY,dm);}
-  persist();var undo=joinDay();closeSheet(function(){toast('已保存',touched||undo?{label:'撤销',fn:function(){if(undo)undo(true);if(names)localStorage.setItem(DID_KEY,names);entries=JSON.parse(before);persist();render();toast('已撤销');}}:null);});
+  persist();var undo=joinDay(),left=listSig();closeSheet(function(){toast('已保存',touched||undo?{label:'撤销',fn:function(){syncFromStorage();if(listSig()!==left){render();undoLate();return;}if(undo)undo(true);if(names)localStorage.setItem(DID_KEY,names);entries=JSON.parse(before);persist();render();toast('已撤销');}}:null);});
 }
 /* 1.33: two stretches of the same item that touch become one, so a night fixed by hand is one 睡觉, not three.
    The later one is folded in only when it carries no note or levels of its own. 3.9.1: and only under the same name; today's are joinDay's */
@@ -2024,11 +2032,11 @@ function foldInto(p,o){
 }
 /* folds the pairs [first, later]; what comes back takes them apart again, for as long as nothing else was done. `free`: they may join another time */
 function foldAll(l){
-  var was=entries.map(plain),raw={},src={},no;[HOLD_KEY,MID_KEY,DID_KEY,SRC_KEY,BEGUN,BEGUN+'.at'].forEach(function(k){raw[k]=localStorage.getItem(k);});
+  var was=entries.map(plain),raw={},src={},no,left;[HOLD_KEY,MID_KEY,DID_KEY,SRC_KEY,BEGUN,BEGUN+'.at'].forEach(function(k){raw[k]=localStorage.getItem(k);});
   l.forEach(function(x){var p=x[0],o=x[1],now=Date.now();src[p.id]=endOf(o,now)-o.s>p.e-p.s&&srcOf(o)||src[p.id]||srcOf(p);foldInto(p,o);});
-  lastSw=null;no=++stepNo;persist();Object.keys(src).forEach(function(i){if(src[i])srcSet([i],src[i]);});
+  lastSw=null;no=++stepNo;persist();left=listSig();Object.keys(src).forEach(function(i){if(src[i])srcSet([i],src[i]);});
   return function(free){
-    if(stepNo!==no)return false;
+    syncFromStorage();if(stepNo!==no||listSig()!==left)return false;
     entries=was.map(function(x){return cleanEntry(x);}).filter(Boolean);persist();
     Object.keys(raw).forEach(function(k){try{if(raw[k]==null)localStorage.removeItem(k);else localStorage.setItem(k,raw[k]);}catch(x){}});
     if(!free){                                                                  /* these seams stay open, and the ones on either side of them */
@@ -2044,7 +2052,7 @@ function joinRun(){
   if(!p||dkey(p.s)!==dkey(n.s)||!oneThing(p,n,SEAM_MS))return;
   undo=foldAll([[p,n]]);if(begunAt(begunId())>=n.s)setBegun(begunId(),p.s);render();
   toast('接着记 '+sayEntry(p)+'，从 '+hm(p.s)+' 算起',{label:'撤销',fn:function(){
-    if(!undo())return;if(sw){lastSw=sw;stepNo=sw.no;}render();if(sw)switchToast(sw);}});
+    if(!undo()){render();undoLate();return;}if(sw){lastSw=sw;stepNo=sw.no;}render();if(sw)switchToast(sw);}});
 }
 /* the ones of today that already lie side by side. The first time the records are kept as they were, under 自动快照 */
 function joinDay(){
@@ -2061,7 +2069,7 @@ function joinDay(){
   }
   return foldAll(l);
 }
-function joinSay(undo){if(undo){render();toast('连着的同一件事接成了一段',{label:'撤销',fn:function(){if(undo())render();}});}}
+function joinSay(undo){if(undo){render();toast('连着的同一件事接成了一段',{label:'撤销',fn:function(){var ok=undo();render();if(!ok)undoLate();}});}}
 function deleteEdit(){
   var id=editing.id,gone=entries.filter(function(o){return o.id===id;})[0];
   entries=entries.filter(function(o){return o.id!==id;});
@@ -3816,8 +3824,9 @@ function fillSheet(){
     if(++f.i<n){refreshSheet();return;}
     var ids=f.ids;
     closeSheet(function(){
-      if(!ids.length)return;var undo=joinDay();if(undo)render();
-      toast('补好了 '+ids.length+' 段',{label:'撤销',fn:function(){
+      if(!ids.length)return;var undo=joinDay(),left=listSig();if(undo)render();
+      toast('补好了 '+ids.length+' 段',f.late?null:{label:'撤销',fn:function(){
+        syncFromStorage();if((undo||f.cut)&&listSig()!==left){render();undoLate();return;}
         if(undo)undo(true);
         entries=f.cut?f.was.map(function(x){return cleanEntry(x);}).filter(Boolean):entries.filter(function(e){return ids.indexOf(e.id)<0;});persist();
         [SRC_KEY,DID_KEY].forEach(function(k){var m=readMap(k);ids.forEach(function(i){delete m[i];});saveMap(k,m);});
@@ -5098,7 +5107,7 @@ function applyWake(ws,we){
     }
   });
   /* what was ended in the morning without the band is worked out again, now that the hour is known */
-  if(!cut)entries.forEach(function(o){if(o!==e&&o.e!=null&&o.e<=s&&s-o.e<12*36e5&&(o===c||srcOf(o)==='e'&&!isSleep(o.k)&&!endedBy(o))&&(!cut||o.s>cut.s))cut=o;});
+  if(!cut)entries.forEach(function(o){var q=o===c?a.cut.e:o.e;if(o!==e&&q!=null&&q<=s&&s-q<12*36e5&&(o===c||srcOf(o)==='e'&&!isSleep(o.k)&&!endedBy(o))&&(!cut||o.s>cut.s))cut=o;});
   if(e){
     var from=a?a.from:e.s,was=a?a.was:e.e,est=a?a.est:(endedBy(e)||{}).why===EST_WHY;if(a&&a.mine)from=was=null;
     if(from!=null&&Math.abs(from-s)<5*6e4&&from<z)s=Math.max(s,from);
@@ -5112,8 +5121,11 @@ function applyWake(ws,we){
   if(!a)snapshot(true);
   var rec={t:a?a.t:now,ws:ws,we:we,s:s,to:z},src={};
   if(cut){
-    rec.cut={id:cut.id,e:cut===c?a.cut.e:cut.e};cut.e=Math.max(nightCut(cut,s),Math.min(s,cut.s+6e4));rec.cut.to=cut.e;src[cut.id]='e';
+    /* at most to where the next thing begins: a workout of that night may lie between */
+    var lim=s;entries.forEach(function(o){if(o!==e&&o!==x&&o!==cut&&fold.indexOf(o)<0&&o.s>cut.s&&o.s<lim)lim=o.s;});
+    rec.cut={id:cut.id,e:cut===c?a.cut.e:cut.e};cut.e=Math.max(nightCut(cut,lim),Math.min(lim,cut.s+6e4));rec.cut.to=cut.e;src[cut.id]='e';
   }
+  if(c&&c!==cut&&fold.indexOf(c)<0&&c.s<s&&c.e>s)c.e=s;                          /* drawn out for the hour the band named before */
   if(!e){e={id:uid(),k:sl};entries.push(e);made=true;}
   if(made||a&&a.mine)rec.mine=1;else{rec.from=from;rec.was=was;if(est)rec.est=1;}
   e.s=s;e.e=z;src[e.id]='a';
@@ -5180,7 +5192,7 @@ function applyWorks(list){
     var o=m[e.id],x=o&&!o.free&&e.s>=a&&e.s<z&&rows.filter(function(x){return shortName(x)===o.n&&isTask(x)&&!fixed(x);})[0];
     if(x&&x.id!==begunId()&&o.n!==itemOf(e.k).name){m[e.id]={n:itemOf(e.k).name,t:Date.now()};did++;}
   });
-  if(did){saveMap(DID_KEY,m);render();}
+  if(did){saveMap(DID_KEY,m);markSync([dkey(a)]);render();}
   try{localStorage.setItem(KEY,String(did||'skip'));}catch(err){}
 })();
 joinSay(joinDay());
