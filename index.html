@@ -2047,7 +2047,7 @@ function foldAll(l){
 }
 /* after a start: he goes on with what he has only just ended. 撤销 gives the two back, and the usual words for the start with theirs */
 function joinRun(){
-  var n=running(),p=null,sw=lastSw,undo;if(!n||isSleep(n.k)||goingBack||checkin)return;
+  var n=running(),p=null,sw=lastSw,undo;if(!n||isSleep(n.k)||goingBack||turnOff||checkin)return;
   entries.forEach(function(e){if(e!==n&&e.e!=null&&(!p||e.e>p.e))p=e;});
   if(!p||dkey(p.s)!==dkey(n.s)||!oneThing(p,n,SEAM_MS))return;
   undo=foldAll([[p,n]]);if(begunAt(begunId())>=n.s)setBegun(begunId(),p.s);render();
@@ -2709,7 +2709,7 @@ function chainGo(row,on){
   function same(sh){var u=function(){planBack(sh);render();};render();toast('现在做 '+nm,{label:'撤销',fn:u});}
   if(isBed(row)){
     if(hasBath(row)&&begunId()!==row.id)return {k:bathId(),icon:'shower',name:'洗澡',fn:function bath(){
-      if(askSwap(bathId(),'洗澡',{row:row},function(){alone(bath);},bath))return;
+      if((running()||{}).k!==bathId()&&askSwap(bathId(),'洗澡',{row:row},function(){alone(bath);},bath))return;
       var sh=planShot(),r=running();if(on)markPlan(on.id,'done',true);setBegun(row.id);if(r&&r.k===bathId())same(sh);else begin(bathId(),'洗澡');}};
     return {k:sl,icon:'moon',name:'睡觉',fn:function bed(){if(sl&&askSwap(sl,'睡觉',{},function(){alone(bed);},bed))return;if(on&&on!==row)markPlan(on.id,'done',true);markPlan(row.id,'done',true);if(sl)begin(sl,'睡觉');}};
   }
@@ -2817,7 +2817,7 @@ function goBtn(a,shortLabel){
   if(shortLabel)return el('button',{class:'btn go'+(a.k&&isInk(a.k)?' ink':''),type:'button',id:'go-next','aria-label':a.text,style:a.k?'--g:'+goBg(a.k):'',onclick:a.pick?a.fn:press(a.fn)},el('span',{text:shortLabel}));
   return el('button',{class:'btn go'+(a.k&&isInk(a.k)?' ink':''),type:'button',id:'go-next',style:a.k?'--g:'+goBg(a.k):'',onclick:a.pick?a.fn:press(a.fn)},icon(ICONS[a.icon]),el('span',{text:a.text}));
 }
-function altBtn(a){return el('button',{class:'btn alt2 next',type:'button',id:'swap-next',onclick:press(function(){if(!askSwap(a.k,a.name,{row:a.row},function(){turnOff=true;try{a.fn();}finally{turnOff=false;}},a.fn))a.fn();})},icon(ICONS[a.icon]),el('span',{text:a.text}));}
+function altBtn(a){return el('button',{class:'btn alt2 next',type:'button',id:'swap-next',onclick:press(function(){if((running()||{}).k===a.k||!askSwap(a.k,a.name,{row:a.row},function(){turnOff=true;try{a.fn();}finally{turnOff=false;}},a.fn))a.fn();})},icon(ICONS[a.icon]),el('span',{text:a.text}));}
 function swBtn(on){return el('button',{class:'btn alt2',type:'button',id:'switch-toggle','aria-label':on?'换成别的项目':'开始别的项目',onclick:openPick},icon(ICONS.swap),el('span',{text:on?'换别的':'别的'}));}
 function bar(from,to,now){var f=Math.max(0,Math.min(1,(now-from)/(to-from)));return el('div',{class:'pbar','aria-hidden':'true'},el('i',{style:'width:'+(f*100).toFixed(1)+'%'}));}
 function heroNow(now,r,c,idle){
@@ -3059,10 +3059,12 @@ function askSwapSheet(){
     if(Date.now()-t.at<500||closing)return;                                       /* the second half of a double tap on the row */
     goAt=Date.now();closeSheet(function(){swapAsk=t;if(!swapLive()){render();return;}swapAsk=null;step_(fn);});}});}
   return el('div',{class:'sheet ask',id:'swap-ask',role:'dialog','aria-modal':'true','aria-label':'正在记 '+t.from},
-    b('go block','ask-end-start','结束'+t.from+'，开始'+t.to,t.end),
+    b('go block','ask-end-start','结束'+t.from+'，开始'+t.to,function(){t.end();twoOf(t.id);}),
     t.turn?b('sm bare','ask-turn','前面记错了，整段改成'+t.to,t.turn):null);
 }
 /* what runs is ended as 结束 ends it, with its tick, and the other one begins at the same moment */
+/* he said that the first is over: the two stay two, also when they are of one kind and one of them has the plan's name for it */
+function twoOf(id){var n=running(),m;if(n&&n.id!==id){m=readMap(SEAM_KEY);m[n.id]={t:Date.now()};saveMap(SEAM_KEY,m);}}
 function endThen(go){
   var now=Date.now(),r=running(),on=r&&stageOn()?chainOn(now,r):null,from=0;
   if(on&&(isBed(on)||tasksOnly(now)&&taskMs(on,now)+now-heroFrom(now,r)<6e4))on=null;if(on)from=begunFrom(on,r);
@@ -3111,7 +3113,7 @@ function turnBack(t){if(turnPut(t)){render();toast('改回 '+lineName(t.from,t.e
 function turnSplit(t){
   var at=t.org.at,r,n;for(var x=t;x;x=x===t.org?null:x.prev){r=turnPut(x);if(!r)break;}
   if(!r){render();return;}
-  var row=begunId(),b=planShot();turned=null;turnOff=true;try{t.go();}finally{turnOff=false;}n=running();
+  var row=begunId(),b=planShot();turned=null;turnOff=true;try{t.go();}finally{turnOff=false;}n=running();twoOf(r.id);
   if(n&&n.id!==r.id&&r.e!=null&&at>r.s){
     r.e=at;n.s=at;if(begunId()&&begunId()!==row)setBegun(begunId(),at);
     if(lastSw&&lastSw.nid===n.id){lastSw.nidS=at;lastSw.before=b;if(just&&just.sw===lastSw)saveJust();}
