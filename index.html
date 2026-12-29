@@ -545,7 +545,7 @@ html.night.sky:has(#overlay .scrim){--strip:#000}
 .fill .guess{min-height:64px}.fill .guess small{display:block;font-weight:400;opacity:.8}
 .probe{min-height:78%}
 .askp{margin:4px 4px 18px;line-height:1.6;color:var(--mute)}
-.ask .btn.block{width:100%}.ask .btn.bare{display:block;margin:10px auto 0}
+.ask .btn.block{width:100%}#swap-ask{padding-top:20px;gap:4px}#swap-ask .btn{height:auto;overflow-wrap:anywhere;line-height:1.4}.ask .btn.bare{display:block;margin:10px auto 0}
 .say [hidden]{display:none}
 .say{display:flex;gap:10px;align-items:center;margin-top:12px}
 .say input{flex:1;min-width:0;min-height:48px;padding:0 14px;border-radius:14px;border:0;background:var(--fill);color:var(--ink);font:inherit}
@@ -691,7 +691,7 @@ html.night.sky:has(#overlay .scrim){--strip:#000}
 (function(){var r=document.documentElement,f=parseFloat(getComputedStyle(r).fontSize)||17;if(f>24)r.style.fontSize='24px';else if(f<15)r.style.fontSize='15px';})();
 (function(){
 'use strict';
-var APP_VERSION='3.18.6';
+var APP_VERSION='3.19';
 /* What makes a copy of this App someone's own: its name, the things it records, which picture goes with which. mcp/server.js writes this one line, so that
    an AI changes a setting and not the code. v is when; null is as the App comes */
 var MINE={"v":0,"name":null,"items":null,"backs":null};
@@ -2047,7 +2047,7 @@ function foldAll(l){
 }
 /* after a start: he goes on with what he has only just ended. 撤销 gives the two back, and the usual words for the start with theirs */
 function joinRun(){
-  var n=running(),p=null,sw=lastSw,undo;if(!n||isSleep(n.k)||goingBack||checkin)return;
+  var n=running(),p=null,sw=lastSw,undo;if(!n||isSleep(n.k)||goingBack||turnOff||checkin)return;
   entries.forEach(function(e){if(e!==n&&e.e!=null&&(!p||e.e>p.e))p=e;});
   if(!p||dkey(p.s)!==dkey(n.s)||!oneThing(p,n,SEAM_MS))return;
   undo=foldAll([[p,n]]);if(begunAt(begunId())>=n.s)setBegun(begunId(),p.s);render();
@@ -2401,7 +2401,7 @@ function swapSheet(){
   var tk3=ord&&tasksOnly(now),b=ord?chainBuckets(now,r,swapTidy):null,held=pausedNow(now),cur=held?nowThing(now,r).row:tk3?r?chainOn(now,r):nowThing(now,null).row:null;
   /* 3.17: every sheet has a way out that can be seen. After a slip on 暂停 there are two: he never stopped, or he did and says nothing of it now */
   var slip=held&&!r&&!midList(held).length&&now-held.t<5*6e4;
-  var head=shead(held?'中途去干什么？':r?'换一件':'选一件',r&&!swapTidy&&stageOn()&&!isSleep(r.k)?hm(r.s)+' 起的这段改成它':null,tbBack(swapTidy?'关闭':slip?'先不记':'取消'),
+  var head=shead(held?'中途去干什么？':r?'换一件':'选一件',null,tbBack(swapTidy?'关闭':slip?'先不记':'取消'),
     slip&&!swapTidy?el('button',{class:'btn tb',id:'pause-undo',type:'button',text:'取消暂停',onclick:function(){closeSheet(function(){var p=pausedNow(Date.now());if(p&&!running())unpause(p);render();});}}):
     ord&&(swapTidy||!held)?el('button',{class:'btn tb',id:'swap-tidy',type:'button',text:swapTidy?'好了':'整理',onclick:function(){swapTidy=!swapTidy;refreshSheet();}}):null);
   var body=[];
@@ -2455,7 +2455,7 @@ function swapSheet(){
     var temp=startItems(r),top4=temp.slice(0,4),rest=temp.slice(4);
     var list=swapMore?top4.concat(rest):top4;
     var grid=el('div',{class:'temp-grid',id:'swap-temp'},list.map(function(it){
-      return kindBtn(it,function(id){closeSheet(function(){if(r&&stageOn())goKind(id);else{startItem(id);joinRun();}});});
+      return kindBtn(it,function(id){closeSheet(function(){if(r&&stageOn())goKind(id);else startPlain(id);});});
     }));
     if(!swapMore&&rest.length){
       grid.appendChild(el('button',{type:'button',id:'swap-more',onclick:function(){swapMore=true;refreshSheet();}},el('span',{class:'ic s none','aria-hidden':'true'},icon(ICONS.dots)),el('span',{text:'更多'})));
@@ -2705,14 +2705,19 @@ function chainNext(now,on){
 function chainGo(row,on){
   var nm=shortName(row),it=itemForSlot(row.name),sl=itemOf(sleepId()).gone?null:sleepId();
   function begin(id,to){var r=running(),w=r&&r.k===bathId()&&begunId()===row.id&&isBed(row)?'洗澡':on?shortName(on):'';startItem(id);if(lastSw){if(w){lastSw.what=w;if(lastSw.pid){nameDid(lastSw.pid,w);render();}}lastSw.to=to;if(just&&just.id===lastSw.pid){if(w&&just.title!==w){just.title=w;saveJust();render();}}else if(!(checkin&&checkin.odd))switchToast(lastSw);}}
+  function alone(fn){turnOff=true;try{fn();}finally{turnOff=false;}}
   function same(sh){var u=function(){planBack(sh);render();};render();toast('现在做 '+nm,{label:'撤销',fn:u});}
   if(isBed(row)){
-    if(hasBath(row)&&begunId()!==row.id)return {k:bathId(),icon:'shower',name:'洗澡',fn:function(){
+    if(hasBath(row)&&begunId()!==row.id)return {k:bathId(),icon:'shower',name:'洗澡',fn:function bath(){
+      if((running()||{}).k!==bathId()&&askSwap(bathId(),'洗澡',{row:row},function(){alone(bath);},bath))return;
       var sh=planShot(),r=running();if(on)markPlan(on.id,'done',true);setBegun(row.id);if(r&&r.k===bathId())same(sh);else begin(bathId(),'洗澡');}};
-    return {k:sl,icon:'moon',name:'睡觉',fn:function(){if(on&&on!==row)markPlan(on.id,'done',true);markPlan(row.id,'done',true);if(sl)begin(sl,'睡觉');}};
+    return {k:sl,icon:'moon',name:'睡觉',fn:function bed(){if(sl&&askSwap(sl,'睡觉',{},function(){alone(bed);},bed))return;if(on&&on!==row)markPlan(on.id,'done',true);markPlan(row.id,'done',true);if(sl)begin(sl,'睡觉');}};
   }
-  return {k:it?it.id:null,icon:slotIcon(row.name),name:nm,fn:function(){
-    var sh=planShot(),r=running();if(on)markPlan(on.id,'done',true);setBegun(row.id);
+  return {k:it?it.id:null,icon:slotIcon(row.name),name:nm,fn:function thing(){
+    var sh=planShot(),r=running();
+    /* two rows of one kind are still two things: 结束 makes two records of them */
+    if(askSwap(it?it.id:null,nm,{row:row},it&&r&&r.k===it.id?function(){endThen(function(){goTask(row);});}:function(){alone(thing);},thing))return;
+    if(on)markPlan(on.id,'done',true);setBegun(row.id);
     if(it&&!(r&&r.k===it.id))begin(it.id,nm);else same(sh);
   }};
 }
@@ -2806,12 +2811,13 @@ function goBg(k){return colorOf(k);}
 var goAt=0;
 function once(fn){return function(){var t=Date.now();if(t-goAt<600&&t>=goAt)return;goAt=t;fn();};}
 /* what the big button changes in the plan is remembered with the switch of the timer, so one 撤销 takes back both */
-function press(fn){return once(function(){var b=planShot();lastSw=null;fn();if(lastSw){if(!lastSw.before)lastSw.before=b;if(just&&just.sw===lastSw)saveJust();}});}
+function press(fn){return once(function(){step_(fn);});}
+function step_(fn){var b=planShot(),was=lastSw;lastSw=null;fn();if(swapAsk){lastSw=was;return;}if(lastSw){if(!lastSw.before)lastSw.before=b;if(just&&just.sw===lastSw)saveJust();}}
 function goBtn(a,shortLabel){
   if(shortLabel)return el('button',{class:'btn go'+(a.k&&isInk(a.k)?' ink':''),type:'button',id:'go-next','aria-label':a.text,style:a.k?'--g:'+goBg(a.k):'',onclick:a.pick?a.fn:press(a.fn)},el('span',{text:shortLabel}));
   return el('button',{class:'btn go'+(a.k&&isInk(a.k)?' ink':''),type:'button',id:'go-next',style:a.k?'--g:'+goBg(a.k):'',onclick:a.pick?a.fn:press(a.fn)},icon(ICONS[a.icon]),el('span',{text:a.text}));
 }
-function altBtn(a){return el('button',{class:'btn alt2 next',type:'button',id:'swap-next',onclick:press(a.fn)},icon(ICONS[a.icon]),el('span',{text:a.text}));}
+function altBtn(a){return el('button',{class:'btn alt2 next',type:'button',id:'swap-next',onclick:press(function(){if((running()||{}).k===a.k||!askSwap(a.k,a.name,{row:a.row},function(){turnOff=true;try{a.fn();}finally{turnOff=false;}},a.fn))a.fn();})},icon(ICONS[a.icon]),el('span',{text:a.text}));}
 function swBtn(on){return el('button',{class:'btn alt2',type:'button',id:'switch-toggle','aria-label':on?'换成别的项目':'开始别的项目',onclick:openPick},icon(ICONS.swap),el('span',{text:on?'换别的':'别的'}));}
 function bar(from,to,now){var f=Math.max(0,Math.min(1,(now-from)/(to-from)));return el('div',{class:'pbar','aria-hidden':'true'},el('i',{style:'width:'+(f*100).toFixed(1)+'%'}));}
 function heroNow(now,r,c,idle){
@@ -3026,14 +3032,56 @@ function saidSwitch(r,from,to){
   render();if(lastSw&&document.getElementById('toast'))switchToast(lastSw);
 }
 /* ---- 点别的＝改成它 (HK 12-26 18:33: 我点错了，直接就切换这个本身的任务，而不是说结束这个任务再切换。之前那一段任务所占用的时间，也就是被新的这个任务所取代) ----
-   While something runs, a tap on another thing turns the running record into that one: same record, same beginning, nothing is ended and nothing is asked. Done with
-   the first and on to the next is 结束, then 开始. For ten minutes two ways back stand under its clock: 撤销, and 从 15:15 算, which gives the time before the tap back to what it was.
-   Sleep keeps to itself, and 接着做 goes back to what was on hold. `go` begins the same thing the old way, with what ran before stopped at the tap */
+   3.19, HK 12-29 (不小心点到了左边这个专业课，它就自动给我记成专业课1个多小时了): only when he says so, see askSwap. For ten minutes two ways back stand under its clock:
+   撤销, and 从 15:15 算, which gives the time before the tap back to what it was. 接着做 goes back to what was on hold. `go` begins the same thing the old way, with what ran before stopped at the tap */
 var TURN_KEY='tt.turned',TURN_MS=6e5,turned=null,turnOff=false;
 function turnTo(id,nm,how,go){
+  var r=running(),now=Date.now(),own=!r||!stageOn()||isSleep(r.k)||isSleep(id);
+  if(!r||turnOff||goingBack)return false;
+  if(!own&&r.k===id&&nowName(r,now)===nm){toast('正在记录「'+nm+'」');return true;}
+  if(askSwap(id,nm,how,function(){endThen(go);},go))return true;
+  return own?false:turnInto(id,nm,how,go);
+}
+/* ---- 3.19: a tap on another thing changes nothing by itself. What runs goes on, and a bar at the bottom has the two things he can mean: 结束 A，开始 B, or the whole
+   stretch was B. A tap beside it puts it away. Every way from one thing to another comes through here. What began less than a minute ago has nothing to lose and is
+   not asked about. `end` ends the first and begins the second, `go` begins the second alone */
+var swapAsk=null;
+function askSwap(id,nm,how,end,go){
+  var r=running(),now=Date.now();if(!r||turnOff||goingBack||now-r.s<6e4||r.k===id&&nowName(r,now)===nm)return false;
+  swapAsk={id:r.id,k:r.k,n:nowName(r,now),from:lineName(nowName(r,now),r.k),to:how.free||how.tip?nm:lineName(nm,id),at:now,end:end,turn:id&&!isSleep(r.k)&&!isSleep(id)?function(){turnInto(id,nm,how,go);}:null};
+  renderSheet();return true;
+}
+/* ended or changed meanwhile, by the band or on another page: the question is gone */
+function swapLive(){var t=swapAsk,r=t&&running();if(r&&r.id===t.id&&r.k===t.k&&nowName(r,Date.now())===t.n)return true;swapAsk=null;return false;}
+function askSwapSheet(){
+  var t=swapAsk;
+  function b(cls,id,text,fn){return el('button',{class:'btn '+cls,type:'button',id:id,text:text,onclick:function(){
+    if(Date.now()-t.at<500||closing)return;                                       /* the second half of a double tap on the row */
+    goAt=Date.now();closeSheet(function(){swapAsk=t;if(!swapLive()){render();return;}swapAsk=null;step_(fn);});}});}
+  return el('div',{class:'sheet ask',id:'swap-ask',role:'dialog','aria-modal':'true','aria-label':'正在记 '+t.from},
+    b('go block','ask-end-start','结束'+t.from+'，开始'+t.to,function(){t.end();twoOf(t.id);}),
+    t.turn?b('sm bare','ask-turn','前面记错了，整段改成'+t.to,t.turn):null);
+}
+/* what runs is ended as 结束 ends it, with its tick, and the other one begins at the same moment */
+/* he said that the first is over: the two stay two, also when they are of one kind and one of them has the plan's name for it */
+function twoOf(id){var n=running(),m;if(n&&n.id!==id){m=readMap(SEAM_KEY);m[n.id]={t:Date.now()};saveMap(SEAM_KEY,m);}}
+function endThen(go){
+  var now=Date.now(),r=running(),on=r&&stageOn()?chainOn(now,r):null,from=0;
+  if(on&&(isBed(on)||tasksOnly(now)&&taskMs(on,now)+now-heroFrom(now,r)<6e4))on=null;if(on)from=begunFrom(on,r);
+  turnOff=true;try{go();}finally{turnOff=false;}
+  if(!on||handled(on)||r.e==null)return;
+  markPlan(on.id,'done',true);var sw=lastSw;if(!sw||sw.pid!==r.id)return;
+  sw.stop=false;sw.rowId=on.id;sw.from=from;if(just&&just.sw===sw)saveJust();
+  if(document.getElementById('toast'))switchToast(sw);
+}
+/* a kind from the plain list, and 睡觉 */
+function startPlain(id){
+  var r=running();function go(){startItem(id);joinRun();}
+  if(r&&r.k===id||!turnTo(id,itemOf(id).name,{},go))go();
+}
+/* tapped: this stretch was the other thing all along */
+function turnInto(id,nm,how,go){
   var r=running(),now=Date.now(),was=nowTurn(now),p=pausedNow(now),t,m;
-  if(!r||turnOff||goingBack||!stageOn()||isSleep(r.k)||isSleep(id))return false;
-  if(r.k===id&&nowName(r,now)===nm){toast('正在记录「'+nm+'」');return true;}
   t={id:r.id,at:now,from:nowName(r,now),e:plain(r),did:readMap(DID_KEY)[r.id]||null,mid:readMap(MID_KEY)[r.id]||null,raw:{},k:id,n:nm,go:go,prev:was};
   [HOLD_KEY,BEGUN,BEGUN+'.at',BACK_FOR,BACK_KEY,TURN_KEY].forEach(function(k){t.raw[k]=localStorage.getItem(k);});
   t.org=was&&now-was.at<12e4?was.org:t;                                                            /* tapped twice in a row: the time before belongs to what ran before the first tap */
@@ -3044,6 +3092,7 @@ function turnTo(id,nm,how,go){
   m=readMap(TURN_KEY);m[r.id]={t:now,k:id};saveMap(TURN_KEY,m);
   var o=document.getElementById('toast');if(o)o.remove();                         /* its 撤销 was for the step before */
   lastSw=null;stepNo++;turned=t;persist();render();
+  if(!document.getElementById('turn-undo'))toast('改成 '+lineName(nm,id)+' 了',{label:'撤销',fn:function(){turnBack(t);}});   /* a page without the line has no other place for it */
   var mn=document.getElementById('main');if(mn)mn.scrollTop=0;return true;
 }
 /* since when he is known to be at it: the tap that turned the record into this thing, not its beginning. How long a thing should take, and whether it was
@@ -3064,7 +3113,7 @@ function turnBack(t){if(turnPut(t)){render();toast('改回 '+lineName(t.from,t.e
 function turnSplit(t){
   var at=t.org.at,r,n;for(var x=t;x;x=x===t.org?null:x.prev){r=turnPut(x);if(!r)break;}
   if(!r){render();return;}
-  var row=begunId(),b=planShot();turned=null;turnOff=true;try{t.go();}finally{turnOff=false;}n=running();
+  var row=begunId(),b=planShot();turned=null;turnOff=true;try{t.go();}finally{turnOff=false;}n=running();twoOf(r.id);
   if(n&&n.id!==r.id&&r.e!=null&&at>r.s){
     r.e=at;n.s=at;if(begunId()&&begunId()!==row)setBegun(begunId(),at);
     if(lastSw&&lastSw.nid===n.id){lastSw.nidS=at;lastSw.before=b;if(just&&just.sw===lastSw)saveJust();}
@@ -3352,7 +3401,7 @@ function dayLine(now,r,x){
     else L.appendChild(big('',null,none,null,null,null,since(rested?undone.length+' 件没做，随时能选':band?'睡觉手环会记，不用点':done?'今天定了 '+done+' 件':'')));
     R.appendChild(big('any',null,'别的事',openPick,'别的事，选一件',null,null,[btn('main wide','line-more','选一件','别的事，选一件',openPick)]));
   }
-  else if(left)R.appendChild(row('to any',{id:'line-more'},'别的事','改成别的','',openPick,'别的事，把这一段改成别的'));
+  else if(left)R.appendChild(row('to any',{id:'line-more'},'别的事','换一件','',openPick,'别的事，换一件'));
   /* 3.15: the rest of the day. An appointment stands among it at its hour, with its clock time. Named in full: which course it is still stands there when the
      second line is hidden for want of room */
   if(r&&!left&&!tasks.length&&!night&&(tip=tipFor(now)))up.push(tip.row);
@@ -3361,7 +3410,7 @@ function dayLine(now,r,x){
     L.appendChild(row('to lt next'+(fixed(o)?' fix':''),{'data-id':o.id},n,v,w,start(o),(r?'换成 ':'开始 ')+[n,w,v].filter(Boolean).join('，')));
   });
   if(tip&&r)L.appendChild(row('to next tip',{id:'line-tip'},tip.n,'可选'+(tip.est?'，'+tip.est:''),all,press(function(){goTip(tip);}),all+'。可选：换成 '+tip.n+(tip.est?'，'+tip.est:'')));
-  if(night&&sl&&x.k!==sl)L.appendChild(row('to next bed',{id:'line-bed'},'睡觉','','',press(function(){startItem(sl);}),(r?'换成':'开始')+' 睡觉'));
+  if(night&&sl&&x.k!==sl)L.appendChild(row('to next bed',{id:'line-bed'},'睡觉','','',press(function(){startPlain(sl);}),(r?'换成':'开始')+' 睡觉'));
   if(!L.firstChild)L.appendChild(row('to none',{},none,band?'睡觉手环会记，不用点':''));
   /* the way he took is drawn through, the other one dotted; with nothing going on both are open to him */
   function way(c,d){var b=c==='l'?left:!left,m=held?b?'off':R.querySelector('.on')?'on':'':r?b?'on':'off':'',s=document.createElementNS('http://www.w3.org/2000/svg','svg'),q=document.createElementNS('http://www.w3.org/2000/svg','path');s.setAttribute('class',c+' '+m);s.setAttribute('viewBox','0 0 100 34');s.setAttribute('preserveAspectRatio','none');s.setAttribute('aria-hidden','true');q.setAttribute('d',d);q.setAttribute('vector-effect','non-scaling-stroke');s.appendChild(q);return s;}
@@ -3540,6 +3589,7 @@ function endTap(){
 var tapAt=0;
 function tapEnd(x,n){
   var r=entryOf(x.id),now=Date.now(),t;if(!r||r.e!=null||!(x.t>r.s)||now-x.t>12*36e5)return;
+  if(swapAsk&&!closing){swapAsk=null;renderSheet();}                             /* 结束 on the lock screen answers it */
   if(!quiet()||sheetShown||closing){if(n<20)setTimeout(function(){tapEnd(x,n+1);},1500);return;}
   if(view!=='now'){view='now';setupSub=null;}
   /* it ended when he tapped, however long the App took to open */
@@ -3899,7 +3949,7 @@ function viewNow(now){
   if(!cu)out.push(justCard(now));
   out.push(dayStrip(a,z,now));
   if(old)out.push(el('div',{class:'pnote',id:'plan-wait',text:navigator.onLine===false?'没有网络，今天的安排还没取到':chain()&&dkey(plan.at)===dkey(now)?'今天的安排还没写好':'正在取今天的安排'}));
-  if(!lead)tileBlocks(r,tot,function(it){startItem(it.id);joinRun();}).forEach(function(n){out.push(n);});
+  if(!lead)tileBlocks(r,tot,function(it){startPlain(it.id);}).forEach(function(n){out.push(n);});
   planList(now).forEach(function(n){out.push(n);});
   return out.filter(Boolean);
 }
@@ -4595,6 +4645,7 @@ function sheetState(){
   return JSON.stringify([o.k,o.en,o.en0,o.hp,o.hp0,o.color,!!o.hidden,v]);
 }
 function dismiss(sheet){
+  if(swapAsk&&Date.now()-swapAsk.at<500)return;
   if(openState!=null&&!discardArmed&&sheetState()!==openState){
     discardArmed=true;haptic();
     var b=document.querySelector('#overlay .shead .btn.tb:not(.primary)');
@@ -4611,7 +4662,7 @@ function refreshSheet(){
 }
 function renderSheet(){
   if(holdingSlider()){slDeferred.sheet=true;return;}
-  var o=document.getElementById('overlay'),card=editing?editSheet():checkin?checkinSheet():exporting?exportSheet():syncEdit?syncSheet():itemEdit?itemSheet():snapView?snapSheet():planOpen?planSheet():swapOpen?swapSheet():filling?fillSheet():probing?probeSheet():backOpen?backSheet():askEnd?askEndSheet():null;
+  var o=document.getElementById('overlay'),card=editing?editSheet():checkin?checkinSheet():exporting?exportSheet():syncEdit?syncSheet():itemEdit?itemSheet():snapView?snapSheet():planOpen?planSheet():swapOpen?swapSheet():filling?fillSheet():probing?probeSheet():backOpen?backSheet():askEnd?askEndSheet():swapAsk&&swapLive()?askSwapSheet():null;
   if(!card){o.textContent='';sheetShown=false;return;}
   var first=!sheetShown;
   var sc=el('div',{class:'scrim'+(sheetShown?' still':''),onclick:function(ev){if(ev.target===sc)dismiss(card);}},card);
@@ -4643,7 +4694,7 @@ function closeSheet(after){
   if(closing)return;
   var sc=document.querySelector('#overlay .scrim');
   var oddDone=checkin&&checkin.odd&&!checkin.undone?checkin:null;
-  function done(){closing=false;openState=null;discardArmed=false;planOpen=null;editing=null;checkin=null;exporting=null;syncEdit=false;itemEdit=null;snapView=false;swapOpen=false;swapTidy=false;swapMore=false;filling=null;probing=null;backOpen=false;askEnd=null;confirmSnap=-1;confirmDel=false;if(oddDone)openJust(entryOf(oddDone.id),oddDone.next,oddDone.sw,true);render();if(after)after();applyUpdate();}
+  function done(){closing=false;openState=null;discardArmed=false;planOpen=null;editing=null;checkin=null;exporting=null;syncEdit=false;itemEdit=null;snapView=false;swapOpen=false;swapTidy=false;swapMore=false;filling=null;probing=null;backOpen=false;askEnd=null;swapAsk=null;confirmSnap=-1;confirmDel=false;if(oddDone)openJust(entryOf(oddDone.id),oddDone.next,oddDone.sw,true);render();if(after)after();applyUpdate();}
   if(!sc||reduced()){done();return;}
   closing=true;sc.classList.add('out');setTimeout(done,180);
 }
@@ -4918,7 +4969,7 @@ function backSheet(){
 }
 
 /* nothing is redrawn or reloaded under a sheet, the settings page, or a field that is being typed in or picked from */
-function quiet(){var f=document.activeElement;return !holdingSlider()&&!planOpen&&!editing&&!checkin&&!exporting&&!syncEdit&&!itemEdit&&!snapView&&!swapOpen&&!filling&&!probing&&!askEnd&&!backOpen&&!tk.open&&view!=='setup'&&!(f&&/^(INPUT|SELECT|TEXTAREA)$/.test(f.tagName));}
+function quiet(){var f=document.activeElement;return !holdingSlider()&&!planOpen&&!editing&&!checkin&&!exporting&&!syncEdit&&!itemEdit&&!snapView&&!swapOpen&&!filling&&!probing&&!askEnd&&!swapAsk&&!backOpen&&!tk.open&&view!=='setup'&&!(f&&/^(INPUT|SELECT|TEXTAREA)$/.test(f.tagName));}
 function homeScreen(){try{return navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;}catch(err){return false;}}
 /* a newer copy has been fetched: switch to it at a moment when nothing is being typed or edited */
 var updateReady=null;
