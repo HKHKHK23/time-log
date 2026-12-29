@@ -1313,7 +1313,7 @@ with sync_playwright() as p:
     ctx,pg,rl=at(11,O31(),[('course',10,None)],ask=True,pre={'tt.begun':'2'*32,'tt.begun.at':'%s|%d'%('2'*32,T(10))}); pg.locator('#hero .next',has_text='专业课 2').first.click(); go(pg,600); ok(ASK(pg)[:1]==['结束专业课 1，开始专业课 2'] and not rl.rows[1]['done'],'an order with its morning and night, two of one kind',(ASK(pg),tx(pg,'#hero'))); pg.click('#ask-end-start'); go(pg,900); ok(E(pg)==[('course',10,11),('course',11,None)] and rl.rows[1]['done'],'two records, the first ticked',(E(pg),rl.rows[1])); bye(ctx,pg,'31 order')
     # small screens, both schemes
     for sc in ('light','dark'):
-        ctx,pg,rl=at(14,W31(),FUN,size=(320,568),ask=True,scheme=sc); pick(pg,'实验室项目') if pg.locator('#line-more').count() else None
+        ctx,pg,rl=at(14,W31(),FUN,size=(320,568),ask=True,scheme=sc); pick(pg,'实验室项目'); pg.wait_for_timeout(450)
         d=pg.evaluate("()=>{const q=document.getElementById('swap-ask');if(!q)return null;const r=q.getBoundingClientRect();return [document.documentElement.scrollWidth-innerWidth,q.scrollWidth-q.clientWidth,Math.round(r.left),Math.round(innerWidth-r.right),Math.round(innerHeight-r.bottom),...[...q.querySelectorAll('button')].map(b=>[b.scrollWidth-b.clientWidth,b.offsetHeight>=44])]}")
         ok(d and d[:5]==[0,0,0,0,0] and all(x[0]<=0 and x[1] for x in d[5:]),'320 px, '+sc,d); pg.screenshot(path='shots/320-%s.png'%sc); bye(ctx,pg,'31 '+sc)
 
