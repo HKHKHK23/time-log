@@ -8,7 +8,7 @@ jobs:
   check:
     strategy:
       fail-fast: false
-      matrix: {part: ['29 30 31','24','25 26','26 old','all']}
+      matrix: {part: ['26 28','26 28 old'], n: [1,2]}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
