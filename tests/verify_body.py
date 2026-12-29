@@ -14,6 +14,8 @@ def show(g): return [(e['k'],(names(g).get(e['id']) or {}).get('n'),datetime.dat
 def off(g): g.mouse.click(195,40); go(g,400)
 def tap(g,n): g.locator('#hero .next',has_text=n).first.click(); go(g,600)
 def more(g):
+    b=g.locator('button',has_text='还在')
+    if b.count(): b.first.click(); go(g,900)
     q=next((q for q in ('#line-more','#line-mid') if g.locator(q).count()),None)
     if not q: raise Exception('no list button; page: '+tx(g,'.app')[:400])
     g.click(q); go(g,300)
@@ -73,7 +75,7 @@ if PART=='fixed':
     P_('fun->appt-like 取快递 via list',W,fun,lambda g:pick(g,'取快递'),10.5)
     P_('kind 专业课 -> row BIO',W,NIGHT+[('course',9,None)],lambda g:tap(g,'专业课：BIO'),10.5)
     P_('kind 专业课 (named by tap) -> row BIO',W,NIGHT+[('course',9,None)],lambda g:tap(g,'专业课：BIO'),10.5,pre={'tt.didname':json.dumps({'x2':{'n':'专业课','t':T(9)}})})
-    P_('kind 运动 -> row 散步',lambda:[seq(3,'散步',9.5,'可丢','约 20 分钟。'),seq(5,'专业课：FOG',15.5)],NIGHT+[('gym',9,None)],lambda g:tap(g,'散步'),10.5)
+    P_('kind 运动 -> row 散步',lambda:[seq(3,'散步',14.5,'可丢','约 20 分钟。'),seq(5,'专业课：FOG',15.5)],NIGHT+[('gym',12.5,None)],lambda g:(print('   page',tx(g,'.app')[:300]),tap(g,'散步')),13.5)
     P_('kind 支线探索 -> 求职：登录',W,NIGHT+[('side',9,None)],lambda g:pick(g,'求职：登录'),10.5)
     P_('row BIO -> row FOG',W,NIGHT+[('course',9,None)],lambda g:pick(g,'专业课：FOG'),10.5,tick=1,pre=BEG(1,9,'专业课：BIO','x2'))
     P_('row BIO -> kind 专业课',W,NIGHT+[('course',9,None)],lambda g:pick(g,'专业课'),10.5,tick=1,pre=BEG(1,9,'专业课：BIO','x2'))
