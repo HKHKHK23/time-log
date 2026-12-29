@@ -8,7 +8,7 @@ jobs:
   check:
     strategy:
       fail-fast: false
-      matrix: {part: ['29 30 31','24','25 26','27 28','all']}
+      matrix: {part: ['29 30 31','24','25 26','26 old','all']}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -19,6 +19,7 @@ jobs:
       - run: |
           python -m http.server 8765 --bind 127.0.0.1 >/dev/null 2>&1 &
           sleep 1
+          case '${{ matrix.part }}' in *old) git fetch -q --depth 1 origin main; git show FETCH_HEAD:index.html > index.html;; esac
           if [ '${{ matrix.part }}' != all ]; then python tests/slice.py ${{ matrix.part }}; timeout -s INT 240 python -u -X faulthandler tests/_part.py; else python tests/check.py; fi
       - if: always() && matrix.part == '29 30 31'
         run: pip install -q pillow && python tests/shots.py

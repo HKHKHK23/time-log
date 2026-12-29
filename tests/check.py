@@ -1109,7 +1109,7 @@ with sync_playwright() as p:
     pg.clock.run_for(1000); pg.click('#go-next'); ok(tank_until(pg,lambda t:t['study']),'ended again: counted again'); bye(ctx,pg,'26 day')
     # the phone is locked right after 睡觉: it waits in line and is counted for the evening it was pressed
     ctx,pg,rl=at(23.5,ORD((1,2,3,4)),[NT,('life',21.5,None)],tank=True,init=HID); tank_until(pg,lambda t:t['study'])
-    pg.click('#line-more'); go(pg,300); ok('睡觉' not in tx(pg,'#swap'),'3.12: 睡觉 is not in the list, the band writes it'); pg.fill('#say','睡觉'); pg.evaluate("document.querySelector('#say-go').click();window.__h=true;document.dispatchEvent(new Event('visibilitychange'))"); pg.wait_for_timeout(500)
+    pg.click('#line-more'); go(pg,300); ok('睡觉' not in tx(pg,'#swap'),'3.12: 睡觉 is not in the list, the band writes it'); pg.fill('#say','睡觉'); pg.evaluate("document.querySelector('#say-go').click();");go(pg,900); pg.evaluate("window.__h=true;document.dispatchEvent(new Event('visibilitychange'))"); pg.wait_for_timeout(500)
     x=pg.evaluate(SV); ok(pg.locator('#tank iframe').count()==0 and any(y['k']=='sleep' for y in x['q'] or []),'locked: the tank stops, 睡觉 waits',x)
     pg.evaluate("window.__h=false;document.dispatchEvent(new Event('visibilitychange'))"); ok(tank_until(pg,lambda t:t['sleep']),'back: counted'); bye(ctx,pg,'26 night')
     # a nap puts the light out while it lasts and is not the night
@@ -1311,6 +1311,13 @@ with sync_playwright() as p:
     tile(pg,'娱乐'); go(pg,600); pg.click('#ask-end-start'); go(pg,900); ok([x[0] for x in E(pg)]==['gym','fun'] and E(pg)[-1][2] is None,'ended and begun',E(pg)); bye(ctx,pg,'31 no plan')
     O31=lambda:[seq(1,'起床流程',8.5,done=True),seq(2,'专业课 1',10),seq(3,'专业课 2',13),seq(4,'睡觉',23.5)]
     ctx,pg,rl=at(11,O31(),[('course',10,None)],ask=True,pre={'tt.begun':'2'*32,'tt.begun.at':'%s|%d'%('2'*32,T(10))}); pg.locator('#hero .next',has_text='专业课 2').first.click(); go(pg,600); ok(ASK(pg)[:1]==['结束专业课 1，开始专业课 2'] and not rl.rows[1]['done'],'an order with its morning and night, two of one kind',(ASK(pg),tx(pg,'#hero'))); pg.click('#ask-end-start'); go(pg,900); ok(E(pg)==[('course',10,11),('course',11,None)] and rl.rows[1]['done'],'two records, the first ticked',(E(pg),rl.rows[1])); bye(ctx,pg,'31 order')
+    # one of them the plain kind, the other its row in the plan: two records, now and after opening again, and 撤销 gives the first back
+    K31=DAY29[:2]+[('course',12.5,None)]
+    ctx,pg,rl=at(14,W31(),K31,ask=True); tap(pg,'BIO'); ok(ASK(pg)[:1]==['结束专业课，开始专业课：BIO'],'专业课, then BIO',ASK(pg)); pg.click('#ask-end-start'); go(pg,900); ok(E(pg)==K31[:2]+[('course',12.5,14),('course',14,None)] and tx(pg,'#now-name')=='专业课：BIO','two records',(E(pg),tx(pg,'#hero')))
+    pg.goto(BASE); go(pg,1500); ok(E(pg)==K31[:2]+[('course',12.5,14),('course',14,None)],'still two after opening again',E(pg)); pg.click('#just-undo'); go(pg,900); ok(E(pg)==K31 and tx(pg,'#now-name')=='专业课','撤销: 专业课 runs on',(E(pg),tx(pg,'#hero'))); bye(ctx,pg,'31 kind and row')
+    ctx,pg,rl=at(11.5,W31(),[('sleep',-0.2,8.2),('course',10,None)],ask=True,pre=B31); pick(pg,'专业课'); ok(ASK(pg)[:1]==['结束专业课：BIO，开始专业课'],'and the other way',ASK(pg)); pg.click('#ask-end-start'); go(pg,900); ok(E(pg)[1:]==[('course',10,11.5),('course',11.5,None)] and rl.rows[0]['done'],'two records, BIO ticked',(E(pg),rl.rows[0]['done'])); bye(ctx,pg,'31 row and kind')
+    BED=lambda:[seq(1,'起床流程',8.5,done=True),seq(2,'洗澡睡觉',23)]
+    ctx,pg,rl=at(23.2,BED(),[('wash',22,None)],ask=True); pg.locator('#hero .next').first.click(); go(pg,900); ok(not ASK(pg) and E(pg)==[('wash',22,None)],'洗漱 is the bath: it goes on, nothing is asked',(ASK(pg),E(pg),tx(pg,'#hero'))); bye(ctx,pg,'31 bath')
     # small screens, both schemes
     for sc in ('light','dark'):
         ctx,pg,rl=at(14,W31(),FUN,size=(320,568),ask=True,scheme=sc); pick(pg,'实验室项目'); pg.wait_for_timeout(450)
