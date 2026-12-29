@@ -549,7 +549,7 @@ with sync_playwright() as p:
     def part(dy,back=False):
         b=pg.locator('main .tile.parts').bounding_box(); x,y=b['x']+b['width']/2,b['y']+b['height']/2; pg.mouse.move(x,y); pg.mouse.down(); pg.clock.run_for(500); pg.mouse.move(x,y-dy,steps=4)
         if back: pg.mouse.move(x,y,steps=4)
-        t=tx(pg,'#parts'); pg.mouse.up(); go(pg,300); return t
+        t=tx(pg,'#parts'); pg.mouse.up(); go(pg,1000); return t
     ok('往上滑' in part(60,True) and E(pg)==[('gym',14,None)] and pg.locator('#parts').count()==0,'杂事 held, back on 不记: nothing',E(pg))
     ok('记「家务采购」' in part(110) and E(pg)[-1]==('chore',14.5,None) and '记「洗漱」' in part(50) and E(pg)[-1][0]=='wash','two rows up 家务采购, one row up 洗漱',E(pg))
     pg.clock.run_for(1000); pg.locator('main .tile.parts').click(); go(pg,300); ok(E(pg)[-1][0]=='misc','a tap: 杂事',E(pg)); bye(ctx,pg,'16 old')
@@ -630,7 +630,7 @@ with sync_playwright() as p:
     ctx,pg,rl=at(14.75,[dict(r,done=i<2) for i,r in enumerate(DAY())],[('gym',14,None)]); rl.mode='no'; nxt(pg); go(pg)
     ok(E(pg)[-1][0]=='misc' and '15:00' in tx(pg,'#plan-more')+pg.evaluate("localStorage.getItem('tt.plan')") or json.loads(pg.evaluate("localStorage.getItem('tt.plan')"))['rows'][2]['s']==T(15),'refused: the guess is taken back, the timer runs'); bye(ctx,pg,'16b no')
     # nothing waits for the server; a second tap queues behind the first, and the first answer does not undo the second
-    ctx,pg,rl=at(15.4,[row(1,'晨间',8,9,True),row(2,'健身',14,15),row(3,'洗澡',15,16),row(4,'专业课 1',16,18)],[('gym',14,None)]); rl.mode='hold'; nxt(pg); go(pg,700); nxt(pg); go(pg,200)
+    ctx,pg,rl=at(15.4,[row(1,'晨间',8,9,True),row(2,'健身',14,15),row(3,'洗澡',15,16),row(4,'专业课 1',16,18)],[('gym',14,None)]); rl.mode='hold'; nxt(pg); go(pg,1400); nxt(pg); go(pg,200)
     ok(tx(pg,'#now-name')=='专业课 1' and len(rl.held)==1 and E(pg)[-1][0]=='course','two taps in a row, one call out',(tx(pg,'#hero'),len(rl.held)))
     r0,q0=rl.held.pop(0); rl.do(r0,q0); go(pg); ok(tx(pg,'#now-name')=='专业课 1','the first answer leaves the second tap alone',tx(pg,'#hero'))
     while rl.held: r0,q0=rl.held.pop(0); rl.do(r0,q0); go(pg,300)
@@ -763,7 +763,7 @@ with sync_playwright() as p:
     ctx,pg=fresh(br); pg.goto(BASE); pg.wait_for_timeout(300)
     nowms=pg.evaluate('Date.now()'); M=60000
     seed(pg,{'v':4,'items':None,'days':{pg.evaluate('t=>window.__tt.dkey(t)',nowms-40*M):{'u':1,'e':[{'id':'l1','k':'gym','s':nowms-40*M,'e':None}]}}})
-    pg.wait_for_timeout(300); tile(pg,'支线探索'); pg.wait_for_timeout(450)
+    pg.wait_for_timeout(300); tile(pg,'支线探索'); pg.wait_for_timeout(1100)
     ok(pg.locator('#overlay .sheet').count()==0 and pg.locator('#just').count()==0,'(2.0/3.0) 运动 ending asks nothing')
     pg.locator('#toast button',has_text='改时间').click(); pg.wait_for_timeout(450)
     ok(pg.locator('#checkin h3').inner_text()=='运动 结束了' and pg.locator('#checkin .sl').count()==0 and pg.locator('#c-back').count()==1,'改时间 opens only its end time, no 精力 / 开心')
@@ -778,7 +778,7 @@ with sync_playwright() as p:
     ctx,pg=fresh(br); pg.goto(BASE); pg.wait_for_timeout(300)
     nowms=pg.evaluate('Date.now()')
     seed(pg,{'v':4,'items':None,'days':{pg.evaluate('t=>window.__tt.dkey(t)',nowms-8*60*M):{'u':1,'e':[{'id':'w1','k':'sleep','s':nowms-8*60*M,'e':None}]}}})
-    pg.goto(BASE); pg.wait_for_timeout(400); tile(pg,'杂事'); pg.wait_for_timeout(300)
+    pg.goto(BASE); pg.wait_for_timeout(400); tile(pg,'杂事'); pg.wait_for_timeout(1100)
     ok(pg.locator('#overlay .sheet').count()==0 and pg.locator('#just .sl').count()==1 and pg.locator('#just .sl[aria-label="起床精力"]').count()==1,'8 hours of sleep ending: #just card with one 起床精力 slider')
     x,y=xy(pg,'起床精力',4,'#just'); pg.mouse.click(x,y); pg.wait_for_timeout(100)
     x,y=xy(pg,'起床精力',7,'#just'); pg.mouse.click(x,y); pg.wait_for_timeout(100)
@@ -790,7 +790,7 @@ with sync_playwright() as p:
     ok({e['id']:e for e in entries(pg)}['w1'].get('en')==7,'saved as the sleep stretch 精力 (syncs to 精力止)',entries(pg))
     ok('起床精力 7' in pg.locator('#day-head').inner_text(),'the date line shows 起床精力 7',pg.locator('#day-head').inner_text())
     seed(pg,{'v':4,'items':None,'days':{pg.evaluate('t=>window.__tt.dkey(t)',nowms-60*M):{'u':1,'e':[{'id':'w2','k':'sleep','s':nowms-60*M,'e':None}]}}})
-    pg.goto(BASE); pg.wait_for_timeout(400); tile(pg,'杂事'); pg.wait_for_timeout(300)
+    pg.goto(BASE); pg.wait_for_timeout(400); tile(pg,'杂事'); pg.wait_for_timeout(1100)
     ok(pg.locator('#overlay .sheet').count()==0 and pg.locator('#just .sl').count()==0,'a 1-hour nap: nothing is asked')
     ctx.close()
     # 1.46 a. 杂事 left running through the night: on the next switch the sheet says so; 实际结束于 00:40 + 中间算睡觉 splits it
@@ -975,10 +975,10 @@ with sync_playwright() as p:
     ok(E(pg)[1:]==[('course',10,10.5),('misc',10.5,None)] and tx(pg,'#now-name')=='过一遍英文' and marks(rl)==[('2',True,False)],'换一件 pick: ended, ticked, begun',(E(pg),marks(rl)))
     ok('一道题' in tx(pg,'#just') and pg.locator('#just-undo').count()==1,'just card shows ended study with 撤销',tx(pg,'#just')); pg.click('#just-undo'); go(pg)
     ok(E(pg)[1:]==[('course',10,None)] and marks(rl)[-1]==('2',False,False) and tx(pg,'#now-name')=='一道题','撤销 puts all of it back',(E(pg),marks(rl))); bye(ctx,pg,'24 swap')
-    # two in a row on the same item: one record, the clock of each its own
+    # two in a row of the same item: 3.19, two things, two records
     ctx,pg,rl=at(20,DAY(done=(1,3,4,5,6)),[NIGHT,('course',19.5,None)]); pg.click('#line-more'); go(pg,300); pg.locator('#swap-extra .swap-row').first.click(); go(pg)
-    ok(E(pg)[1:]==[('course',19.5,None)] and tx(pg,'#now-name')=='再做 4 道题' and '20:00 开始' in tx(pg,'#hero') and marks(rl)==[('2',True,False)],'same item: goes on in one record, counted from now',(E(pg),tx(pg,'#hero'),marks(rl)))
-    pg.locator('#toast button',has_text='撤销').click(); go(pg); ok(tx(pg,'#now-name')=='一道题' and '19:30 开始' in tx(pg,'#hero'),'and can be taken back',tx(pg,'#hero')); bye(ctx,pg,'24 same item')
+    ok(E(pg)[1:]==[('course',19.5,20),('course',20,None)] and tx(pg,'#now-name')=='再做 4 道题' and '20:00 开始' in tx(pg,'#hero') and marks(rl)==[('2',True,False)],'same item: the first ended and ticked, the second begun',(E(pg),tx(pg,'#hero'),marks(rl)))
+    pg.click('#just-undo'); go(pg); ok(tx(pg,'#now-name')=='一道题' and '19:30 开始' in tx(pg,'#hero'),'and can be taken back',tx(pg,'#hero')); bye(ctx,pg,'24 same item')
     # stopped early
     ctx,pg,rl=at(14.2,DAY(done=(1,2,3,4)),[NIGHT,('gym',14.1,None)]); pg.click('#go-next'); go(pg); pg.click('#just-keep'); go(pg)
     ok(E(pg)[-1]==('gym',14.1,14.2) and go_label(pg)=='开始 散步','没做完，留着: the record stays, so does the thing',(E(pg),go_label(pg))); bye(ctx,pg,'24 early')

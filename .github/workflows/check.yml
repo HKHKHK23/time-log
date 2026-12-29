@@ -8,7 +8,7 @@ jobs:
   check:
     strategy:
       fail-fast: false
-      matrix: {part: [new, all]}
+      matrix: {part: ['29 30 31','24','25 26','27 28','all']}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -19,7 +19,7 @@ jobs:
       - run: |
           python -m http.server 8765 --bind 127.0.0.1 >/dev/null 2>&1 &
           sleep 1
-          if [ ${{ matrix.part }} = new ]; then python tests/slice.py 29 30 31; TZ=Europe/London python tests/_part.py; else python tests/check.py; fi
+          if [ '${{ matrix.part }}' != all ]; then python tests/slice.py ${{ matrix.part }}; TZ=Europe/London python tests/_part.py; else python tests/check.py; fi
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: 'shots-${{ matrix.part }}', path: shots, if-no-files-found: ignore}
