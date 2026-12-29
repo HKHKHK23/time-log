@@ -1109,7 +1109,7 @@ with sync_playwright() as p:
     pg.clock.run_for(1000); pg.click('#go-next'); ok(tank_until(pg,lambda t:t['study']),'ended again: counted again'); bye(ctx,pg,'26 day')
     # the phone is locked right after 睡觉: it waits in line and is counted for the evening it was pressed
     ctx,pg,rl=at(23.5,ORD((1,2,3,4)),[NT,('life',21.5,None)],tank=True,init=HID); tank_until(pg,lambda t:t['study'])
-    pg.click('#line-more'); go(pg,300); ok('睡觉' not in tx(pg,'#swap'),'3.12: 睡觉 is not in the list, the band writes it'); pg.fill('#say','睡觉'); pg.evaluate("document.querySelector('#say-go').click();");go(pg,900); pg.evaluate("window.__h=true;document.dispatchEvent(new Event('visibilitychange'))"); pg.wait_for_timeout(500)
+    pg.click('#line-more'); go(pg,300); ok('睡觉' not in tx(pg,'#swap'),'3.12: 睡觉 is not in the list, the band writes it'); pg.fill('#say','睡觉'); pg.evaluate("document.querySelector('#say-go').click()"); pg.clock.run_for(720); pg.evaluate("window.__h=true;document.dispatchEvent(new Event('visibilitychange'))"); pg.clock.run_for(300); pg.wait_for_timeout(500)
     x=pg.evaluate(SV); ok(pg.locator('#tank iframe').count()==0 and any(y['k']=='sleep' for y in x['q'] or []),'locked: the tank stops, 睡觉 waits',x)
     pg.evaluate("window.__h=false;document.dispatchEvent(new Event('visibilitychange'))"); ok(tank_until(pg,lambda t:t['sleep']),'back: counted'); bye(ctx,pg,'26 night')
     # a nap puts the light out while it lasts and is not the night
