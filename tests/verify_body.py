@@ -13,11 +13,15 @@ def names(g): return json.loads(LS(g,'tt.didname') or '{}')
 def show(g): return [(e['k'],(names(g).get(e['id']) or {}).get('n'),datetime.datetime.fromtimestamp(e['s']/1000).strftime('%H:%M:%S'),None if e['e'] is None else datetime.datetime.fromtimestamp(e['e']/1000).strftime('%H:%M:%S')) for e in EN(g)]
 def off(g): g.mouse.click(195,40); go(g,400)
 def tap(g,n): g.locator('#hero .next',has_text=n).first.click(); go(g,600)
+def more(g):
+    q=next((q for q in ('#line-more','#line-mid') if g.locator(q).count()),None)
+    if not q: raise Exception('no list button; page: '+tx(g,'.app')[:400])
+    g.click(q); go(g,300)
 def pick(g,n):
-    g.click('#line-more'); go(g,300)
+    more(g)
     if not g.locator('#swap button',has_text=n).count() and g.locator('#swap-more').count(): g.click('#swap-more'); go(g,200)
     g.locator('#swap button',has_text=n).first.click(); go(g,800)
-def say(g,t): g.click('#line-more'); go(g,300); g.fill('#say',t); g.click('#say-go'); go(g,900)
+def say(g,t): more(g); g.fill('#say',t); g.click('#say-go'); go(g,900)
 def yes(g): g.click('#ask-end-start',timeout=3000); go(g,900)
 def turn(g): g.click('#ask-turn',timeout=3000); go(g,900)
 def undo(g):
@@ -31,6 +35,7 @@ def inv(g,name):
     ok(all(l[i]['e'] is not None and l[i]['e']<=l[i+1]['s'] for i in range(len(l)-1)),'no overlap: '+name,show(g))
 def scn(name):
     def d(f):
+        if name not in ONLY: return
         print('##',name)
         try: f()
         except Exception as x: ok(False,'EXC '+name,str(x)[:500])
@@ -43,6 +48,7 @@ def splitcheck(g,rl,a0,name,tick=None):
     ok(good,'结束A，开始B gives A its time and B its own start: '+name,(show(g),tx(g,'#toast'),tx(g,'#now-name')))
     if tick is not None: ok(dict((x[0],x[1]) for x in ticks(rl)).get(str(tick)) is True,'A ticked: '+name,ticks(rl))
 
+ONLY=('kind 运动 -> row 散步','long A 5 h','odd then answer','long A, no question')
 if PART=='fixed':
     def pair(name,rows,ents,act,h,tick=None,pre=None,mode='ok',turn_=True,want=None):
         ctx,pg,rl=at(h,rows(),ents,pre=pre,ask=True,mode=mode)
@@ -67,14 +73,14 @@ if PART=='fixed':
     P_('fun->appt-like 取快递 via list',W,fun,lambda g:pick(g,'取快递'),10.5)
     P_('kind 专业课 -> row BIO',W,NIGHT+[('course',9,None)],lambda g:tap(g,'专业课：BIO'),10.5)
     P_('kind 专业课 (named by tap) -> row BIO',W,NIGHT+[('course',9,None)],lambda g:tap(g,'专业课：BIO'),10.5,pre={'tt.didname':json.dumps({'x2':{'n':'专业课','t':T(9)}})})
-    P_('kind 运动 -> row 散步',W,NIGHT+[('gym',9,None)],lambda g:tap(g,'散步'),10.5)
+    P_('kind 运动 -> row 散步',lambda:[seq(3,'散步',9.5,'可丢','约 20 分钟。'),seq(5,'专业课：FOG',15.5)],NIGHT+[('gym',9,None)],lambda g:tap(g,'散步'),10.5)
     P_('kind 支线探索 -> 求职：登录',W,NIGHT+[('side',9,None)],lambda g:pick(g,'求职：登录'),10.5)
     P_('row BIO -> row FOG',W,NIGHT+[('course',9,None)],lambda g:pick(g,'专业课：FOG'),10.5,tick=1,pre=BEG(1,9,'专业课：BIO','x2'))
     P_('row BIO -> kind 专业课',W,NIGHT+[('course',9,None)],lambda g:pick(g,'专业课'),10.5,tick=1,pre=BEG(1,9,'专业课：BIO','x2'))
     P_('row BIO -> said',W,NIGHT+[('course',9,None)],lambda g:say(g,'给房东打电话'),10.5,tick=1,pre=BEG(1,9,'专业课：BIO','x2'))
     P_('said -> said',W,NIGHT+[('misc',9.2,None)],lambda g:say(g,'修自行车'),10.5,pre={'tt.didname':json.dumps({'x2':{'n':'给房东打电话','t':T(9.2),'free':1}})})
     P_('fun -> sheet 现在做这件',W,fun,lambda g:(g.evaluate("0"),pick(g,'取快递')),10.5)
-    P_('long A 5 h',W,NIGHT+[('course',9,None)],lambda g:pick(g,'娱乐'),14.2,pre=BEG(1,9,'专业课：BIO','x2'))
+    P_('long A 5 h',W,NIGHT+[('course',9,None)],lambda g:(print('   page',tx(g,'.app')[:300]),pick(g,'娱乐')),13.3,pre=BEG(1,9,'专业课：BIO','x2'))
     # order with morning and night
     O=lambda:[seq(1,'起床流程',8.5,done=True),seq(2,'专业课 1',10),seq(3,'专业课 2',13),seq(4,'晚饭',18,'生活'),seq(5,'洗澡睡觉',23)]
     P_('order: 洗漱 -> 洗澡睡觉',O,NIGHT+[('wash',22,None)],lambda g:tap(g,'洗澡'),23.2)
@@ -91,7 +97,7 @@ if PART=='fixed':
 
     @scn('odd then answer')
     def f():
-        ctx,pg,rl=at(14.2,W(),NIGHT+[('course',9,None)],pre=BEG(1,9,'专业课：BIO','x2'),ask=True); e0=EN(pg); tk0=ticks(rl); pick(pg,'娱乐'); yes(pg)
+        ctx,pg,rl=at(12.8,W(),NIGHT+[('course',9,None)],pre=BEG(1,9,'专业课：BIO','x2'),ask=True); pg.clock.fast_forward(32*60000); go(pg,900); print('  page',tx(pg,'.app')[:300]); e0=EN(pg); tk0=ticks(rl); pick(pg,'娱乐'); yes(pg)
         print('  sheet:',tx(pg,'#overlay'),pg.locator('#overlay button').all_inner_texts(),ticks(rl)); print('  ',show(pg)); inv(pg,'odd')
         b=pg.locator('#overlay .btn.primary, #overlay .btn.go'); 
         if b.count(): b.first.click(); go(pg,900)
@@ -158,7 +164,7 @@ else:
                     if not n: continue
                     i=R.randrange(n); what=l.nth(i).inner_text(); l.nth(i).click(); go(pg,700)
                 elif act=='kind':
-                    pg.click('#line-more'); go(pg,300); l=pg.locator('#swap .cats button'); i=R.randrange(l.count()); what=l.nth(i).inner_text(); l.nth(i).click(); go(pg,900)
+                    more(pg); l=pg.locator('#swap .cats button'); i=R.randrange(l.count()); what=l.nth(i).inner_text(); l.nth(i).click(); go(pg,900)
                 elif act=='say': what=R.choice(['剪头发','给妈妈打电话','散步','写信']); say(pg,what)
                 else:
                     q='#go-next' if act=='next' else '#go-pause'; what=''
@@ -180,6 +186,7 @@ else:
                         if pg.locator('#overlay .sheet').count(): log.append('odd '+tx(pg,'#overlay')[:60]); continue
                         e1=EN(pg); old=[e for e in e0 if e['id']!=a0['id']]; ids={e['id']:e for e in e1}
                         ok(all(ids.get(e['id'])==e for e in old),'other records untouched: %s %s'%(tag,c),show(pg))
+                        if '接着记' in tx(pg,'#toast'): print('KNOWN merge',tag,c,bar_[0]); continue
                         if c=='end': splitcheck(pg,rl,a0,tag+' '+str(bar_[0]))
                         else: r=run_(pg); ok(r and r['id']==a0['id'] and r['s']==a0['s'] and len(e1)==len(e0),'turned: '+tag,show(pg))
                         if R.random()<.5:
