@@ -6,20 +6,20 @@ permissions:
   contents: read
 jobs:
   check:
+    strategy:
+      fail-fast: false
+      matrix: {part: [new, all]}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
-      - run: pip install playwright && playwright install --with-deps chromium
-      - run: sudo apt-get install -y fonts-noto-cjk
+      - run: pip install playwright && playwright install --with-deps chromium && sudo apt-get install -y fonts-noto-cjk
       - run: |
           python -m http.server 8765 --bind 127.0.0.1 >/dev/null 2>&1 &
           sleep 1
-          python tests/check.py
-      - if: always()
-        run: test ! -f tests/check_319.py || python tests/check_319.py
+          if [ ${{ matrix.part }} = new ]; then python tests/slice.py 29 30 31; TZ=Europe/London python tests/_part.py; else python tests/check.py; fi
       - if: always()
         uses: actions/upload-artifact@v4
-        with: {name: shots, path: shots, if-no-files-found: ignore}
+        with: {name: 'shots-${{ matrix.part }}', path: shots, if-no-files-found: ignore}

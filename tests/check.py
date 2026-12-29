@@ -61,11 +61,13 @@ def pick_swap(pg,name):
     pg.locator('#swap-temp button',has_text=name).first.click()
 def tile(pg,name): pg.locator('.tile',has_text=name).first.click()
 NOPROBE="try{if(!localStorage.getItem('tt.acc'))localStorage.setItem('tt.acc','{\"from\":\"9999\",\"slots\":[]}');if(!localStorage.getItem('tt.gapoff'))localStorage.setItem('tt.gapoff','1')}catch(e){}"  # 3.5 the question at random times, and 3.6 the one about empty time, would stand over the page; they have their own checks
+# 3.19: a tap on another thing asks first. Everywhere but in its own checks (31) he answers 结束 A，开始 B, as soon as the bar takes an answer
+YES="new MutationObserver(()=>{const b=document.getElementById('ask-end-start');if(b&&!b._y&&!window.__ask){b._y=1;setTimeout(()=>{const c=document.getElementById('ask-end-start');if(c)c.click();},510);}}).observe(document,{childList:true,subtree:true});"
 def fresh(br,wake=False,tank=False,**kw):
     ctx=br.new_context(viewport={'width':390,'height':844},device_scale_factor=2,locale='zh-CN',timezone_id='Europe/London',service_workers='block',**kw)
     if not wake: ctx.add_init_script("try{localStorage.setItem('tt.wakeask','off')}catch(e){}")  # 1.43 起床精力 question off except in its own test
     if not tank: ctx.add_init_script("try{localStorage.setItem('tt.tank.on','0')}catch(e){}")  # 2.3 the fish tank is off except in its own test
-    ctx.add_init_script(NOPROBE)
+    ctx.add_init_script(NOPROBE); ctx.add_init_script(YES)
     pg=ctx.new_page(); errs=[]
     pg.on('pageerror',lambda e:errs.append(str(e))); pg.on('console',lambda m: errs.append(m.text) if m.type=='error' else None)
     pg._errs=errs
@@ -521,9 +523,9 @@ with sync_playwright() as p:
                 r['start'],r['end']=I(ms(r['start'])+d),I(ms(r['end'])+d); n+=1
             s.ans(route,{'ok':True,'moved':n,'undo':True,'rows':s.rows})
     def rec(l): return [{'id':f'x{i}','k':k,'s':T(0,round(a*60)),'e':None if b is None else T(0,round(b*60))} for i,(k,a,b) in enumerate(l)]
-    def at(h,rows,ents,size=(390,844),pre=None,init=None,mode='ok',tank=False):
-        ctx=br.new_context(viewport={'width':size[0],'height':size[1]},locale='zh-CN',timezone_id='Europe/London',service_workers='block')
-        ctx.add_init_script(NOPROBE); ctx.add_init_script("try{localStorage.setItem('tt.wakeask','off')"+('' if tank else ";localStorage.setItem('tt.tank.on','0')")+"}catch(e){}"+(init or ''))
+    def at(h,rows,ents,size=(390,844),pre=None,init=None,mode='ok',tank=False,ask=False,scheme=None):
+        ctx=br.new_context(viewport={'width':size[0],'height':size[1]},locale='zh-CN',timezone_id='Europe/London',service_workers='block',color_scheme=scheme)
+        ctx.add_init_script('window.__ask=1' if ask else YES); ctx.add_init_script(NOPROBE); ctx.add_init_script("try{localStorage.setItem('tt.wakeask','off')"+('' if tank else ";localStorage.setItem('tt.tank.on','0')")+"}catch(e){}"+(init or ''))
         pg=ctx.new_page(); pg._errs=[]; pg.on('pageerror',lambda e:pg._errs.append(str(e)))
         pg.clock.install(time=T(0,round(h*60))/1000); rl=Relay(rows); rl.mode=mode; pg.route('https://relay.test/**',rl)
         pg.goto(BASE)
@@ -1243,7 +1245,7 @@ with sync_playwright() as p:
     TAP=lambda g,i,t: g.evaluate("([i,t])=>caches.open('tt-knock').then(c=>c.put('tap',new Response(JSON.stringify({id:i,t:t}))))",[i,t])
     DAY29=[('sleep',-0.2,8.2),('misc',8.2,12.5),('life',12.5,None)]
     ctx,pg,rl=at(13,PLAN29(),DAY29); ok(LATER(pg)==['专业课 1','散步','晚饭'] and '酶动力学' in tx(pg,'#hero'),'lunch runs: the task with what it is about, then the rest in order, without the lunch',(LATER(pg),tx(pg,'#hero')))
-    ok(pg.locator('#hero button').filter(has_text='结束').count()==1,'what runs keeps its own button'); pg.locator('#later .lt').nth(1).click(); go(pg,900); ok(E(pg)==DAY29[:2]+[('gym',12.5,None)],'3.17: a tap on a row turns the running record into it, same beginning',E(pg)); pg.click('#turn-split'); go(pg,900); ok(E(pg)==DAY29[:2]+[('life',12.5,13),('gym',13,None)],'or it began at the tap, and lunch keeps its time',E(pg)); bye(ctx,pg,'29 later')
+    ok(pg.locator('#hero button').filter(has_text='结束').count()==1,'what runs keeps its own button'); pg.locator('#later .lt').nth(1).click(); go(pg,900); ok(E(pg)==DAY29[:2]+[('life',12.5,13),('gym',13,None)],'a tap on a row, 结束午饭，开始散步: lunch keeps its time',E(pg)); bye(ctx,pg,'29 later')
     ctx,pg,rl=at(14,PLAN29(),DAY29); i=[e['id'] for e in entries(pg) if e['e'] is None][0]; TAP(pg,i,T(14)); pg.goto(BASE); go(pg,1500); pg.wait_for_timeout(300); go(pg,900)
     ok(E(pg)[-1]==('life',12.5,14),'tapped on the lock screen with the App shut: ended when it opens',E(pg)); pg.click('#just-undo'); go(pg,900); pg.goto(BASE); go(pg,1500); ok(E(pg)[-1]==('life',12.5,None),'撤销, and the tap counts once',E(pg)); bye(ctx,pg,'29 tap')
     ctx,pg,rl=at(14,PLAN29(),DAY29); TAP(pg,'nobody',T(14)); pg.goto(BASE); go(pg,1500); ok(E(pg)[-1][2] is None,'a tap about something else ends nothing',E(pg)); bye(ctx,pg,'29 other')
@@ -1256,7 +1258,7 @@ with sync_playwright() as p:
     pg.click('#line-more'); go(pg,300); ok(pg.locator('#swap .btn.tb').first.inner_text()=='取消','the list can be left',tx(pg,'#swap')); pg.locator('#swap .btn.tb').first.click(); go(pg,300); ok(pg.locator('#overlay .sheet').count()==0 and tx(pg,'#now-name') in ('午饭','做饭吃饭'),'and nothing has changed',tx(pg,'#hero'))
     pg.click('#go-pause'); go(pg,300); pg.click('#pause-undo'); go(pg,300); ok(pg.locator('#clock').count()==1 and tx(pg,'#now-name') in ('午饭','做饭吃饭'),'a slip on 暂停: taken back',tx(pg,'#hero'))
     pg.locator('#later .lt',has_text='散步').click(); go(pg); ok(tx(pg,'#later #now-name')=='散步','he need not follow the order',tx(pg,'#hero'))
-    pg.click('#line-more'); go(pg,300); pg.locator('#swap-temp button',has_text='娱乐').click(); go(pg); ok(tx(pg,'#other #now-name')=='娱乐' and WHITE(pg)==1 and '散步' in LATER(pg),'nor the plan: it runs on the right, the plan stays',tx(pg,'#hero')); ok(len(E(pg))==3 and E(pg)[-1]==('fun',12.5,None),'still one record',E(pg)); pg.click('#turn-undo'); go(pg); pg.click('#turn-undo'); go(pg); ok(E(pg)[-1]==('life',12.5,None),'and back, step by step',E(pg)); bye(ctx,pg,'30 two lines')
+    pg.click('#line-more'); go(pg,300); pg.locator('#swap-temp button',has_text='娱乐').click(); go(pg); ok(tx(pg,'#other #now-name')=='娱乐' and WHITE(pg)==1 and '散步' in LATER(pg),'nor the plan: it runs on the right, the plan stays',tx(pg,'#hero')); ok(E(pg)[2:]==[('life',12.5,13),('fun',13,None)],'less than a minute of 散步: it is turned into it, not asked about',E(pg)); pg.click('#turn-undo'); go(pg); ok(E(pg)[-1]==('gym',13,None),'and back',E(pg)); bye(ctx,pg,'30 two lines')
     # two taps on a level make both ends that level; an old answer does not bring back what was just ended
     ctx,pg,rl=at(10.5,PLAN29(),[('sleep',-0.2,8.2),('course',10,None)],pre={'tt.begun':'1'*32,'tt.begun.at':'%s|%d'%('1'*32,T(10))}); pg.click('#go-next'); go(pg,900)
     n=[r for r in rl.rows if r['name']=='专业课 1'][0]; ok(n['done'],'he ended it: ticked',rl.rows); ok('接着做' not in tx(pg,'#hero') and LATER(pg)[0]=='午饭','and it is not offered again',tx(pg,'#hero'))
@@ -1265,6 +1267,53 @@ with sync_playwright() as p:
     TWO(pg,'开心',10); ok(rv(pg,'开心','#just')=='10','nothing chosen, two taps on 10: 10',rv(pg,'开心','#just')); pg.clock.run_for(1000)
     TWO(pg,'开心',4,900); ok(rv(pg,'开心','#just')=='10→4','two slow taps: two single taps',rv(pg,'开心','#just')); pg.clock.run_for(1000)
     pg.mouse.click(*xy(pg,'开心',7,'#just')); drag(pg,'开心',7,5,'#just'); ok(rv(pg,'开心','#just')=='10→5','a tap, then a pull from there: a pull',rv(pg,'开心','#just')); bye(ctx,pg,'30 taps')
+
+    # ---------- 31 (3.19) a tap on another thing changes nothing: a bar asks whether the first is over, or was never it ----------
+    ASK=lambda g: g.locator('#swap-ask button').all_inner_texts()
+    W31=lambda:[seq(1,'专业课：BIO',10,plan='约 1 小时。4 题'),seq(2,'午饭',12.75,'生活','约 1 小时。'),seq(3,'散步',14.5,'可丢','约 20 分钟。'),seq(5,'专业课：FOG',15,plan='约 1 小时。')]
+    FUN=DAY29[:2]+[('fun',12.5,None)]; CUT=lambda b,at=14: FUN[:2]+[('fun',12.5,at),(b,at,None)]
+    off=lambda g:(g.mouse.click(195,60),go(g,400))
+    tap=lambda g,n:(g.locator('#later .lt,#later .next',has_text=n).first.click(),go(g,600))
+    pick=lambda g,n:(g.click('#line-more'),go(g,300),g.locator('#swap-temp button',has_text=n).first.click(),go(g,800))
+    os.makedirs('shots',exist_ok=True)
+    ctx,pg,rl=at(14,W31(),FUN,ask=True); was=raw(pg)['days']; c0=tx(pg,'#clock'); tk0=[dict(r) for r in rl.rows]
+    tap(pg,'BIO'); ok(ASK(pg)==['结束娱乐，开始专业课：BIO','前面记错了，整段改成专业课：BIO'],'the bar names both',ASK(pg)); ok(E(pg)==FUN and tx(pg,'#now-name')=='娱乐','and nothing has changed',E(pg)); pg.screenshot(path='shots/390.png')
+    pg.clock.run_for(65000); ok(tx(pg,'#clock')!=c0 and ASK(pg),'the clock goes on behind it',(c0,tx(pg,'#clock')))
+    off(pg); ok(pg.locator('#overlay .sheet').count()==0 and raw(pg)['days']==was and rl.rows==tk0 and tx(pg,'#now-name')=='娱乐' and pg.locator('#turn-undo').count()==0,'a tap beside it: away, not a second lost',E(pg))
+    pg.goto(BASE); go(pg,1500); ok(raw(pg)['days']==was,'nor after opening again'); tap(pg,'BIO'); pg.goto(BASE); go(pg,1500); ok(E(pg)==FUN and not ASK(pg),'opened again with the bar up: it runs on',E(pg))
+    pg.locator('#later .lt,#later .next',has_text='BIO').first.click(); pg.wait_for_timeout(60); pg.click('#ask-end-start'); pg.mouse.click(195,60); go(pg,300); ok(E(pg)==FUN and len(ASK(pg))==2,'the second half of a double tap neither answers nor shuts it',E(pg)); go(pg,600)
+    n0=14+1/60; pg.click('#ask-end-start'); go(pg,900); e=E(pg); ok(e[:2]==FUN[:2] and e[2][:2]==('fun',12.5) and e[2][2]==e[3][1]>=14 and e[3][0]=='course' and e[3][2] is None and len(e)==4,'结束娱乐，开始专业课: 娱乐 keeps its time, the other begins now',e)
+    ok(tx(pg,'#now-name')=='专业课：BIO','it runs under its own name',tx(pg,'#hero')); pg.screenshot(path='shots/after.png'); pg.goto(BASE); go(pg,1500); ok(E(pg)==e,'and is still so after opening again',E(pg)); bye(ctx,pg,'31 bar')
+    # 撤销 after it; the thing that ends is ticked and rated as 结束 does it
+    ctx,pg,rl=at(14,W31(),FUN,ask=True); tap(pg,'BIO'); pg.click('#ask-end-start'); go(pg,900); ok('已结束 娱乐，开始 专业课：BIO' in tx(pg,'#toast'),'what it says',tx(pg,'#toast')); pg.locator('#toast button',has_text='撤销').click(); go(pg); ok(E(pg)==FUN,'撤销: 娱乐 runs on as if nothing had been',E(pg)); bye(ctx,pg,'31 undo')
+    B31={'tt.begun':'1'*32,'tt.begun.at':'%s|%d'%('1'*32,T(10)),'tt.didname':json.dumps({'x1':{'n':'专业课：BIO','t':T(10)}})}
+    ctx,pg,rl=at(11.5,W31(),[('sleep',-0.2,8.2),('course',10,None)],ask=True,pre=B31); ok(tx(pg,'#now-name')=='专业课：BIO','BIO runs',tx(pg,'#hero')); pick(pg,'娱乐'); ok(ASK(pg)[:1]==['结束专业课：BIO，开始娱乐'],'from the list too',ASK(pg)); ok(not rl.rows[0]['done'],'not ticked yet')
+    pg.click('#ask-end-start'); go(pg,900); ok(rl.rows[0]['done'] and not rl.rows[1]['done'],'ended: ticked',rl.rows); ok(pg.locator('#just .sl').count()==2 and 'BIO' in tx(pg,'#just') and '刚结束' in tx(pg,'#just'),'and rated on the card, as after 结束',tx(pg,'#just')); pg.screenshot(path='shots/just.png')
+    pg.click('#just-undo'); go(pg,900); ok(E(pg)[-1]==('course',10,None) and len(E(pg))==2 and not rl.rows[0]['done'] and tx(pg,'#now-name')=='专业课：BIO','撤销: tick and record are both back',(E(pg),rl.rows[0]['done'])); bye(ctx,pg,'31 rated')
+    # the whole stretch was the other thing
+    ctx,pg,rl=at(14,W31(),FUN,ask=True); tap(pg,'散步'); pg.click('#ask-turn'); go(pg,900); ok(E(pg)==FUN[:2]+[('gym',12.5,None)] and tx(pg,'#now-name')=='散步','整段改成散步: one record, same beginning',E(pg)); pg.click('#turn-undo'); go(pg); ok(E(pg)==FUN and tx(pg,'#now-name')=='娱乐','撤销 there',E(pg))
+    # a sentence of his own; 杂事 held and slid; the same thing again; the row's own page
+    pg.click('#line-more'); go(pg,300); pg.fill('#say','给房东打电话问暖气什么时候修'); pg.click('#say-go'); go(pg,900); ok(ASK(pg)[:1]==['结束娱乐，开始给房东打电话问暖气什么时候修'],'his own words',ASK(pg)); pg.screenshot(path='shots/long.png'); off(pg); ok(E(pg)==FUN,'put away',E(pg))
+    pg.click('#line-more'); go(pg,300); b=pg.locator('#swap-temp .parts').first.bounding_box(); x,y=b['x']+b['width']/2,b['y']+b['height']/2; pg.mouse.move(x,y); pg.mouse.down(); pg.clock.run_for(500); up='往上' in tx(pg,'#parts'); pg.mouse.move(x,y+(-50 if up else 50),steps=4); pg.mouse.up(); go(pg,900); ok(ASK(pg)[:1]==['结束娱乐，开始洗漱'] and E(pg)==FUN,'杂事 slid to 洗漱',(ASK(pg),E(pg))); pg.click('#ask-end-start'); go(pg,900); ok(E(pg)==CUT('wash') or E(pg)[-1][0]=='wash' and E(pg)[2][0]=='fun','and begun',E(pg)); bye(ctx,pg,'31 others')
+    ctx,pg,rl=at(14,W31(),FUN,ask=True); pg.click('#line-more'); go(pg,300); pg.click('#swap-tidy'); go(pg,300); pg.screenshot(path='shots/tidy.png'); bye(ctx,pg,'31 tidy')
+    # less than a minute: as before, turned at once, with a way back. 暂停 asks nothing of the kind
+    ctx,pg,rl=at(14,W31(),DAY29[:2]+[('fun',13.995,None)],ask=True); tap(pg,'BIO'); ok(not ASK(pg) and [x[0] for x in E(pg)][-1]=='course' and len(E(pg))==3,'seconds after a wrong tap: it becomes the right one',E(pg)); bye(ctx,pg,'31 minute')
+    ctx,pg,rl=at(14,W31(),FUN,ask=True); pg.click('#go-pause'); go(pg,400); ok(tx(pg,'#sheet-title')=='中途去干什么？' and E(pg)[-1]==('fun',12.5,14),'暂停 is as it was',E(pg)); pg.locator('#swap-temp button',has_text='杂事').first.click(); go(pg,900); ok(not ASK(pg) and E(pg)[-1]==('misc',14,None),'nothing runs, nothing to ask',(ASK(pg),E(pg)))
+    pg.clock.run_for(120000); pg.click('#line-mid'); go(pg,300); pg.locator('#swap-temp button',has_text='运动').first.click(); go(pg,900); ok(ASK(pg)[:1]==['结束杂事，开始运动'],'in between, one thing to another: asked',ASK(pg)); off(pg); pg.click('#go-next'); go(pg,900); ok(not ASK(pg) and E(pg)[-1][0]=='fun' and E(pg)[-1][2] is None,'接着做 goes straight back',(ASK(pg),E(pg))); bye(ctx,pg,'31 pause')
+    # ended meanwhile: on the lock screen, or on another page
+    ctx,pg,rl=at(14,W31(),FUN,ask=True); tap(pg,'BIO'); i=[x['id'] for x in entries(pg) if x['e'] is None][0]; TAP(pg,i,T(14)); pg.evaluate("window.__h=true;document.dispatchEvent(new Event('visibilitychange'));window.__h=false;document.dispatchEvent(new Event('visibilitychange'))"); go(pg,2500); go(pg,900); ok(not ASK(pg) and E(pg)==FUN[:2]+[('fun',12.5,14)],'结束 on the lock screen answers it',(ASK(pg),E(pg))); bye(ctx,pg,'31 lock')
+    ctx,pg,rl=at(14,W31(),FUN,ask=True); tap(pg,'BIO'); q=ctx.new_page(); q.clock.install(time=T(14,1)/1000); q.route('https://relay.test/**',rl); q.goto(BASE); go(q,1500); q.click('#go-next'); go(q,900); pg.wait_for_timeout(300); go(pg,900); ok(not ASK(pg) and E(pg)[-1][2] is not None and len(E(pg))==3,'ended on another page: the bar is gone',(ASK(pg),E(pg))); bye(ctx,pg,'31 other page')
+    # the older kind of plan, the page without a plan, and 换成
+    ctx,pg,rl=at(14.6,DAY()[:1]+[row(2,'健身',14,15),row(4,'专业课 1',16,18)],[('gym',14,None)],ask=True); pg.click('#swap-next') if pg.locator('#swap-next').count() else tile(pg,'娱乐'); go(pg,900); ok(len(ASK(pg))>=1 and E(pg)==[('gym',14,None)],'a plan with end times',(ASK(pg),E(pg))); off(pg); ok(E(pg)==[('gym',14,None)],'put away'); bye(ctx,pg,'31 times')
+    ctx,pg,rl=at(14.5,DAY(),[('gym',14,None)],mode='old',ask=True); tile(pg,'娱乐'); go(pg,600); ok(ASK(pg)==['结束运动，开始娱乐','前面记错了，整段改成娱乐'] and E(pg)==[('gym',14,None)],'no plan at all',(ASK(pg),E(pg))); pg.click('#ask-turn'); go(pg,900); ok(E(pg)==[('fun',14,None)],'turned',E(pg)); pg.locator('#toast button',has_text='撤销').click(); go(pg); ok(E(pg)==[('gym',14,None)],'and back',E(pg))
+    tile(pg,'娱乐'); go(pg,600); pg.click('#ask-end-start'); go(pg,900); ok([x[0] for x in E(pg)]==['gym','fun'] and E(pg)[-1][2] is None,'ended and begun',E(pg)); bye(ctx,pg,'31 no plan')
+    O31=lambda:[seq(1,'起床流程',8.5,done=True),seq(2,'专业课 1',10),seq(3,'专业课 2',13),seq(4,'睡觉',23.5)]
+    ctx,pg,rl=at(11,O31(),[('course',10,None)],ask=True,pre={'tt.begun':'2'*32,'tt.begun.at':'%s|%d'%('2'*32,T(10))}); pg.locator('#hero .next',has_text='专业课 2').first.click(); go(pg,600); ok(ASK(pg)[:1]==['结束专业课 1，开始专业课 2'] and not rl.rows[1]['done'],'an order with its morning and night, two of one kind',(ASK(pg),tx(pg,'#hero'))); pg.click('#ask-end-start'); go(pg,900); ok(E(pg)==[('course',10,11),('course',11,None)] and rl.rows[1]['done'],'two records, the first ticked',(E(pg),rl.rows[1])); bye(ctx,pg,'31 order')
+    # small screens, both schemes
+    for sc in ('light','dark'):
+        ctx,pg,rl=at(14,W31(),FUN,size=(320,568),ask=True,scheme=sc); pick(pg,'实验室项目') if pg.locator('#line-more').count() else None
+        d=pg.evaluate("()=>{const q=document.getElementById('swap-ask');if(!q)return null;const r=q.getBoundingClientRect();return [document.documentElement.scrollWidth-innerWidth,q.scrollWidth-q.clientWidth,Math.round(r.left),Math.round(innerWidth-r.right),Math.round(innerHeight-r.bottom),...[...q.querySelectorAll('button')].map(b=>[b.scrollWidth-b.clientWidth,b.offsetHeight>=44])]}")
+        ok(d and d[:5]==[0,0,0,0,0] and all(x[0]<=0 and x[1] for x in d[5:]),'320 px, '+sc,d); pg.screenshot(path='shots/320-%s.png'%sc); bye(ctx,pg,'31 '+sc)
 
     br.close()
 print('passed',passed,'failed',len(fails)); [print(' -',f) for f in fails]
