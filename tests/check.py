@@ -1376,6 +1376,20 @@ with sync_playwright() as p:
     for sc in ('light','dark'):
         ctx,pg,rl=at(14,W32(),L32,size=(320,568),scheme=sc); tapped(pg,T(14)); d=pg.evaluate("()=>{const q=document.getElementById('tap-ask');return [document.documentElement.scrollWidth-innerWidth,q.scrollWidth-q.clientWidth,...[...q.querySelectorAll('button')].map(b=>b.getBoundingClientRect().height>=44?0:1)]}"); ok(not any(d),'320 px, '+sc,d); pg.screenshot(path='shots/tap320-%s.png'%sc); pg.click('#tap-next'); go(pg,900); ok(pg.evaluate("document.documentElement.scrollWidth-innerWidth")==0,'and the page after it'); pg.screenshot(path='shots/mat320-%s.png'%sc); bye(ctx,pg,'32 '+sc)
 
+    # ---------- 33 (3.21) the stretch that is asked about: both ends can be set, what lies next to it gives way ----------
+    E33=[('sleep',-0.2,8.2),('misc',8.2,12),('side',12,14.1)]; WH=lambda g: tx(g,'#fill .when').replace(' ','')
+    def tm(g,k,v): g.eval_on_selector('#fill-'+k,"(x,v)=>{x.value=v;x.dispatchEvent(new Event('input'));x.dispatchEvent(new Event('change'))}",v); go(g,100)
+    def kind(g,n): g.locator('#fill-items button',has_text=n).first.click(); go(g,900)
+    ctx,pg,rl=at(14.4,W32(),E33,pre={'tt.gapoff':'0'}); go(pg,1500); a=json.dumps(entries(pg)); ok(WH(pg).startswith('14:06–14:24'),'it asks by itself',WH(pg)); tm(pg,'s','13:59'); ok('支线探索会改成12:00–13:59' in WH(pg) and json.dumps(entries(pg))==a,'says what gives way, changes nothing yet',WH(pg)); pg.screenshot(path='shots/fill-times.png')
+    kind(pg,'娱乐'); ok(E(pg)[2:]==[('side',12,round((13+59/60)*60)/60),('fun',round((13+59/60)*60)/60,14.4)],'the two meet at 13:59',E(pg)); pg.locator('#toast button').click(); go(pg,400); ok(json.dumps(entries(pg))==a,'撤销 takes both back',E(pg)); bye(ctx,pg,'33 earlier')
+    ctx,pg,rl=at(14.6,W32(),E33,pre={'tt.gapoff':'0'}); go(pg,1500); tm(pg,'e','14:20'); kind(pg,'娱乐'); ok(WH(pg).startswith('14:20–14:36'),'what is left is asked about next',WH(pg)); kind(pg,'杂事'); ok([x[0] for x in E(pg)[3:]]==['fun','misc'] and E(pg)[3][2]==E(pg)[4][1],'both kept',E(pg)); bye(ctx,pg,'33 shorter')
+    ctx,pg,rl=at(21.5,W32(),[('sleep',-0.2,8)],pre={'tt.gapoff':'0'}); go(pg,1500); pg.locator('#fill').count() or pg.click('#line-gap'); go(pg,600); ok(WH(pg).startswith('08:00–21:30'),'a whole day not recorded',WH(pg))
+    tm(pg,'s','20:45'); ok(WH(pg).startswith('20:45–21:30'),'more than half a day: the hour that lies in it, not the day before',WH(pg)); tm(pg,'s','08:00'); tm(pg,'e','08:40'); ok(WH(pg).startswith('08:00–08:40') and '08:40–21:30接着问' in WH(pg),'nor the day after',WH(pg))
+    kind(pg,'做饭吃饭'); ok(E(pg)[-1]==('life',8,8+40/60) and WH(pg).startswith('08:40–21:30'),'kept, the rest asked about next',(E(pg),WH(pg))); bye(ctx,pg,'33 long')
+    ctx,pg,rl=at(14.4,W32(),E33,pre={'tt.gapoff':'0'}); go(pg,1500); a=json.dumps(entries(pg))
+    for k,v,w in (('s','11:30','会盖掉整段'),('s','14:30','开始要早于结束'),('e','14:40','不能晚于现在')): tm(pg,k,v); ok(w in WH(pg),k+' '+v+': says why not',WH(pg)); kind(pg,'娱乐'); ok(json.dumps(entries(pg))==a and pg.locator('#fill').count()==1,'and keeps nothing'); tm(pg,k,'14:06' if k=='s' else '14:24')
+    kind(pg,'娱乐'); ok(E(pg)[2:]==[('side',12,14.1),('fun',14.1,14.4)],'times left as they were: as before',E(pg)); bye(ctx,pg,'33 not')
+
     br.close()
 print('passed',passed,'failed',len(fails)); [print(' -',f) for f in fails]
 sys.exit(1 if fails else 0)
