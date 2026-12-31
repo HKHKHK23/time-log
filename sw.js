@@ -70,17 +70,20 @@ self.addEventListener('fetch', function (e) {
   e.respondWith(work.then(function (w) { return w.hit || w.fresh; }));
 });
 /* 3.5: the relay knocks, with nothing in the message. iOS wants something shown every time.
-   3.15: the page keeps what is going on under 'now': {id, n name, s start, at [when to say so]} or {gap: since when nothing is recorded} */
+   3.15: the page keeps what is going on under 'now': {id, n name, s start, at [when to say so], rest: a break with an end} or {gap: since when
+   nothing is recorded}, either with nx, the name of what comes next */
 function hm(t) { var d = new Date(t); return d.getHours() + ':' + ('0' + d.getMinutes()).slice(-2); }
 function long(ms) {
   var m = Math.max(1, Math.round(ms / 60000)), h = Math.floor(m / 60);
   return (h ? h + ' 小时' + (m % 60 ? ' ' : '') : '') + (m % 60 || !h ? m % 60 + ' 分' + (h ? '' : '钟') : '');
 }
 function words(x, now) {
+  var next = x && x.nx ? '下一件：' + x.nx + '。' : '';
   if (x && x.id && x.at && now >= x.at[0] - 120000) {
-    return {title: x.n + '做完了吗？', body: hm(x.s) + ' 开始，已经 ' + long(now - x.s) + '。做完了点一下就结束，没做完不用管', id: x.id};
+    if (x.rest) return {title: '歇到点了', body: next + '点开就能开始，也能再歇 10 分钟', id: x.id};
+    return {title: x.n + '做完了吗？', body: hm(x.s) + ' 开始，已经 ' + long(now - x.s) + '。' + next + '点开选做完没做完', id: x.id};
   }
-  if (x && x.gap && now > x.gap) return {title: '现在在做什么？', body: hm(x.gap) + ' 之后没有记录，点一下补上'};
+  if (x && x.gap && now > x.gap) return {title: '现在在做什么？', body: hm(x.gap) + ' 之后没有记录。' + next + (next ? '点开就能开始' : '点一下补上')};
   return {title: '现在在做什么？', body: '点一下就能答完'};
 }
 self.addEventListener('push', function (e) {
@@ -98,7 +101,7 @@ function wake() {
     return l;
   });
 }
-/* a tap on 做完了吗 ends it: the page finds {id, t} under 'tap', whether it was open or has to be opened */
+/* a tap on 做完了吗 opens the page, which asks (3.20): it finds {id, t} under 'tap', whether it was open or has to be opened */
 self.addEventListener('notificationclick', function (e) {
   var id = e.notification.data && e.notification.data.id;
   e.notification.close();

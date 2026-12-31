@@ -545,7 +545,9 @@ html.night.sky:has(#overlay .scrim){--strip:#000}
 .fill .guess{min-height:64px}.fill .guess small{display:block;font-weight:400;opacity:.8}
 .probe{min-height:78%}
 .askp{margin:4px 4px 18px;line-height:1.6;color:var(--mute)}
-.ask .btn.block{width:100%}#swap-ask{padding-top:20px;gap:4px}#swap-ask .btn{height:auto;overflow-wrap:anywhere;line-height:1.4}.ask .btn.bare{display:block;margin:10px auto 0}
+.ask .btn.block{width:100%}#swap-ask{padding-top:20px;gap:4px}#swap-ask .btn{height:auto;overflow-wrap:anywhere;line-height:1.4}.ask .btn.bare{display:block;margin:10px auto 0}#tap-ask .btn{height:auto;overflow-wrap:anywhere;line-height:1.4}#tap-ask .btn+.btn.bare{margin-top:4px}
+.mat{display:inline-flex;align-items:center;min-height:44px;color:var(--ink);font-weight:600;text-decoration:underline;text-decoration-color:var(--mute);text-underline-offset:4px}
+.rest{display:flex;gap:8px;margin:6px 0 4px}.rest .pill{flex:1}
 .say [hidden]{display:none}
 .say{display:flex;gap:10px;align-items:center;margin-top:12px}
 .say input{flex:1;min-width:0;min-height:48px;padding:0 14px;border-radius:14px;border:0;background:var(--fill);color:var(--ink);font:inherit}
@@ -691,7 +693,7 @@ html.night.sky:has(#overlay .scrim){--strip:#000}
 (function(){var r=document.documentElement,f=parseFloat(getComputedStyle(r).fontSize)||17;if(f>24)r.style.fontSize='24px';else if(f<15)r.style.fontSize='15px';})();
 (function(){
 'use strict';
-var APP_VERSION='3.19';
+var APP_VERSION='3.20';
 /* What makes a copy of this App someone's own: its name, the things it records, which picture goes with which. mcp/server.js writes this one line, so that
    an AI changes a setting and not the code. v is when; null is as the App comes */
 var MINE={"v":0,"name":null,"items":null,"backs":null};
@@ -943,7 +945,7 @@ function syncFromStorage(){
   if(raw===lastRaw)return false;
   if(raw==null){if(entries.length)writeLocal();return false;} /* storage emptied under an open page: put the records back */
   resetState();loadLocal();ended=null;swapOpen=false;swapTidy=false;swapMore=false;planOpen=null;editing=null;checkin=null;exporting=null;syncEdit=false;itemEdit=null;snapView=false;importData=null;confirmDel=false;loadJust();
-  if(filling){if(filling.cut)filling.late=1;else filling.was=entries.map(plain);}
+  if(filling){if(filling.cut)filling.late=1;else filling.was=entries.filter(function(e){return filling.ids.indexOf(e.id)<0;}).map(plain);}
   return true;
 }
 /* about once a day keep a copy of the records as they were when the page opened; the last two are kept */
@@ -1148,7 +1150,7 @@ function fetchPlan(){
     planMarks();
     Object.keys(plan.pending).forEach(function(id){if(!plan.rows.some(function(r){return r.id===id;}))delete plan.pending[id];});
     plan.ok=true;plan.at=Date.now();savePlan();
-    nightTidy();flushPlan();fetchWake();setTimeout(askGap,600);            /* a cold start: whether last night is missing is only known with the plan here */
+    nightTidy();flushPlan();fetchWake();knockSync();setTimeout(askGap,600);            /* a cold start: whether last night is missing is only known with the plan here */
     if(quiet()&&(view==='now'||!was))render();
   }).catch(function(){planBusy=false;});
 }
@@ -1568,12 +1570,15 @@ function catchRow(r){
 }
 /* the same, but only when he started that very thing: a likeness is good enough for how long to wait, not for a name or a tick */
 function catchOwn(r){var on=catchRow(r);return on&&begunId()===on.id?on:null;}
+/* his 还在做, on the front page or after a reminder: nothing that is worked out may end it before he said so */
+function keepSay(id){try{localStorage.setItem(KEEP_KEY,JSON.stringify({id:id,t:Date.now()}));}catch(x){}}
+function keptAt(id){try{var k=JSON.parse(localStorage.getItem(KEEP_KEY)||'null');return k&&k.id===id&&k.t||0;}catch(x){return 0;}}
 /* how long a thing may run before it is probably forgotten */
 function catchMs(r,on){return on?Math.max(2*36e5,((longMin(on)||60)+90)*6e4):r.k==='gym'?2.5*36e5:4*36e5;}
 function catchUp(now){
   var r=running();if(!r||planMode())return null;
   if(just&&just.sw&&!passed(just.sw)&&justValid(now))return null;
-  try{var k=JSON.parse(localStorage.getItem(KEEP_KEY)||'null');if(k&&k.id===r.id&&now-k.t<3*36e5)return null;}catch(x){}
+  if(now-keptAt(r.id)<3*36e5)return null;
   var d=now-sinceOf(r),g;if(isSleep(r.k))return d>=14*36e5?r:null;
   if((g=nightMissing(now))&&r.s<=g.s)return null;                                /* 3.9: he slept since, nightTidy ends it */
   var on=catchRow(r);
@@ -1642,7 +1647,7 @@ function catchHero(r,now){
     whoRow(r.k,on?(isBed(on)?'shower':slotIcon(on.name)):null,nm+'几点结束的？',day(r.s)+hm(r.s)+' 开始，到现在 '+lateText(len)),
     when,hint,track,el('div',{class:'ends','aria-hidden':'true'},el('span',{text:hm(r.s)}),el('span',{text:'现在 '+hm(now)})),
     el('div',{class:'cta'},go),
-    el('div',{class:'outs'},el('button',{class:'btn sm bare still',type:'button',id:'catch-keep',text:own?'还在'+nm:'还在做',onclick:function(){try{localStorage.setItem(KEEP_KEY,JSON.stringify({id:r.id,t:Date.now()}));}catch(x){}ended=null;render();}})));
+    el('div',{class:'outs'},el('button',{class:'btn sm bare still',type:'button',id:'catch-keep',text:own?'还在'+nm:'还在做',onclick:function(){keepSay(r.id);ended=null;render();}})));
 }
 function span_(r){return hm(r.s)+(r.e?'–'+hm(r.e):'');}
 function planTake(res){
@@ -1894,7 +1899,7 @@ function startItem(id,again){
   if(r&&r.k===id&&!again){toast('正在记录「'+itemOf(id).name+'」');return;}
   var what=planTitleFor(now,r),prevK=r?r.k:'',ov=overlapIds(r,now);
   var hold=pausedNow(now),prevJust=just&&(!r||just.id!==r.id)?cloneJust(just):null,prevStep=prevJust?stepNo:null;
-  if(r)r.e=now;
+  if(r)r.e=tapAt||now;
   else onStartNext(now);
   var nid=uid();entries.push({id:nid,k:id,s:now,e:null});
   lastSw={nid:nid,pid:r?r.id:null,at:now,no:++stepNo,what:what,prevK:prevK,nidK:id,nidS:now,prevOverlap:ov,prevJust:prevJust,prevStep:prevStep};
@@ -2050,7 +2055,7 @@ function joinRun(){
   var n=running(),p=null,sw=lastSw,undo;if(!n||isSleep(n.k)||goingBack||turnOff||checkin)return;
   entries.forEach(function(e){if(e!==n&&e.e!=null&&(!p||e.e>p.e))p=e;});
   if(!p||dkey(p.s)!==dkey(n.s)||!oneThing(p,n,SEAM_MS))return;
-  undo=foldAll([[p,n]]);if(begunAt(begunId())>=n.s)setBegun(begunId(),p.s);render();
+  undo=foldAll([[p,n]]);restDrop(p.id);if(begunAt(begunId())>=n.s)setBegun(begunId(),p.s);render();
   toast('接着记 '+sayEntry(p)+'，从 '+hm(p.s)+' 算起',{label:'撤销',fn:function(){
     if(!undo()){render();undoLate();return;}if(sw){lastSw=sw;stepNo=sw.no;}render();if(sw)switchToast(sw);}});
 }
@@ -2390,11 +2395,31 @@ function pickBody(now,r,held,cur){
     return kindBtn(it,function(id){if(tk&&id===it.id)go(tk)();else closeSheet(function(){goKind(id,held||r&&r.k===id&&didName(r)!==itemOf(id).name);});},true);
   });
   var names=items.map(function(it){return it.name;}),rows=open.filter(function(x){return used.indexOf(x)<0&&(fixed(x)||tasks.indexOf(x)>=0||!isMeal(x)&&!PART[(itemForSlot(x.name)||{}).id]&&names.indexOf(shortName(x))<0);});
-  return [el('div',{class:'cats',id:'swap-temp'},grid),
+  return [el('div',{class:'cats',id:'swap-temp'},grid),restRow(now,r||held),
     rows.length?el('div',{class:'swap-sec',text:'今天时间轴里排了的'}):null,
     rows.length?el('div',{class:'cats',id:'swap-main'},rows.map(function(x){var it=itemForSlot(x.name);
       return el('button',{type:'button',onclick:go(x)},chip(it?it.id:null,'s',hasBath(x)?'shower':slotIcon(x.name)),el('span',null,shortName(x),fixed(x)?el('small',{text:span_(x)}):null));})):null,
     sayBox('开始',function(t){closeSheet(press(function(){startSaid(t);}));})].filter(Boolean);
+}
+/* 3.20: a break with an end to it. It is 娱乐 like any other; when the time is up the lock screen says so and names what comes next */
+var REST_KEY='tt.rest',FUN='fun';
+function restOf(r){var m=r&&r.e==null&&r.k===FUN?readMap(REST_KEY)[r.id]:null;return m?m.till:0;}
+function restDrop(id){var m=readMap(REST_KEY);if(m[id]){delete m[id];saveMap(REST_KEY,m);}}
+function restSet(id,till){var m=readMap(REST_KEY);m[id]={t:Date.now(),till:till};saveMap(REST_KEY,m);render();knockSync();}
+function restRow(now,busy){
+  var l=busy||!acc().on||!shown(FUN)||!nextUp(now,null)?[]:[10,20,30].filter(function(m){return awake(now+m*6e4);});if(!l.length)return null;
+  return el('div',{id:'swap-rest'},el('div',{class:'swap-sec',text:'歇一会儿，到点锁屏提醒'}),el('div',{class:'rest'},l.map(function(m){
+    return el('button',{class:'pill',type:'button',text:m+' 分钟','aria-label':'歇 '+m+' 分钟',onclick:function(){closeSheet(press(function(){
+      goKind(FUN);var n=running();if(n&&n.k===FUN)restSet(n.id,Date.now()+m*6e4);}));}});})));
+}
+/* what the page puts forward next, by the same order as the line, as {n: its name, w: 开始 or 接着做, go}. r is what runs; what is on hold comes first */
+function nextUp(now,r){
+  var on=r?chainOn(now,r):null,x,p=pausedNow(now);if(p)return {n:lineName(p.n,p.k),w:'接着做',go:resumeNow,held:p};
+  if(!stageOn()||planOld(now))return null;
+  if(!tasksOnly(now)){x=chainNext(now,on);if(x&&isBed(x))x=null;return x?{n:shortName(x),w:'开始',go:function(){chainGo(x,null).fn();}}:null;}
+  x=taskNext(now);
+  if(!x||!fixed(x)||x===on)x=openTasks(now).filter(function(o){return o!==on&&!fixed(o)&&!tooLate(o,now);})[0];
+  return x?{n:shortName(x),w:'开始',go:function(){goTask(x);}}:null;
 }
 function swapSheet(){
   var now=Date.now(),r=running(),ord=planOn()&&!planOld(now)&&chain();
@@ -2606,6 +2631,12 @@ function planNote(r){var l=noEst(r.plan).split('\n')[0].trim();return l.length>4
 /* what it is about, for the line under its name: the first sentence */
 function planAbout(r){return planNoteFull(r).split(/[。！？!?\n]/)[0].trim();}
 function planNoteFull(r){return noEst(r.plan).trim();}
+/* 3.20: a thing whose note sends him to its own page (打开这一行, a PDF, a link) opens there with one tap; the relay sends the words of the note without their links. What lies in his mail is not there */
+var HAS_MAT=/打开这一行|正文|备注里|链接|PDF|PPT|学习计划|讲义/i;
+function matLink(r){
+  var i=String(r&&r.id||'').replace(/-/g,'');if(!r||!isTask(r)&&!fixed(r)||!HAS_MAT.test(r.plan)||/邮箱|Gmail/i.test(r.plan)||!/^[0-9a-f]{32}$/i.test(i))return null;
+  return el('a',{class:'mat',href:'https://www.notion.so/'+i,target:'_blank',rel:'noopener','aria-label':'打开 '+shortName(r)+' 的材料',text:'打开材料'});
+}
 function dayRows(now){var d=dkey(now);return plan.rows.filter(function(r){return r.s&&dkey(r.s)>=d;});}
 function openRows(now){var d=dkey(now);return dayRows(now).filter(function(r){return !handled(r)&&(fixed(r)||dkey(r.s)===d);});}
 /* the stretch of the plan that the timer is on: the one he started here, else the first one timed as this item. 杂事 stands
@@ -2803,7 +2834,7 @@ function chainSheet(r,now){
   }
   return el('div',{class:'sheet',id:'plan-sheet',role:'dialog','aria-modal':'true','aria-labelledby':'sheet-title'},
     shead(shortName(r),fixed(r)?span_(r):estText(r),tbBack('关闭')),
-    plain_?el('h2',{text:'怎么做'}):null,plain_?el('div',{class:'pbody',id:'plan-how',text:plain_}):null,
+    plain_?el('h2',{text:'怎么做'}):null,plain_?el('div',{class:'pbody',id:'plan-how',text:plain_}):null,matLink(r),
     el('div',{class:'pacts'},acts));
 }
 function goBg(k){return colorOf(k);}
@@ -3378,7 +3409,7 @@ function dayLine(now,r,x){
     var plain=on&&!isBed(on)?on:null,nm=held?held.tip?held.n:lineName(held.n,held.k):inPlan(didName(r))?didName(r):plain?isTask(plain)?shortName(plain):sayRow(plain):(readMap(DID_KEY)[r.id]||{}).tip?x.name:sayName(x.name,x.k),t=held?hm(held.t)+' 停下':x.sub.split('，')[0];
     var sw=!held&&lastSw&&lastSw.nid===r.id&&now-lastSw.at<12e4&&!passed(lastSw)&&!document.getElementById('toast')&&!(just&&just.sw===lastSw)?lastSw:null;
     (left?L:R).appendChild(big(held?'off':'on',left?'line-now':'line-more',nm,!left?openPick:function(){if(x.row)openPlan(x.row.id);else openEdit(held?entryOf(held.id):r);},(held?'暂停中：':'现在在做：')+nm+(!left?'，点一下换一件':x.row?'，看做法':'，改时间'),held?clock('',x.ms):clock('clock',now-x.t),
-      [held?since(t):el('button',{type:'button',id:'line-begun','aria-label':t+'，点一下改时间',text:t,onclick:function(){openEdit(r);}}),!held&&plain?since(willTake(plain)):null,held?null:why(plain),
+      [held?since(t):el('button',{type:'button',id:'line-begun','aria-label':t+'，点一下改时间',text:t,onclick:function(){openEdit(r);}}),!held&&plain?since(willTake(plain)):null,r&&!held&&restOf(r)?since('歇到 '+hm(restOf(r))):null,held?null:why(plain),held?null:matLink(plain),
        sw?el('button',{class:'undo',type:'button',id:'line-undo','aria-label':'点错了，撤销这次切换',text:'点错了，撤销',onclick:function(){undoSwitch(sw);}}):null,held?null:turnBtns(now)],
       [btn('main','go-next',x.word,x.word+' '+nm,press(x.run)),x.pause?btn('','go-pause','暂停','暂停 '+nm+'，没做完，先停下',press(x.pause)):x.stop?btn('','go-stop','结束','结束 '+nm+'，做完了',press(x.stop)):null]));
   }
@@ -3389,11 +3420,11 @@ function dayLine(now,r,x){
     R.appendChild(big('mid'+(run?' on':''),'line-mid',mn2,openPick,mz?'中途：'+mn2+'，点一下可以换':'中途去干什么了？记一下',mc,mz?[since('中途，'+hm(mz.s)+' 开始'),run?turnBtns(now):null]:null,mz?null:[btn('main','mid-say','记一下','记一下中途去干什么了',openPick)]));
   }
   else if(!r){                                                                    /* nothing runs: what comes next, or anything else, side by side */
-    if(dueNow)L.appendChild(big('','line-now',shortName(dueNow),function(){openPlan(dueNow.id);},null,est(info(dueNow)),why(dueNow),[btn('main wide','go-next',x.word,'开始 '+shortName(dueNow),press(x.run))]));
+    if(dueNow)L.appendChild(big('','line-now',shortName(dueNow),function(){openPlan(dueNow.id);},null,est(info(dueNow)),[why(dueNow),matLink(dueNow)],[btn('main wide','go-next',x.word,'开始 '+shortName(dueNow),press(x.run))]));
     else if(x.k===sl&&sl)L.appendChild(big('',null,'睡觉',null,null,null,since(x.sub),[btn('main wide','go-next',x.word,'开始 睡觉',press(x.run))]));
     else if(tasks.length){
       var o=x.row&&!fixed(x.row)&&tasks.indexOf(x.row)>=0?x.row:tasks[0],n=shortName(o);up.push(o);
-      L.appendChild(big('','line-now',n,function(){openPlan(o.id);},n+'，看做法',est(info(o)),why(o),[btn('main wide next','task-go',again(o),again(o)+' '+n,start(o))]));
+      L.appendChild(big('','line-now',n,function(){openPlan(o.id);},n+'，看做法',est(info(o)),[why(o),matLink(o)],[btn('main wide next','task-go',again(o),again(o)+' '+n,start(o))]));
     }
     else if(tip=tipFor(now)){up.push(tip.row);                                    /* nothing left that has to be done */
       L.appendChild(big('tip','line-tip',tip.n,tipNext,all+'。可选：'+tip.n+'，'+[tip.est,tip.how].filter(Boolean).join('，')+'。点一下换一件',est(tip.est),[since(all+'，可选'),tip.how?el('span',{class:'why',text:tip.how}):null],[btn('main wide next','tip-go','开始','开始 '+tip.n,press(function(){goTip(tip);}))]));
@@ -3554,6 +3585,7 @@ function dueMs(r,now){
 /* the two moments the lock screen speaks up */
 function endTimes(r,now){
   if(!r||isSleep(r.k))return [];
+  var till=restOf(r);if(till){till=Math.ceil(till/6e4)*6e4;return [till,till+6e5];}
   var on=catchOwn(r),m=dueMs(r,now),a=on&&fixed(on)&&fixEnd(on)>r.s?fixEnd(on)+5*6e4:sinceOf(r)+Math.max(m*1.25,m+5*6e4);
   a=Math.ceil(a/6e4)*6e4;return [a,a+Math.max(15*6e4,Math.round(m/12e4)*6e4)];
 }
@@ -3575,26 +3607,48 @@ function endByPhone(l,now){
   var m=readMap(END_KEY),did=[];
   entries.forEach(function(e){
     if(m[e.id]||isSleep(e.k)||/^(fun|wash|gym)$/.test(e.k)||e.e!=null||now-e.s>3*864e5||now<endTimes(e,now)[0])return;
-    var from=sinceOf(e)+dueMs(e,now),x=l.filter(function(p){return FUN_APPS.test(p.n)&&p.s>=from&&p.e<=endOf(e,now)&&p.e-p.s>=10*6e4;}).sort(function(a,b){return a.s-b.s;})[0];
+    var from=Math.max(sinceOf(e)+dueMs(e,now),keptAt(e.id)),x=l.filter(function(p){return FUN_APPS.test(p.n)&&p.s>=from&&p.e<=endOf(e,now)&&p.e-p.s>=10*6e4;}).sort(function(a,b){return a.s-b.s;})[0];
     if(x)did.push([e,Math.floor(x.s/6e4)*6e4,'手机开着'+x.n]);
   });
   if(!did.length)return;
   snapshot(true);did.forEach(function(d){endAuto(d[0],d[1],d[2]);});persist();srcSet(did.map(function(d){return d[0].id;}),'e');render();
   var d=did[did.length-1];toast(sayEntry(d[0])+'按手机推断 '+hm(d[1])+' 结束',{label:'撤销',fn:function(){did.forEach(function(x){endBack(x[0].id);});}});
 }
-/* a tap on the lock screen: the worker leaves {id, t}, and the thing is ended just as with 结束 */
+/* a tap on the lock screen: the worker leaves {id, t}. 3.20, HK 12-30 (我都没结束你自己给我点结束): the tap only brings him here. What runs goes on until he
+   says that it is over; it then ended when he tapped, however long the App took to open. A tap beside the question leaves everything as it is */
+var tapAsk=null,tapAt=0,tapSeen=0;                                               /* tapSeen: when he last answered or put it away; a tap from before that is answered too */
 function endTap(){
-  try{caches.open('tt-knock').then(function(c){return c.match('tap').then(function(r){return r&&c.delete('tap').then(function(ok){return ok?r.json():null;});});}).then(function(x){if(x&&x.id)tapEnd(x,0);}).catch(function(){});}catch(x){}
+  try{caches.open('tt-knock').then(function(c){return c.match('tap').then(function(r){return r&&c.delete('tap').then(function(ok){return ok?r.json():null;});});}).then(function(x){if(x&&x.id)tapOpen(x,0);}).catch(function(){});}catch(x){}
 }
-var tapAt=0;
-function tapEnd(x,n){
-  var r=entryOf(x.id),now=Date.now(),t;if(!r||r.e!=null||!(x.t>r.s)||now-x.t>12*36e5)return;
-  if(swapAsk&&!closing){swapAsk=null;renderSheet();}                             /* 结束 on the lock screen answers it */
-  if(!quiet()||sheetShown||closing){if(n<20)setTimeout(function(){tapEnd(x,n+1);},1500);return;}
-  if(view!=='now'){view='now';setupSub=null;}
-  /* it ended when he tapped, however long the App took to open */
+function tapOpen(x,n){
+  var r=entryOf(x.id),now=Date.now();if(!r||r.e!=null||!(x.t>r.s)||now-x.t>12*36e5||x.t<=Math.max(tapSeen,keptAt(x.id)))return;
+  if(swapAsk&&!closing){swapAsk=null;renderSheet();}
+  if(!quiet()||sheetShown||closing){if(n<20)setTimeout(function(){tapOpen(x,n+1);},1500);return;}
+  if(view!=='now'){view='now';setupSub=null;render();}
+  tapAsk={id:r.id,k:r.k,t:x.t};renderSheet();
+}
+function tapLive(){var t=tapAsk,r=t&&running();if(r&&r.id===t.id&&r.k===t.k)return true;tapAsk=null;return false;}
+function tapAskSheet(){
+  var t=tapAsk,now=Date.now(),r=running(),n=lineName(nowName(r,now),r.k),rest=restOf(r),nx=now-t.t<6e5&&(rest||!asksMood(r.k))?nextUp(now,r):null,nn=nx?nx.w+nx.n:'';
+  function b(cls,id,text,fn){return el('button',{class:'btn '+cls,type:'button',id:id,text:text,onclick:function(){
+    if(closing)return;goAt=Date.now();closeSheet(function(){tapAsk=t;var ok=tapLive();tapAsk=null;if(!ok){render();return;}if(fn)fn();});}});}
+  /* answered long after the tap, it still ended at the tap; what comes next begins now */
+  function next(){
+    var late=Date.now()-t.t>=6e5;if(late)tapAt=t.t;
+    try{if(nx.held)step_(nx.go);else step_(function(){endThen(nx.go);twoOf(t.id);});if(late&&entryOf(t.id).e===t.t){srcSet([t.id],'t');render();}}finally{tapAt=0;}
+  }
+  return el('div',{class:'sheet ask',id:'tap-ask',role:'dialog','aria-modal':'true','aria-labelledby':'sheet-title'},
+    shead(rest?'歇到点了':n+'做完了吗？',hm(r.s)+' 开始，已经 '+lateText(Math.max(6e4,now-r.s))),
+    nx?b('go block','tap-next',rest?nn:'做完了，'+nn,next):null,
+    rest&&nx?null:b(nx?'sm bare':'go block','tap-end',nx?'做完了，先不开始下一件':rest?'歇完了':'做完了',function(){tapDone(t);}),
+    rest?b('sm bare','tap-more','再歇 10 分钟',function(){keepSay(t.id);restSet(t.id,Date.now()+6e5);}):b('sm bare','tap-on','还在做',function(){keepSay(t.id);render();}));
+}
+function tapDone(x){
+  var r=entryOf(x.id),now=Date.now(),t;
   tapAt=now-x.t>6e4?x.t:0;
-  try{t=stageOn()?nowThing(now,r):{};if(t.run)t.run();else endNow(r.id,null);
+  try{
+    var p=pausedNow(now),on=p&&chainOn(now,r);                                   /* in between: this ends, what is on hold stays on hold */
+    t=p?{run:function(){endNow(r.id,on&&!isTask(on)&&!isBed(on)?on:null);}}:stageOn()?nowThing(now,r):{};if(t.run)t.run();else endNow(r.id,null);
     if(tapAt&&r.e===tapAt){
       var sw=lastSw;srcSet([r.id],'t');render();
       if(!just&&!checkin&&sw&&sw.pid===r.id)toast('已记 '+sayEntry(r)+' '+hm(r.s)+'–'+hm(r.e),{label:'撤销',fn:function(){undoSwitch(sw);}});
@@ -3604,7 +3658,7 @@ function tapEnd(x,n){
 /* what the worker says on the lock screen is written by the page: it cannot read the records itself */
 var knockSaid='',knockName='';
 function knockState(now){
-  var r=running(),z=idleSince(now),x=r?isSleep(r.k)?{}:{id:r.id,n:sayName(nowName(r,now),r.k),s:r.s,at:endTimes(r,now)}:z?{gap:z}:{},s=JSON.stringify(x);if(s===knockSaid)return;knockSaid=s;
+  var r=running(),z=idleSince(now),x=r?isSleep(r.k)?{}:{id:r.id,n:sayName(nowName(r,now),r.k),s:r.s,at:endTimes(r,now),rest:restOf(r)?1:0}:z?{gap:z}:{},nx=(x.id||x.gap)&&nextUp(now,r),s;if(nx)x.nx=nx.n;s=JSON.stringify(x);if(s===knockSaid)return;knockSaid=s;
   var other=!!knockName&&knockName!==x.id+x.n;knockName=x.id?x.id+x.n:'';     /* a reminder that is up still names what this was before it was turned into another thing */
   try{caches.open('tt-knock').then(function(c){return c.put('now',new Response(s));}).catch(function(){knockSaid='';});}catch(e){}
   if(navigator.serviceWorker&&navigator.serviceWorker.ready)navigator.serviceWorker.ready.then(function(g){return g.getNotifications?g.getNotifications({tag:'knock'}):[];}).then(function(l){l.forEach(function(n){if(other||!n.data||n.data.id!==x.id)n.close();});}).catch(function(){});
@@ -3730,7 +3784,7 @@ function askEndSheet(){
   var shut=askEnd==='shut';
   return el('div',{class:'sheet ask',id:'ask-end',role:'dialog','aria-modal':'true','aria-labelledby':'sheet-title'},
     shead('到点提醒你结束',null,tbBack('关闭')),
-    el('p',{class:'askp',text:shut?'通知被关掉了，提醒弹不出来。'+SHUT_HOW+'，再回到这里。':'一件事做到平时该结束的时候，锁屏上弹一条，点一下就结束。每件事最多两条，晚上 11 点到早上 9 点不弹。'}),
+    el('p',{class:'askp',text:shut?'通知被关掉了，提醒弹不出来。'+SHUT_HOW+'，再回到这里。':'一件事做到平时该结束的时候，锁屏上弹一条，点开选做完没做完。每件事最多两条，晚上 11 点到早上 9 点不弹。'}),
     shut?el('button',{class:'btn go block',type:'button',id:'ask-ok',text:'知道了',onclick:function(){closeSheet();}})
       :el('button',{class:'btn go block',type:'button',id:'ask-yes',text:'打开提醒',onclick:function(){knockOn(function(){closeSheet();});}}),
     shut?null:el('button',{class:'btn sm bare still',type:'button',id:'ask-no',text:'先不用',onclick:function(){var o=acc();o.no=1;accSave(o);closeSheet(function(){toast('以后在「设置」里打开');});}}));
@@ -3767,12 +3821,13 @@ function knockCheck(){
   }).catch(function(){});
 }
 function probeSwitch(v){var o=acc();o.off=v?0:1;accSave(o);knockSync();}
-/* when the lock screen speaks: twice for the thing that runs, and once, half an hour after the last thing ended with nothing begun. The three questions
+/* when the lock screen speaks: twice for the thing that runs, and once, a quarter of an hour after the last thing ended with nothing begun. The three questions
    of the day are asked in the App only (3.15: 提醒不要多). Only today's, from 9 to 23 o'clock: nobody tells the phone that he is asleep */
 function knockDue(now){
-  var r=running(),z=idleSince(now),l=r?endTimes(r,now):!gapOff()&&stageOn()&&z?[z+30*6e4]:[];
-  return l.filter(function(t){var h=new Date(t).getHours();return dkey(t)===dkey(now)&&h>=9&&h<23;});
+  var r=running(),z=idleSince(now),l=r?endTimes(r,now):!gapOff()&&stageOn()&&z?[z+15*6e4]:[];
+  return l.filter(function(t){return dkey(t)===dkey(now)&&awake(t);});
 }
+function awake(t){var h=new Date(t).getHours();return h>=9&&h<23;}
 function knockTimes(now){return knockDue(now).filter(function(t){return t>now;});}
 /* 3.18.1: the relay looks every five minutes. Opened just after a time was due, the App used to hand in the times that were left, and the one
    that was due was never sent. The relay holds the right times already: nothing to tell */
@@ -4662,7 +4717,7 @@ function refreshSheet(){
 }
 function renderSheet(){
   if(holdingSlider()){slDeferred.sheet=true;return;}
-  var o=document.getElementById('overlay'),card=editing?editSheet():checkin?checkinSheet():exporting?exportSheet():syncEdit?syncSheet():itemEdit?itemSheet():snapView?snapSheet():planOpen?planSheet():swapOpen?swapSheet():filling?fillSheet():probing?probeSheet():backOpen?backSheet():askEnd?askEndSheet():swapAsk&&swapLive()?askSwapSheet():null;
+  var o=document.getElementById('overlay'),card=editing?editSheet():checkin?checkinSheet():exporting?exportSheet():syncEdit?syncSheet():itemEdit?itemSheet():snapView?snapSheet():planOpen?planSheet():swapOpen?swapSheet():filling?fillSheet():probing?probeSheet():backOpen?backSheet():askEnd?askEndSheet():swapAsk&&swapLive()?askSwapSheet():tapAsk&&tapLive()?tapAskSheet():null;
   if(!card){o.textContent='';sheetShown=false;return;}
   var first=!sheetShown;
   var sc=el('div',{class:'scrim'+(sheetShown?' still':''),onclick:function(ev){if(ev.target===sc)dismiss(card);}},card);
@@ -4694,7 +4749,7 @@ function closeSheet(after){
   if(closing)return;
   var sc=document.querySelector('#overlay .scrim');
   var oddDone=checkin&&checkin.odd&&!checkin.undone?checkin:null;
-  function done(){closing=false;openState=null;discardArmed=false;planOpen=null;editing=null;checkin=null;exporting=null;syncEdit=false;itemEdit=null;snapView=false;swapOpen=false;swapTidy=false;swapMore=false;filling=null;probing=null;backOpen=false;askEnd=null;swapAsk=null;confirmSnap=-1;confirmDel=false;if(oddDone)openJust(entryOf(oddDone.id),oddDone.next,oddDone.sw,true);render();if(after)after();applyUpdate();}
+  function done(){closing=false;openState=null;discardArmed=false;planOpen=null;editing=null;checkin=null;exporting=null;syncEdit=false;itemEdit=null;snapView=false;swapOpen=false;swapTidy=false;swapMore=false;filling=null;probing=null;backOpen=false;askEnd=null;swapAsk=null;if(tapAsk)tapSeen=Date.now();tapAsk=null;confirmSnap=-1;confirmDel=false;if(oddDone)openJust(entryOf(oddDone.id),oddDone.next,oddDone.sw,true);render();if(after)after();applyUpdate();}
   if(!sc||reduced()){done();return;}
   closing=true;sc.classList.add('out');setTimeout(done,180);
 }
@@ -4969,7 +5024,7 @@ function backSheet(){
 }
 
 /* nothing is redrawn or reloaded under a sheet, the settings page, or a field that is being typed in or picked from */
-function quiet(){var f=document.activeElement;return !holdingSlider()&&!planOpen&&!editing&&!checkin&&!exporting&&!syncEdit&&!itemEdit&&!snapView&&!swapOpen&&!filling&&!probing&&!askEnd&&!swapAsk&&!backOpen&&!tk.open&&view!=='setup'&&!(f&&/^(INPUT|SELECT|TEXTAREA)$/.test(f.tagName));}
+function quiet(){var f=document.activeElement;return !holdingSlider()&&!planOpen&&!editing&&!checkin&&!exporting&&!syncEdit&&!itemEdit&&!snapView&&!swapOpen&&!filling&&!probing&&!askEnd&&!swapAsk&&!tapAsk&&!backOpen&&!tk.open&&view!=='setup'&&!(f&&/^(INPUT|SELECT|TEXTAREA)$/.test(f.tagName));}
 function homeScreen(){try{return navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;}catch(err){return false;}}
 /* a newer copy has been fetched: switch to it at a moment when nothing is being typed or edited */
 var updateReady=null;
@@ -5079,7 +5134,7 @@ function nightCut(o,max){
   if(!m)m=kindMs(o,max);
   if(!m)return max;
   t=o.s+m;lim=sinceOf(o)+catchMs(o,on);seenList().forEach(function(x){if(x>o.s&&x<max&&x<lim)t=Math.max(t,x);});
-  try{var k=JSON.parse(localStorage.getItem(KEEP_KEY)||'null');if(k&&k.id===o.id&&k.t<max)t=Math.max(t,k.t);}catch(x){}
+  var k=keptAt(o.id);if(k&&k<=max)t=Math.max(t,k);
   t=Math.floor(t/6e4)*6e4;return max-t<6e5?max:t;
 }
 /* a question he left open and never answered does not stand in the way of the night. It is on the front page as well */
@@ -5093,6 +5148,7 @@ function nightTidy(){
   var now=Date.now(),r=running(),g=r&&!isSleep(r.k)&&quiet()&&nightMissing(now);if(!g||r.s>g.s)return;
   /* begun about when he usually sleeps, or later, and the App not opened again: that hour would leave nothing of it. It took as long as it usually does */
   var max=nightUsual(g).s,due=dueMs(r,now);if(max-r.s<due/2)max=Math.max(max,r.s+6e4,Math.min(r.s+due,g.e-4*36e5));
+  max=Math.max(max,Math.min(keptAt(r.id),g.e-4*36e5));
   snapshot(true);r.e=nightCut(r,max);persist();srcSet([r.id],'e');
   try{localStorage.setItem(TIDY_KEY,JSON.stringify({id:r.id,e:r.e}));}catch(x){}
 }
@@ -5205,13 +5261,13 @@ function applyWorks(list){
     var s=Math.floor(w.s/6e4)*6e4,e=Math.floor(w.e/6e4)*6e4,hit=entries.filter(function(o){return o.s<e&&endOf(o,now)>s;}),own=hit.filter(function(o){return o.k==='gym';})[0],walk=/walk|hik/i.test(w.n||''),nm=walk?'散步':'运动';
     m[w.id]={t:now,e:''};
     /* 3.15: something else still runs, and should have been over before the workout began: it ended there */
-    var late=own?null:hit.filter(function(o){return o.e==null&&!isSleep(o.k)&&s>=sinceOf(o)+dueMs(o,now)&&!endKept[o.id];})[0];
+    var late=own?null:hit.filter(function(o){return o.e==null&&!isSleep(o.k)&&s>=Math.max(sinceOf(o)+dueMs(o,now),keptAt(o.id))&&!endKept[o.id];})[0];
     if(late&&e-s>=10*6e4&&!hit.some(function(o){return o!==late;})){
       var gid=uid();endAuto(late,s,'手环记到'+nm,gid);cut.push(late.id);entries.push({id:gid,k:'gym',s:s,e:e});made.push(gid);nameDid(gid,nm);m[w.id].e=gid;m[w.id].to=e;
       said=sayEntry(late)+'按手环推断 '+hm(s)+' 结束，补上 '+nm;return;
     }
     if(own){
-      if(own.e!=null||now-e<5*6e4||e<=sinceOf(own)){if(own.e==null)delete m[w.id];return;}
+      if(own.e!=null||now-e<5*6e4||e<=Math.max(sinceOf(own),keptAt(own.id))){if(own.e==null)delete m[w.id];return;}
       back.push({id:own.id,e:null});own.e=e;m[w.id].e=own.id;m[w.id].to=e;said=nm+'按手环记到 '+hm(e);return;
     }
     /* the ends may touch what stands beside it by a few minutes; anything more is something else he was doing */
