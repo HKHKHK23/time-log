@@ -147,6 +147,8 @@
   .row.sel span:before { content: "< "; color: #8ce2f0; }
   .row.sel span:after { content: " >"; color: #8ce2f0; }
   .row.act.sel span:before, .row.act.sel span:after { content: ""; }
+  .row { scroll-margin: 48px 0 40px; }
+  .byKeys .modal :focus { outline: 2px solid #8ce2f0; outline-offset: 1px; }
   #menuHelp { padding: 10px 20px 2px; font-size: 13px; color: #82a9b8; }
 
   .modal {
@@ -4878,11 +4880,12 @@ void main() {
 
   /* ---------- 网址参数解析 ---------- */
   var Q = {};
+  function decodeQ(s) { try { return decodeURIComponent(s); } catch (e) { return s; } }
   (location.search || '').replace(/^\?/, '').split('&').forEach(function (p) {
     if (!p) return;
     var idx = p.indexOf('=');
-    if (idx < 0) Q[decodeURIComponent(p)] = '1';
-    else Q[decodeURIComponent(p.slice(0, idx))] = decodeURIComponent(p.slice(idx + 1));
+    if (idx < 0) Q[decodeQ(p)] = '1';
+    else Q[decodeQ(p.slice(0, idx))] = decodeQ(p.slice(idx + 1));
   });
   var EMBED = Q.embed === '1';
   if (EMBED) document.documentElement.classList.add('embed');
@@ -4904,7 +4907,6 @@ void main() {
   }
   // 倍速为 1 且没有 start/time 参数时，始终与系统时间保持同步
   var useWallClock = (speed === 1 && startOverrideMs === null);
-  var clockAnchorOffset = 0;
 
   /* ---------- 存储键、排班与默认配置 ---------- */
   var STORE_KEY = 'cyberAquarium.v3';
@@ -5869,7 +5871,7 @@ void main() {
     if (offlineRemainingMs <= 0) {
       offlineRemainingMs = 0;
       if (useWallClock) {
-        var targetNow = Date.now() + clockAnchorOffset;
+        var targetNow = Date.now();
         if (targetNow - sim.gameTime > 60000) {
           sim.gameTime = targetNow;
           sim.dayKey = getCheckinDayKey(targetNow);
@@ -5880,7 +5882,7 @@ void main() {
         toast('已补算离线 ' + daysStr + ' 天水质与鱼缸状态');
       }
       offlineTotalMs = 0;
-      saveState();
+      saveState(true);
       refreshCheckinUI();
       updateHud(true);
     }
@@ -5908,25 +5910,6 @@ void main() {
     return arr.slice(0, FISH_CAP);
   }
 
-  function buildSavePayload() {
-    sim.lastRealTime = Date.now();
-    sim.fishData = serializeFishRoster();
-    return {
-      v: 3,
-      S: S,
-      taskNames: taskNames,
-      taskSchedule: taskSchedule,
-      sim: sim
-    };
-  }
-
-  function saveState() {
-    if (!sim) return;
-    lastSaveRealMs = perfNow();
-    try {
-      window.localStorage.setItem(STORE_KEY, JSON.stringify(buildSavePayload()));
-    } catch (e) {}
-  }
 
   function applyLoadedPayload(data, allowOffline) {
     if (!data || typeof data !== 'object') return false;
@@ -6074,50 +6057,16 @@ void main() {
     ensureUnlockedSpeciesAndCritters();
     syncActiveEventsState();
 
-    if (typeof src.lastRealTime === 'number') {
-      var savedDiff = sim.gameTime - src.lastRealTime;
-      clockAnchorOffset = Math.abs(savedDiff) > 60000 ? savedDiff : 0;
-    } else {
-      clockAnchorOffset = 0;
-    }
-    if (!allowOffline) {
-      clockAnchorOffset = sim.gameTime - Date.now();
-    } else if (typeof src.lastRealTime === 'number') {
-      var gap = Date.now() - src.lastRealTime;
-      if (gap > 5000) enqueueOfflineCatchup(gap);
-    }
+    storeRev = data.rev || '';
+    var gap = useWallClock ? Date.now() - sim.gameTime : allowOffline && typeof src.lastRealTime === 'number' ? Date.now() - src.lastRealTime : 0;
+    offlineRemainingMs = offlineTotalMs = 0;
+    if (gap > 5000) enqueueOfflineCatchup(gap);
     return true;
   }
 
   function exportCode() {
     var json = JSON.stringify(buildSavePayload());
     return 'CYBERTANK3:' + window.btoa(unescape(encodeURIComponent(json)));
-  }
-
-  function importCode(raw) {
-    try {
-      var str = String(raw || '').trim();
-      if (str.indexOf('CYBERTANK3:') !== 0) return false;
-      var json = decodeURIComponent(escape(window.atob(str.slice(11))));
-      var parsed = JSON.parse(json);
-      if (!applyLoadedPayload(parsed, false)) return false;
-      P = PERF[S.perf] || PERF.mid;
-      L.lampK = sim.lights ? 1 : 0;
-      lampFade.initialized = true;
-      lampFade.target = L.lampK;
-      lampFade.from = L.lampK;
-      lampFade.startMs = perfNow();
-      resize();
-      buildParticles();
-      syncInitialFishPosture(perfNow());
-      saveState();
-      refreshCheckinUI();
-      updateHud(true);
-
-      return true;
-    } catch (e) {
-      return false;
-    }
   }
 
   /* ---------- 只读验收状态接口 window.__tank ---------- */
@@ -6424,8 +6373,90 @@ void main() {
       today: castToday,
       line: function () { var n = sim.totalStable || 0; return '水质' + computeWaterQuality().label + (n ? '，已稳定 ' + n + ' 天' : ''); },
       frames: function () { return frames; },
-      water: startWaterChange, save: saveState, pause: function (v) { embedOff = !!v; }, lost: function () { return voxelContextLost; }
+      water: startWaterChange, save: function () { saveState(true); }, pause: function (v) { embedOff = !!v; }, lost: function () { return voxelContextLost; }
     };
+  }
+
+  /* ---------- 存档：几个页面都会写，不盖掉别处刚做的 ----------
+     存档带一个记号 rev：打卡、改设置、导入时换新的；每 30 秒、切后台、关页时的例行保存不换。
+     例行保存前先看一眼，浏览器里的记号和手上的不同，就是别的页（或时间记录的撤销、恢复备份）改过，以那份为准，这一页不写。
+     只看同不同，不比新旧：撤销写回来的本来就是旧存档。测试用的加速、指定时间不管这些，照样写。 */
+  var storeRev = '', storeRaw = '';
+  function buildSavePayload(rev) {
+    sim.lastRealTime = Date.now();
+    sim.fishData = serializeFishRoster();
+    return { v: 3, rev: rev || storeRev, S: S, taskNames: taskNames, taskSchedule: taskSchedule, sim: sim };
+  }
+  function storeNews() { // 别处改过的存档；没有就是 null
+    var raw = null, d = null;
+    if (!useWallClock) return null;
+    try { raw = window.localStorage.getItem(STORE_KEY); } catch (e) {}
+    if (!raw || raw === storeRaw) return null;
+    try { d = JSON.parse(raw); } catch (e) {}
+    return d && d.sim && (d.rev || '') !== storeRev ? d : null;
+  }
+  function saveState(quiet) {
+    if (!sim) return;
+    lastSaveRealMs = perfNow();
+    if (quiet && storeNews()) return;
+    var rev = quiet ? storeRev : Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    try {
+      var raw = JSON.stringify(buildSavePayload(rev));
+      window.localStorage.setItem(STORE_KEY, raw);
+      storeRev = rev; storeRaw = raw; // 没写进去就不换记号，手上的不会被浏览器里的旧存档换掉
+    } catch (e) {}
+  }
+  function loadSave(data) {
+    if (!applyLoadedPayload(data, useWallClock)) return false;
+    P = PERF[S.perf] || PERF.mid;
+    L.lampK = sim.lights ? 1 : 0;
+    lampFade.initialized = true;
+    lampFade.target = L.lampK;
+    lampFade.from = L.lampK;
+    lampFade.startMs = perfNow();
+    resize();
+    buildParticles();
+    syncInitialFishPosture(perfNow());
+    refreshCheckinUI();
+    updateHud(true);
+    return true;
+  }
+  function syncStore() { var d = sim && storeNews(); if (d) loadSave(d); }
+  window.addEventListener('storage', function (e) { if (e.key === STORE_KEY || e.key === null) syncStore(); });
+  // 后台的页可能收不到上面那声通知：回到前台、动手之前再对一次
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) syncStore(); });
+  document.addEventListener('pointerdown', function () { syncStore(); }, true);
+  document.addEventListener('keydown', function () { syncStore(); }, true);
+
+  function importCode(raw) {
+    try {
+      var str = String(raw || '').trim();
+      if (str.indexOf('CYBERTANK3:') !== 0) return false;
+      if (!loadSave(JSON.parse(decodeURIComponent(escape(window.atob(str.slice(11))))))) return false;
+      saveState();
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /* ---------- 弹窗里的方向键：左右挨个走，上下到隔壁一排，OK 按下当前的按钮 ---------- */
+  function modalKey(k) {
+    var box = logOpen ? logbookModal : scheduleOpen ? scheduleModal : renameOpen ? renameModal : syncModal;
+    if (k === 'back' || (logOpen && k === 'ok')) { closeAllOverlays(); return; }
+    if (logOpen) { box.scrollTop += k === 'down' || k === 'right' ? 120 : -120; return; }
+    var l = [].slice.call(box.querySelectorAll('button, input, textarea')), i = l.indexOf(document.activeElement), to = null;
+    if (i < 0) { l[1].focus(); return; } // 第 0 个是「关闭」
+    if (k === 'ok') { if (l[i].tagName === 'BUTTON') l[i].click(); return; }
+    if (k === 'left' || k === 'right') to = l[(i + (k === 'right' ? 1 : l.length - 1)) % l.length];
+    else {
+      var a = l[i].getBoundingClientRect(), best = 1e9;
+      l.forEach(function (el) {
+        var r = el.getBoundingClientRect(), dy = k === 'down' ? r.top - a.bottom : a.top - r.bottom, d = dy * 20 + Math.abs(r.left + r.width / 2 - a.left - a.width / 2);
+        if (dy > -2 && d < best) { best = d; to = el; }
+      });
+    }
+    if (to) to.focus();
   }
 
   /* ---------- 昼夜光照 + 鱼缸主灯协同（v3.2 C 节：按真实时间 3.0s 连续渐亮/渐暗，零跳变）---------- */
@@ -6838,7 +6869,7 @@ void main() {
     if (offlineRemainingMs > 0) {
       processOfflineChunk();
     } else if (useWallClock) {
-      var targetGameMs = Date.now() + clockAnchorOffset;
+      var targetGameMs = Date.now();
       var deltaMs = targetGameMs - sim.gameTime;
       if (deltaMs > 60000) {
         enqueueOfflineCatchup(deltaMs);
@@ -6896,7 +6927,7 @@ void main() {
       checkSpeed();
       updateHud(false);
       if (checkinOpen) refreshCheckinUI();
-      if (t - lastSaveRealMs > 30000) saveState();
+      if (t - lastSaveRealMs > 30000) { syncStore(); saveState(true); }
       if (S.debug) {
         var q = computeWaterQuality();
         var mem = (window.performance && performance.memory) ? '\n内存 ' + (performance.memory.usedJSHeapSize / 1048576).toFixed(1) + ' MB' : '';
@@ -6940,7 +6971,7 @@ void main() {
   var lastHudKey = '';
   function updateHud(force) {
     var q = computeWaterQuality();
-    var done = countTodayCheckins();
+    var done = countTodayDueDone();
     var due = countTodayDue();
     var key = q.label + '|' + sim.totalStable + '|' + done + '|' + due;
     if (!force && key === lastHudKey) return;
@@ -7006,7 +7037,7 @@ void main() {
     ciMenuBtn.className = 'miniBtn keysOnly' + (checkinOpen && ciSel === 5 ? ' sel' : '');
     ciCloseBtn.className = 'miniBtn' + (checkinOpen && ciSel === 6 ? ' sel' : '');
     var q = computeWaterQuality();
-    ciSub.textContent = '今日 ' + countTodayCheckins() + '/' + countTodayDue() + ' · 水质「' + q.label + '」· 连续稳定 ' + sim.stableDays + ' 天';
+    ciSub.textContent = '今日 ' + countTodayDueDone() + '/' + countTodayDue() + ' · 水质「' + q.label + '」· 连续稳定 ' + sim.stableDays + ' 天';
     if (ciMeta) {
       var shieldText = '本周保护 ' + sim.weekShields + '/2' + (sim.shieldUsedNotice ? ' · 今天用了 1 次保护' : '');
       ciMeta.textContent = shieldText + ' · 偶遇小景已见到 ' + sim.seenScenes.length + '/' + MINI_SCENE_DEFS.length + ' 种';
@@ -7189,7 +7220,9 @@ void main() {
       }
       html += '</div></div>';
     }
+    var at = scheduleBody.contains(document.activeElement) ? document.activeElement : null;
     scheduleBody.innerHTML = html;
+    if (at) scheduleBody.querySelector('[data-task="' + at.getAttribute('data-task') + '"][data-dow="' + at.getAttribute('data-dow') + '"]').focus();
   }
 
   function openScheduleModal() {
@@ -7229,7 +7262,7 @@ void main() {
     { label: '导出码 / 导入码', act: true, val: function () { return '换设备迁移'; }, change: function () { openSyncModal(); } },
     { label: '全屏', act: true, val: function () { return isFull() ? '退出全屏' : '进入全屏'; }, change: function () { toggleFull(); } },
     { label: '画质', val: function () { return P.label + (S.perf === 'mid' ? '（推荐）' : ''); },
-      change: function (d) { var i = clamp(PERF_ORDER.indexOf(S.perf) + d, 0, 2); if (PERF_ORDER[i] !== S.perf) setPerf(PERF_ORDER[i]); } },
+      change: function (d) { setPerf(PERF_ORDER[(PERF_ORDER.indexOf(S.perf) + d + 3) % 3]); } },
     { label: '光照', val: function () { return { auto: '跟随时间与开关灯', day: '一直白天', night: '一直夜晚' }[S.light]; },
       change: function (d) { var o = ['auto', 'day', 'night']; S.light = o[(o.indexOf(S.light) + d + 3) % 3]; saveState(); } },
     { label: '时钟', val: function () { return S.clock24 ? '24 小时制' : '12 小时制'; }, change: function () { S.clock24 = !S.clock24; saveState(); } },
@@ -7244,6 +7277,7 @@ void main() {
         ITEMS[i].label + '<span>' + ITEMS[i].val() + '</span></div>';
     }
     rowsEl.innerHTML = html;
+    if (document.body.classList.contains('byKeys')) rowsEl.children[sel].scrollIntoView({ block: 'nearest' });
   }
   function armMenuTimer() { clearTimeout(menuTimer); menuTimer = setTimeout(closeMenu, 25000); }
   function openMenu() {
@@ -7352,16 +7386,10 @@ void main() {
   syncCopyBtn.addEventListener('click', function (e) {
     e.stopPropagation();
     syncOut.select();
-    try {
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(syncOut.value);
-      } else {
-        document.execCommand('copy');
-      }
-      toast('导出码已复制到剪贴板');
-    } catch (err) {
-      toast('请全选上方文本框手动复制');
-    }
+    function said(ok) { if (ok) syncCopyBtn.focus(); toast(ok ? '导出码已复制到剪贴板' : '没复制成，请全选上方文本框手动复制'); }
+    function byHand() { var ok = false; try { ok = document.execCommand('copy'); } catch (err) {} said(ok); }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(syncOut.value).then(function () { said(true); }, byHand);
+    else byHand();
   });
   syncImportBtn.addEventListener('click', function (e) {
     e.stopPropagation();
@@ -7413,7 +7441,10 @@ void main() {
     var inInput = (tag === 'INPUT' || tag === 'TEXTAREA');
     var k = KEYNAME[e.key] || KEY[e.keyCode];
     if (inInput) {
-      if (e.key === 'Escape' || e.keyCode === 27) { closeAllOverlays(); }
+      if (e.isComposing || e.keyCode === 229) return; // 正在用输入法选字
+      if (e.key === 'Escape' || e.keyCode === 27) closeAllOverlays();
+      else if (k === 'up' || k === 'down') { e.preventDefault(); document.body.classList.add('byKeys'); modalKey(k); }
+      else if (k === 'ok' && tag === 'INPUT') { e.preventDefault(); renameSaveBtn.click(); }
       return;
     }
     if (!k) {
@@ -7427,7 +7458,7 @@ void main() {
     keepAwake();
 
     if (logOpen || scheduleOpen || renameOpen || syncOpen) {
-      if (k === 'back' || (k === 'ok' && !scheduleOpen)) closeAllOverlays();
+      modalKey(k);
       return;
     }
 
@@ -7500,7 +7531,7 @@ void main() {
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) {
       hiddenAtRealMs = Date.now();
-      saveState();
+      saveState(true);
     } else {
       keepAwake();
       last = 0;
@@ -7514,8 +7545,8 @@ void main() {
       }
     }
   });
-  window.addEventListener('pagehide', saveState);
-  window.addEventListener('beforeunload', saveState);
+  window.addEventListener('pagehide', function () { saveState(true); });
+  window.addEventListener('beforeunload', function () { saveState(true); });
 
   /* ---------- 尺寸变化按比例搬迁鱼群与气泡 ---------- */
   var resizeTimer = 0;
@@ -8943,6 +8974,7 @@ return { TILES, order, atlas, uvOf, near, rng, G, tex };
 
   function playApp() {
     var q;
+    syncStore();
     try { q = JSON.parse(window.localStorage.getItem('tt.tank.q') || '[]'); } catch (e) { q = []; }
     if (!Array.isArray(q) || !q.length) return 0;
     var n = 0, lastT = 0;
@@ -8980,7 +9012,6 @@ return { TILES, order, atlas, uvOf, near, rng, G, tex };
 
     if (isFresh) {
       try { window.localStorage.removeItem(STORE_KEY); } catch (e) {}
-      clockAnchorOffset = 0;
       sim = createInitialState(startOverrideMs !== null ? startOverrideMs : Date.now());
       buildSceneFromSeed(sim.sceneSeed);
       initFreshFish();
@@ -8993,7 +9024,6 @@ return { TILES, order, atlas, uvOf, near, rng, G, tex };
         }
       } catch (e) {}
       if (!loaded) {
-        clockAnchorOffset = 0;
         sim = createInitialState(startOverrideMs !== null ? startOverrideMs : Date.now());
         buildSceneFromSeed(sim.sceneSeed);
         initFreshFish();
@@ -9036,7 +9066,7 @@ return { TILES, order, atlas, uvOf, near, rng, G, tex };
     if (S.debug) dbgEl.style.display = 'block';
     updateHud(true);
     refreshCheckinUI();
-    saveState();
+    saveState(loaded === true);
 
     var OLD_NAMES = { wake: '起床流程', study: '专业课一题' };
     for (var on in OLD_NAMES) if (taskNames[on] === OLD_NAMES[on]) taskNames[on] = DEFAULT_NAMES[on];
